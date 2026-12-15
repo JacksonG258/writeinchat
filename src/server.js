@@ -1,9 +1,12 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const launchUri = 'ui://widget/ink-practice-open-v22-sync2.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-sync2-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-sync2.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-sync2-legacy.html';
+const soloUri = 'ui://widget/ink-practice-solo-v22-native.html';
+const soloLegacy = 'ui://widget/ink-practice-solo-v22-native-legacy.html';
+const soloResources = new Set([soloUri, soloLegacy]);
+const launchUri = 'ui://widget/ink-practice-open-v22-sync3.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-sync3-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-sync3.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-sync3-legacy.html';
 const resourceUri = 'ui://widget/ink-practice-board-v22.html';
 const legacyResourceUri = 'ui://widget/ink-practice-board-v22-legacy.html';
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
@@ -12,9 +15,9 @@ const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.htm
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const prior = ['start','open'].flatMap(type => ['', '-legacy'].map(suffix =>
-  `ui://widget/ink-practice-${type}-v22-sync${suffix}.html`));
-const chatBoundResources = new Set([...prior, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
+const prior = ['start','open'].flatMap(type => ['sync', 'sync2'].flatMap(version => ['', '-legacy'].map(suffix =>
+  `ui://widget/ink-practice-${type}-v22-${version}${suffix}.html`)));
+const chatBoundResources = new Set([...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
 const diagnosticUri = 'ui://widget/ink-practice-load-check-v4.html';
 const legacyDiagnosticUri = 'ui://widget/ink-practice-load-check-v4-legacy.html';
@@ -42,7 +45,7 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const resources = [
-  ...[...prior, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
+  ...[...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
     'ui://widget/ink-practice-thread-board-v23-legacy.html'].map(uri => ({
     ...boardResource, uri, mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
   })),
@@ -65,7 +68,9 @@ const resources = [
   { ...boardResource, uri: 'ui://widget/ink-practice-board-v4-legacy.html', mimeType: 'text/html+skybridge' },
   { ...boardResource, name: '答题板加载检查', uri: diagnosticUri },
   { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge' },
-].map(resource => ({ ...resource, _meta: [questionUri, questionLegacy].includes(resource.uri) ? {
+].map(resource => ({ ...resource, _meta: soloResources.has(resource.uri) ? {
+  ...boardMetadata, 'openai/ui': { availableDisplayModes: ['fullscreen'], preferredDisplayMode: 'fullscreen' },
+} : [questionUri, questionLegacy].includes(resource.uri) ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' },
 } : boardMetadata }));
 
@@ -87,12 +92,18 @@ const tools = [
   {
     name: 'begin_practice', title: '启用手写练习', inputSchema: objectSchema(),
     _meta: { ui: { resourceUri: startUri }, 'openai/outputTemplate': startLegacy },
-    description: 'Start a practice session in the current ChatGPT conversation and return its internal session_id with a compact practice status. Never show internal IDs or ask for codes. The student can open the board directly from this message on iPad. For iPad＋显示屏, tell the user once to open this same conversation on iPad and ask to open the fullscreen handwriting board there. In either mode, only attach the board when explicitly asked on the writing device. Reuse this session_id for questions and answers. If this conversation already has a session, use it instead of starting another unless the user requests a new practice.',
+    description: 'Start a practice session in the current ChatGPT conversation and return its internal session_id with a compact practice status. Never show internal IDs or ask for codes. If the user has explicitly requested 仅 iPad, call open_solo_board with the returned session_id. Otherwise the student can open the board directly from this message on iPad. For iPad＋显示屏, tell the user once to open this same conversation on iPad and ask to open the fullscreen handwriting board there. In either mode, only attach the board when explicitly asked on the writing device. Reuse this session_id for questions and answers. If this conversation already has a session, use it instead of starting another unless the user requests a new practice.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
+    name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: sessionSchema,
+    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), use this conversation-bound fullscreen tool. Reuse the current practice. If none, call begin_practice first. The student can pull up ChatGPT’s own conversation in fullscreen. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    _meta: { ui: { resourceUri: soloUri }, 'openai/outputTemplate': soloLegacy },
+  },
+  {
     name: 'open_fullscreen_board', title: '打开全屏答题板', inputSchema: sessionSchema,
-    description: 'Open the full-screen handwriting board on the writing device when the user explicitly requests it. Never ask the student to enter or copy a code. Keep session IDs internal. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The 使用方式 button inside the board lets the student choose or switch between 仅 iPad and iPad＋显示屏. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
+    description: 'For explicit iPad-only requests use open_solo_board instead. Open the full-screen handwriting board on the writing device when the user explicitly requests it. Never ask the student to enter or copy a code. Keep session IDs internal. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The 使用方式 button inside the board lets the student choose or switch between 仅 iPad and iPad＋显示屏. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },
@@ -111,13 +122,13 @@ const tools = [
   },
   {
     name: 'save_review', title: '同步本页解析',
-    description: 'After reading a submitted sheet, save the step-by-step review for that exact submission before replying in chat. Use plain text with readable equations, no Markdown, no system or user metadata. Then show the full original question and the review in your normal conversation reply.',
+    description: 'For dual-screen practice only, after reading a submitted sheet, save the step-by-step review for that exact submission before replying in chat. Use plain text with readable equations, no Markdown, no system or user metadata. Then show the full original question and the review in your normal conversation reply.',
     inputSchema: objectSchema({ submission_id: idSchema, review: { type: 'string', minLength: 1, maxLength: 6000 } }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'get_submission', title: '读取手写答卷',
-    description: 'Read the original image of a submitted answer. Prefer submission_id when a board message or event specifies it; exercise_id remains available for older messages. Use save_review for this sheet, then include the complete original question above the review in the chat without opening a board. Review visible steps in order, name the first invalid step and give a hint. Say what is unclear if handwriting is ambiguous.',
+    description: 'Read the original image of a submitted answer. Prefer submission_id when a board message or event specifies it; exercise_id remains available for older messages. Use save_review only if the tool result requests it. Always include the complete original question above the review in the chat without opening a board. Review visible steps in order, name the first invalid step and give a hint. Say what is unclear if handwriting is ambiguous.',
     inputSchema: { ...objectSchema({ exercise_id: idSchema, submission_id: idSchema }), required: [],
       anyOf: [{ required: ['submission_id'] }, { required: ['exercise_id'] }] },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -452,7 +463,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
       device, session_id, submission_id, desktop ? Date.now() : 0, session_id, owner, Number(desktop), thread, thread).run();
     return dataContent({ send: Boolean(taken.meta.changes) });
   }
-  if (name === 'open_fullscreen_board' || name === 'open_inline_board') {
+  if (name === 'open_fullscreen_board' || name === 'open_inline_board' || name === 'open_solo_board') {
     const thread = await hostConversation(meta);
     if (!args.session_id && name === 'open_inline_board') {
       const practice = thread && await sql(db, 'SELECT id FROM sessions WHERE owner=? AND host_conversation=? ORDER BY created DESC,rowid DESC LIMIT 1',
@@ -462,6 +473,9 @@ async function callTool(db, owner, name, args, ctx, meta) {
     const practice = validateId(args.session_id) && await sql(db, 'SELECT id,host_conversation FROM sessions WHERE id=? AND owner=?', args.session_id, owner).first();
     if (!practice || (thread && practice.host_conversation && thread !== practice.host_conversation)) {
       return { ...toolContent('找不到这条对话的练习。'), isError: true };
+    }
+    if (name === 'open_solo_board') {
+      await sql(db, "UPDATE sessions SET display_mode='solo' WHERE id=? AND owner=?", practice.id, owner).run();
     }
     return dataContent({ session_id: args.session_id, bound_session: args.session_id, opened_at: Date.now() });
   }
@@ -513,9 +527,9 @@ async function callTool(db, owner, name, args, ctx, meta) {
     if (!validateId(id)) return { ...toolContent('需要有效的答卷、题目或练习编号。'), isError: true };
     const sheetKey = bySession ? 'a.session_id' : bySubmission ? 'a.submission_id' : 'a.exercise_id';
     const legacyKey = bySession ? 'e.session_id' : bySubmission ? 'e.submission_id' : 'e.id';
-    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id FROM answer_sheets a
+    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id,s.display_mode FROM answer_sheets a
       JOIN sessions s ON s.id=a.session_id LEFT JOIN exercises e ON e.id=a.exercise_id WHERE ${sheetKey}=? AND s.owner=?
-      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL FROM exercises e
+      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL,s.display_mode FROM exercises e
       JOIN sessions s ON s.id=e.session_id WHERE ${legacyKey}=? AND s.owner=? AND e.submission_id IS NOT NULL
       ORDER BY submitted DESC LIMIT 1`, id, owner, id, owner).first();
     if (!answer) return { ...toolContent('找不到已提交的答卷。'), isError: true };
@@ -524,14 +538,16 @@ async function callTool(db, owner, name, args, ctx, meta) {
     if (answer.sheet_id) {
       await sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
         Date.now(), answer.sheet_id).run();
-      content.push({ type: 'text', text: `请用 save_review 将逐步点评同步给这页答卷（submission_id: ${answer.sheet_id}），并在对话正文中先完整展示原题，再给出点评。不要打开画布。` });
+      if (answer.display_mode === 'solo') {
+        content.push({ type: 'text', text: '仅 iPad 练习。请在当前 ChatGPT 对话中直接保留题目并逐步点评，允许学生继续追问。无需额外同步或打开画布。' });
+      } else content.push({ type: 'text', text: `请用 save_review 将逐步点评同步给这页答卷（submission_id: ${answer.sheet_id}），并在对话正文中先完整展示原题，再给出点评。不要打开画布。` });
     }
     return { content };
   }
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.2' };
+const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.3' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -554,13 +570,19 @@ async function dispatch(env, owner, method, params, ctx) {
       const diagnostic = params.uri === diagnosticUri || params.uri === legacyDiagnosticUri;
       const variant = resource.mimeType === 'text/html+skybridge' ? 'legacy' : 'standard';
       recordStage(env.DB, ctx, `${diagnostic ? 'diagnostic' : 'board'}_resource_${variant}`);
-      const presentation = 'inline';
+      // Only the explicit iPad-only launch uses the original fullscreen presentation.
+      // Known desktop readers of historical messages stay inline.
+      const hint = String(params._meta?.['openai/userAgent'] ?? '');
+      const desktop = /Windows NT|X11|CrOS|Macintosh/i.test(hint) && !/iPad|iPhone|Mobile\//i.test(hint);
+      const solo = soloResources.has(params.uri);
+      const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri);
       const text = diagnostic ? diagnosticHtml : [questionUri, questionLegacy].includes(params.uri) ? receiptHtml : boardHtml
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
         .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`);
-      return { contents: [{ ...resource, text }], ...privateCache };
+      const metadata = solo && desktop ? boardMetadata : resource._meta;
+      return { contents: [{ ...resource, _meta: metadata, text }], ...privateCache };
     }
     case 'events/list': return { events: [event] };
     case 'events/subscribe':

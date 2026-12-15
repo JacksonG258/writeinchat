@@ -30,7 +30,7 @@
       <h2>选择使用方式</h2>
       <div class="mode-options">
         <button type="button" data-mode="split" aria-pressed="false"><strong>iPad＋显示屏</strong><span>iPad 全屏手写，电脑看题和点评</span></button>
-        <button type="button" data-mode="solo" aria-pressed="false"><strong>仅 iPad</strong><span>在 iPad 看题、全屏手写和收点评</span></button>
+        <button type="button" data-mode="solo" aria-pressed="false"><strong>仅 iPad</strong><span>全屏书写，上拉查看原对话</span></button>
       </div>
       <p id="mode-status" role="status"></p>
     </section>
@@ -54,20 +54,9 @@
         <button type="button" id="submit" disabled>交卷</button>
       </footer>
     </section>
-    <section id="chat-sheet" aria-label="本次练习对话" hidden>
-      <button type="button" id="sheet-grip" aria-expanded="false" aria-controls="sheet-body">
-        <span class="grip"></span><span id="grip-text">上拉查看解析</span>
-      </button>
-      <div id="sheet-body" hidden>
-        <div class="sheet-header"><strong>本次练习</strong><button type="button" id="show-chat">查看完整对话</button></div>
-        <div class="sheet-scroll">
-          <p id="sheet-question" hidden></p>
-          <strong>解题点评</strong>
-          <p id="sheet-feedback" role="status"></p>
-          <p id="sheet-hint"></p>
-        </div>
-      </div>
-    </section>
+    <button type="button" id="return-chat" hidden>
+      <span aria-hidden="true"></span>上拉查看 ChatGPT 对话
+    </button>
   </main>
   <script>/* BRIDGE_JS */
 /* BOARD_JS */</script>

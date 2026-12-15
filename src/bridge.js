@@ -58,9 +58,9 @@ async function tool(name, args = {}) {
   return JSON.parse(result.content[0].text);
 }
 
-async function sendReviewPrompt(prompt) {
+async function sendReviewPrompt(prompt, nativeChat = false) {
   const legacySend = window.openai?.sendFollowUpMessage;
-  if (!legacyBridge || typeof legacySend !== 'function') {
+  if ((!legacyBridge && !nativeChat) || typeof legacySend !== 'function') {
     try {
       const result = await rpc('ui/message', {
         role: 'user', content: [{ type: 'text', text: prompt }],
