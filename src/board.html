@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-presentation="unknown" data-chat-bound="false" data-pairing="false" data-historical="false">
+<html lang="zh-CN" data-presentation="unknown" data-chat-bound="false" data-start="false">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,12 +7,11 @@
   <style>/* BOARD_CSS */</style>
 </head>
 <body>
-  <main>
-    <section id="historical-notice" hidden>
-      <p>请在手机或 iPad 的 ChatGPT 对话里打开手写答题板。</p>
-      <button type="button" id="return-to-chat" hidden>返回对话</button>
-      <p id="return-status" role="status"></p>
-    </section>
+  <div id="summary">
+    <span id="summary-text" role="status">手写练习</span>
+    <button type="button" id="expand" hidden>打开全屏答题板</button>
+  </div>
+  <main hidden>
     <header>
       <div class="bar">
         <h1>手写答题板</h1>
@@ -24,15 +23,6 @@
       </div>
       <p id="question" aria-live="polite">正在连接这条对话的练习。</p>
     </header>
-    <form id="pairing" hidden>
-      <label for="pair-code">连接这次练习</label>
-      <p>在当前对话获取连接码，再输入到这里。</p>
-      <div class="pair-controls">
-        <input id="pair-code" aria-label="练习连接码" maxlength="18" spellcheck="false" autocapitalize="characters" autocomplete="off" required>
-        <button type="submit">连接</button>
-      </div>
-      <p id="pair-status" role="status"></p>
-    </form>
     <section id="mode-picker" aria-label="选择使用方式" hidden>
       <h2>选择使用方式</h2>
       <div class="mode-options">

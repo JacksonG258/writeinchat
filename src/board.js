@@ -15,8 +15,6 @@ let modePickerOpen = false;
 let settingMode = false;
 let feedback = '';
 let reviewRetry = null;
-let reviewId = null;
-let reviewWaitUntil = 0;
 let reviewing = false;
 let strokes = [];
 let active = null;
@@ -30,33 +28,40 @@ let hostOrigin = '*';
 let legacyBridge = false;
 let reportedReady = false;
 let presentation = document.documentElement.dataset.presentation;
-const requestedMode = presentation;
 const requiresBinding = document.documentElement.dataset.chatBound === 'true';
-const usesPairing = document.documentElement.dataset.pairing === 'true';
-const historical = document.documentElement.dataset.historical === 'true';
-const mobileDevice = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
+const chatBoard = requiresBinding;
+const startCard = document.documentElement.dataset.start === 'true';
+const summaryText = byId('summary-text');
+const expand = byId('expand');
+const main = document.querySelector('main');
+let mobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
   (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1) ||
   ['mobile', 'tablet'].includes(new URLSearchParams(location.search).get('deviceType'));
-const desktopNotice = (historical || usesPairing) && !mobileDevice;
-let hostDisplayModes = [];
-const chatBoard = requiresBinding || requestedMode === 'inline';
+let openedAt = 0;
+let autoExpanded = false;
+let changingDisplay = false;
+let reviewId = null;
+let reviewDeadline = 0;
+let initialized = false;
+let canSend = true;
 let questionVisible = false;
 let bindingPolls = 0;
 const seenInput = new Set();
 const sizes = { pen: 5, eraser: 32 };
 
 function bindFromToolResult(result) {
-  if (!chatBoard || (usesPairing && boundSession)) return;
+  if (!chatBoard) return;
   let data = result?.structuredContent ?? result;
   if (Array.isArray(result?.content) && !data?.bound_session) {
     try { data = JSON.parse(result.content[0]?.text); } catch { return; }
   }
+  if (Number.isFinite(data?.opened_at)) openedAt = data.opened_at;
   if (typeof data?.bound_session === 'string' && /^[a-f0-9-]{36}$/i.test(data.bound_session)) boundSession = data.bound_session;
 }
 
 function bindFromToolInput(input) {
   const id = input?.arguments?.session_id ?? input?.session_id;
-  if (chatBoard && !usesPairing && typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)) boundSession = id;
+  if (chatBoard && typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)) boundSession = id;
 }
 
 function notify(method, params) {
@@ -177,7 +182,6 @@ function updateControls() {
   modeToggle.disabled = saving || settingMode || reviewing;
   modeToggle.setAttribute('aria-expanded', String(showModes));
   byId('mode-picker').hidden = !showModes;
-  byId('pairing').hidden = !usesPairing || !hostReady || Boolean(boundSession);
   byId('workspace').hidden = !session?.mode;
   for (const button of document.querySelectorAll('[data-mode]')) {
     button.disabled = saving || settingMode || reviewing;
@@ -190,7 +194,7 @@ function updateControls() {
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
   byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
-    : session?.mode === 'solo' ? '仅 iPad' : session ? '选择使用方式' : '等待连接';
+    : session?.mode === 'solo' ? '仅 iPad' : '选择使用方式';
   byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷。' : '');
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
@@ -204,29 +208,13 @@ function renderQuestion() {
   toggle.textContent = questionVisible ? '隐藏题目' : '显示题目';
   toggle.setAttribute('aria-expanded', String(questionVisible));
   const question = byId('question');
-  question.hidden = (usesPairing && !boundSession) || (split && (!exercise || !questionVisible));
+  question.hidden = split && (!exercise || !questionVisible);
   const text = exercise?.question || (session?.mode === 'solo' ? '可以直接手写，或在这条对话里请 ChatGPT 出题。'
     : session ? '先选择这次练习的使用方式。'
     : requiresBinding && bindingPolls < 4 ? '正在连接这条对话的练习。'
     : '请回到练习对话，重新打开全屏答题板。');
   if (question.textContent !== text) question.textContent = text;
 }
-
-byId('pairing').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const submit = event.currentTarget.querySelector('button');
-  const code = byId('pair-code').value.replace(/[\s-]/g, '');
-  if (submit.disabled || boundSession) return;
-  submit.disabled = true;
-  byId('pair-status').textContent = '';
-  try {
-    const result = await tool('pair_board', { code });
-    if (!result.bound_session) throw new Error('未能连接练习。');
-    boundSession = result.bound_session;
-    updateControls();
-  } catch (failure) { byId('pair-status').textContent = failure.message; }
-  finally { submit.disabled = false; }
-});
 
 byId('question-toggle').addEventListener('click', () => {
   questionVisible = !questionVisible;
@@ -416,46 +404,67 @@ async function sendReviewPrompt(prompt) {
   let timeout;
   try {
     await Promise.race([
-      legacySend.call(window.openai, { prompt, scrollToBottom: false }),
+      legacySend.call(window.openai, { prompt, scrollToBottom: !mobile }),
       new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('消息发送超时')), 15_000); }),
     ]);
   } finally { clearTimeout(timeout); }
 }
 
-async function requestReview(id) {
-  const prompt = `我刚交了一页手写答卷（submission_id: ${id}）。请用手写答题板的 get_submission 读取原图，在这条对话逐步用文字点评，指出第一处错误并先给提示。请勿打开答题板。`;
+function reviewPrompt(id) {
+  return `我刚交了一页手写答卷（submission_id: ${id}）。请用手写答题板的 get_submission 读取原图，在本对话逐步用文字点评，指出第一处错误并先给提示。不要打开答题板。`;
+}
+
+async function claim(sessionId, id, device) {
+  const result = await tool('claim_review', { session_id: sessionId, submission_id: id, device });
+  return result.send;
+}
+
+async function requestReview(id, sync = false) {
+  const sessionId = session.id;
+  reviewId = id;
   reviewing = true;
   reviewRetry = null;
-  reviewWaitUntil = Date.now() + 35_000;
-  feedback = '答卷已保存，正在请求点评。';
+  reviewDeadline = Date.now() + 35_000;
+  feedback = sync ? '已交卷，正在同步到电脑。' : '已交卷，正在请求点评。';
   updateControls();
   try {
-    await sendReviewPrompt(prompt);
-    feedback = '点评请求已发送，等待原对话读取答卷。';
+    if (sync) {
+      await new Promise(resolve => setTimeout(resolve, 4200));
+      if (boundSession !== sessionId || reviewId !== id) return;
+      if (!await claim(sessionId, id, 'writer')) {
+        feedback = '已保存答卷，等待 ChatGPT 读取。';
+        return;
+      }
+    }
+    await sendReviewPrompt(reviewPrompt(id));
+    feedback = '点评请求已发送，等待 ChatGPT 读取。';
   } catch {
     reviewRetry = id;
-    feedback = '答卷已保存，尚未确认原对话收到点评请求。';
+    feedback = '已保存答卷，尚未确认点评请求。';
   } finally { reviewing = false; updateControls(); }
+}
+
+async function receiveOnDesktop() {
+  if (!boundSession || !requiresBinding || document.hidden || !canSend) return;
+  const id = boundSession;
+  const board = await tool('board_status', { session_id: id, receiver: true });
+  if (id !== boundSession || board.session?.id !== id || mobile) return;
+  const review = board.review;
+  if (review?.opened) summaryText.textContent = 'ChatGPT 已读取答卷';
+  if (board.session.mode !== 'split' || !review?.pending || document.hidden) return;
+  if (!await claim(id, review.id, 'desktop')) return;
+  summaryText.textContent = '已收到手写答卷，正在请求点评…';
+  try {
+    await sendReviewPrompt(reviewPrompt(review.id));
+    summaryText.textContent = '已收到手写答卷，等待点评';
+  } catch {
+    summaryText.textContent = '答卷已保存，可在本对话发送「点评刚交的答卷」。';
+  }
 }
 
 byId('review-retry').addEventListener('click', () => {
   if (reviewRetry && !reviewing) void requestReview(reviewRetry);
 });
-
-function updateReview(review, connected) {
-  if (!review || reviewing || (reviewId && review.id !== reviewId)) return;
-  reviewId = review.id;
-  if (review.opened) {
-    reviewRetry = null;
-    feedback = 'ChatGPT 已读取答卷，请在原对话查看点评。';
-  } else if (review.channel === 'event' && connected && !review.exhausted) {
-    reviewRetry = null;
-    feedback = review.delivered ? '已通知原对话，等待 ChatGPT 读取答卷。' : '答卷已保存，正在通知原对话。';
-  } else if (chatBoard && boundSession === session?.id && (review.exhausted || Date.now() >= reviewWaitUntil)) {
-    reviewRetry = review.id;
-    feedback = '答卷已保存，原对话还没有读取。';
-  }
-}
 
 byId('submit').addEventListener('click', async () => {
   if (byId('submit').disabled || active) return;
@@ -471,7 +480,7 @@ byId('submit').addEventListener('click', async () => {
   updateControls();
   try {
     const result = await tool('submit_sheet', {
-      session_id: sessionId, exercise_id: exerciseId, submission_id: submissionId, in_chat: inChat, ...imageForSubmission(),
+      session_id: sessionId, exercise_id: exerciseId, submission_id: submissionId, in_chat: inChat, sync: inChat && session.mode === 'split', ...imageForSubmission(),
     });
     if (!result.accepted) throw new Error('未确认保存，笔迹已保留。');
     strokes = [];
@@ -479,9 +488,7 @@ byId('submit').addEventListener('click', async () => {
     paperScroll.scrollTop = 0;
     redraw();
     saveDraft();
-    reviewId = result.submission_id;
-    reviewWaitUntil = Date.now() + 35_000;
-    if (result.review_channel === 'chat') void requestReview(result.submission_id);
+    if (result.review_channel === 'chat') void requestReview(result.submission_id, result.sync);
     else if (result.review_channel === 'event') feedback = '答卷已保存，已交给自动点评流程。';
     else feedback = '答卷已保存。在出题对话发送「请点评我刚交的答卷」。';
   } catch (failure) { error = failure.message; }
@@ -489,12 +496,26 @@ byId('submit').addEventListener('click', async () => {
 });
 
 async function poll() {
+  bindFromToolInput(window.openai?.toolInput);
+  bindFromToolResult(window.openai?.toolOutput);
+  if (!mobile) {
+    try { await receiveOnDesktop(); } catch { /* A transient disconnect must not stop the receiver. */ }
+    if (requiresBinding) setTimeout(poll, document.hidden ? 4000 : 1800);
+    return;
+  }
+  if (presentation !== 'fullscreen') {
+    if (!autoExpanded && !startCard && (!requiresBinding || (openedAt && Math.abs(Date.now() - openedAt) < 60000))) {
+      autoExpanded = true;
+      await changeDisplay('fullscreen');
+    }
+    if (presentation !== 'fullscreen') {
+      setTimeout(poll, 900);
+      return;
+    }
+  }
   try {
-    bindFromToolInput(window.openai?.toolInput);
-    bindFromToolResult(window.openai?.toolOutput);
     if (requiresBinding && !boundSession) {
       bindingPolls++;
-      if (usesPairing) hostReady = true;
       updateControls();
       setTimeout(poll, bindingPolls < 6 ? 500 : 2200);
       return;
@@ -503,26 +524,33 @@ async function poll() {
     const sessionAtRequest = session;
     const board = await tool('board_status', { session_id: boundSession ?? undefined, ...(!reportedReady ? { ready: true, presentation } : {}) });
     reportedReady = true;
-    if (!saving && !settingMode && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
+    if (!saving && !settingMode && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
       const incoming = board.exercise;
       const changedSession = board.session?.id !== session?.id;
       const changed = incoming?.id !== exercise?.id || changedSession;
       session = board.session;
       exercise = incoming;
-      if (changedSession) {
-        modePickerOpen = false;
-        feedback = '';
-        reviewId = reviewRetry = null;
-        reviewWaitUntil = 0;
-      }
+      if (changedSession) modePickerOpen = false;
       if (changed) {
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
         scroll = null;
         paperScroll.scrollTop = 0;
         error = '';
+        feedback = '';
+        reviewRetry = null;
+        reviewId = null;
         redraw();
       }
-      updateReview(board.review, board.connected);
+      if (reviewId && board.review?.id === reviewId && !reviewing) {
+        if (board.review.opened) {
+          feedback = 'ChatGPT 已读取答卷，请在原对话查看点评。';
+          reviewRetry = null;
+          reviewId = null;
+        } else if (Date.now() > reviewDeadline) {
+          reviewRetry = reviewId;
+          feedback = '答卷已保存，尚未确认 ChatGPT 读取。';
+        }
+      }
     }
     hostReady = true;
   } catch {
@@ -532,42 +560,46 @@ async function poll() {
   setTimeout(poll, 2200);
 }
 
-function reportInlineSize(context) {
-  if ((context?.displayMode !== 'inline' && !desktopNotice) || typeof ResizeObserver !== 'function') return;
-  const main = document.querySelector('main');
-  new ResizeObserver(() => {
-    if (presentation === 'inline') notify('ui/notifications/size-changed', { height: Math.ceil(main.getBoundingClientRect().height) });
-  }).observe(main);
-}
-
-async function collapseHistoricalCard() {
-  if (presentation !== 'fullscreen') return;
-  const button = byId('return-to-chat');
-  button.disabled = true;
+async function changeDisplay(mode) {
+  if (changingDisplay || (mode === 'fullscreen' && !mobile)) return;
+  changingDisplay = expand.disabled = true;
   try {
     let result;
-    if (!legacyBridge && hostDisplayModes.includes('inline')) {
-      result = await rpc('ui/request-display-mode', { mode: 'inline' }, 4500).catch(() => null);
-    }
-    if (result?.mode !== 'inline' && presentation !== 'inline' && typeof window.openai?.requestDisplayMode === 'function') {
-      result = await window.openai.requestDisplayMode({ mode: 'inline' });
+    if (!legacyBridge) result = await rpc('ui/request-display-mode', { mode }, 3500).catch(() => null);
+    if (presentation !== mode && result?.mode !== mode && typeof window.openai?.requestDisplayMode === 'function') {
+      result = await window.openai.requestDisplayMode({ mode });
     }
     applyHostContext({ displayMode: result?.mode ?? window.openai?.displayMode });
-  } catch { /* The ChatGPT viewer can still be closed with its own control. */ }
+  } catch { /* Preserve the inline launcher if a host requires another user gesture. */ }
   finally {
-    button.disabled = false;
-    if (presentation !== 'inline') byId('return-status').textContent = '可以用 ChatGPT 的「关闭查看器」返回对话。';
+    changingDisplay = expand.disabled = false;
+    if (mode === 'fullscreen' && presentation !== mode) summaryText.textContent = '请点右侧按钮全屏书写';
   }
 }
 
-byId('return-to-chat').addEventListener('click', () => void collapseHistoricalCard());
+expand.addEventListener('click', () => void changeDisplay('fullscreen'));
+
+function reportInlineSize() {
+  if (typeof ResizeObserver !== 'function') return;
+  new ResizeObserver(() => {
+    if (presentation === 'inline') notify('ui/notifications/size-changed', {
+      height: Math.ceil(byId('summary').getBoundingClientRect().height),
+    });
+  }).observe(byId('summary'));
+}
 
 function applyHostContext(context) {
   if (['inline', 'fullscreen'].includes(context?.displayMode)) presentation = context.displayMode;
   const root = document.documentElement;
+  if (context?.platform === 'mobile' && !mobile) {
+    mobile = true;
+    summaryText.textContent = '手写练习';
+  }
   root.dataset.displayMode = presentation;
-  if (Array.isArray(context?.availableDisplayModes)) hostDisplayModes = context.availableDisplayModes;
-  if (desktopNotice) byId('return-to-chat').hidden = presentation !== 'fullscreen';
+  main.hidden = !mobile || presentation !== 'fullscreen';
+  byId('summary').hidden = !main.hidden;
+  expand.hidden = !mobile;
+  if (!mobile && presentation === 'fullscreen' && initialized) void changeDisplay('inline');
   const insets = context?.safeAreaInsets;
   for (const edge of ['top', 'right', 'bottom', 'left']) {
     if (Number.isFinite(insets?.[edge])) root.style.setProperty(`--host-${edge}`, `${Math.max(0, insets[edge])}px`);
@@ -576,34 +608,32 @@ function applyHostContext(context) {
 
 async function connect() {
   try {
-    const initialized = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.4' },
-      appCapabilities: { availableDisplayModes: desktopNotice || historical ? ['inline']
-        : requestedMode === 'unknown' ? ['inline', 'fullscreen'] : [requestedMode] },
+    const bridge = await rpc('ui/initialize', {
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.1' },
+      appCapabilities: { availableDisplayModes: mobile ? ['inline', 'fullscreen'] : ['inline'] },
     }, 4500);
     notify('ui/notifications/initialized', {});
-    applyHostContext(initialized?.hostContext);
-    reportInlineSize({ displayMode: presentation });
-    if (desktopNotice) { void collapseHistoricalCard(); return; }
+    initialized = true;
+    canSend = !!(bridge?.hostCapabilities?.message?.text || bridge?.hostCapabilities?.experimental?.['openai/message'] ||
+      typeof window.openai?.sendFollowUpMessage === 'function' || !bridge?.hostCapabilities);
+    applyHostContext(bridge?.hostContext);
+    reportInlineSize();
     await poll();
   } catch {
     if (typeof window.openai?.callTool === 'function') {
-      legacyBridge = true;
+      legacyBridge = initialized = true;
+      canSend = typeof window.openai.sendFollowUpMessage === 'function';
+      reportInlineSize();
       applyHostContext({ displayMode: window.openai.displayMode, safeAreaInsets: window.openai.safeArea?.insets });
-      if (desktopNotice) { void collapseHistoricalCard(); return; }
       await poll();
       return;
     }
-    byId('connection').textContent = '连接中，正在重试';
+    summaryText.textContent = '正在重新连接练习…';
     setTimeout(connect, 3000);
   }
 }
 
-({ strokes } = restoreDraft());
-if (desktopNotice) {
-  document.documentElement.dataset.passiveLegacy = 'true';
-  byId('historical-notice').hidden = false;
-}
+summaryText.textContent = mobile ? '手写练习' : '手写练习 · 在 iPad 上作答';
 applyHostContext();
 redraw();
 updateControls();
