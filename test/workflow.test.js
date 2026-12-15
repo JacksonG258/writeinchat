@@ -44,7 +44,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   };
   const call = async (name, args, owner) => (await rpc('tools/call', { name, arguments: args }, owner)).result;
   const discovered = (await rpc('server/discover')).result;
-  assert.equal(discovered.serverInfo.version, '0.2.1');
+  assert.equal(discovered.serverInfo.version, '0.2.2');
   assert.deepEqual(discovered.capabilities.events, {});
   assert.equal(discovered.resultType, 'complete');
   const registered = (await rpc('tools/list')).result;
@@ -69,6 +69,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const fullscreenResource = (await rpc('resources/read', { uri: fullscreenTool._meta.ui.resourceUri })).result.contents[0];
   assert.deepEqual(fullscreenResource._meta['openai/ui'], { availableDisplayModes: ['fullscreen'], preferredDisplayMode: 'fullscreen' });
   assert.match(fullscreenResource.text, /data-presentation="fullscreen" data-chat-bound="true"/);
+  assert.match(fullscreenResource.text, /id="mode-toggle"[^>]*>使用方式/);
   const fullscreenLegacy = (await rpc('resources/read', { uri: fullscreenTool._meta['openai/outputTemplate'] })).result.contents[0];
   assert.equal(fullscreenLegacy.text, fullscreenResource.text);
   const inlineResource = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-inline-v20.html' })).result.contents[0];
@@ -156,7 +157,14 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const eventSheet = { ...splitSheet, submission_id: crypto.randomUUID(), in_chat: false };
   assert.equal((await call('submit_sheet', eventSheet)).structuredContent.review_channel, 'event');
   assert.equal((await call('publish_question', { session_id, question: '交卷后继续出题' })).structuredContent.question, '交卷后继续出题');
-  assert.equal((await call('board_status', { session_id })).structuredContent.exercise.question, '交卷后继续出题');
+  const beforeSwitch = (await call('board_status', { session_id })).structuredContent;
+  assert.equal(beforeSwitch.exercise.question, '交卷后继续出题');
+  assert.equal(beforeSwitch.session.mode, 'split');
+  assert.equal((await call('set_practice_mode', { session_id, mode: 'solo' })).structuredContent.session.mode, 'solo');
+  const afterSwitch = (await call('board_status', { session_id })).structuredContent;
+  assert.deepEqual(afterSwitch.exercise, beforeSwitch.exercise);
+  assert.deepEqual(afterSwitch.session, { id: session_id, mode: 'solo' });
+  assert.equal((await call('get_submission', { submission_id: splitSheet.submission_id })).content[1].data, image);
   await drain();
   assert.equal(callbacks.length, 2);
   assert.equal(callbacks[1].data.submission_id, eventSheet.submission_id);

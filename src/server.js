@@ -1,9 +1,12 @@
-const resourceUri = 'ui://widget/ink-practice-board-v6.html';
-const legacyResourceUri = 'ui://widget/ink-practice-board-v6-legacy.html';
+const resourceUri = 'ui://widget/ink-practice-board-v22.html';
+const legacyResourceUri = 'ui://widget/ink-practice-board-v22-legacy.html';
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
 const inlineLegacyUri = 'ui://widget/ink-practice-board-inline-v20-legacy.html';
-const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
-const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
+const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.html';
+const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
+const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
+const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
+const chatBoundResources = new Set([fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
 const diagnosticUri = 'ui://widget/ink-practice-load-check-v4.html';
 const legacyDiagnosticUri = 'ui://widget/ink-practice-load-check-v4-legacy.html';
@@ -35,6 +38,10 @@ const resources = [
   { ...boardResource, uri: legacyResourceUri, mimeType: 'text/html+skybridge', mode: 'fullscreen' },
   { ...boardResource, uri: fullscreenResourceUri, mode: 'fullscreen' },
   { ...boardResource, uri: fullscreenLegacyUri, mimeType: 'text/html+skybridge', mode: 'fullscreen' },
+  { ...boardResource, uri: previousFullscreenUri, mode: 'fullscreen' },
+  { ...boardResource, uri: previousFullscreenLegacyUri, mimeType: 'text/html+skybridge', mode: 'fullscreen' },
+  { ...boardResource, uri: 'ui://widget/ink-practice-board-v6.html', mode: 'fullscreen' },
+  { ...boardResource, uri: 'ui://widget/ink-practice-board-v6-legacy.html', mimeType: 'text/html+skybridge', mode: 'fullscreen' },
   { ...boardResource, uri: inlineResourceUri, mode: 'inline' },
   { ...boardResource, uri: inlineLegacyUri, mimeType: 'text/html+skybridge', mode: 'inline' },
   { ...boardResource, uri: 'ui://widget/ink-practice-board-inline-v6.html', mode: 'inline' },
@@ -70,7 +77,7 @@ const tools = [
   },
   {
     name: 'open_fullscreen_board', title: '打开全屏答题板', inputSchema: sessionSchema,
-    description: 'Open the full-screen handwriting board once on the writing device when the user explicitly requests it. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The student can choose 仅 iPad or iPad＋显示屏 once inside the board. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
+    description: 'Open the full-screen handwriting board on the writing device when the user explicitly requests it. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The 使用方式 button inside the board lets the student choose or switch between 仅 iPad and iPad＋显示屏. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },
@@ -413,7 +420,7 @@ async function callTool(db, owner, name, args, ctx) {
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.1' };
+const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -438,7 +445,7 @@ async function dispatch(env, owner, method, params, ctx) {
       recordStage(env.DB, ctx, `${diagnostic ? 'diagnostic' : 'board'}_resource_${variant}`);
       const modes = resource._meta['openai/ui'].availableDisplayModes;
       const presentation = modes.length === 1 ? modes[0] : 'unknown';
-      const bound = params.uri === fullscreenResourceUri || params.uri === fullscreenLegacyUri;
+      const bound = chatBoundResources.has(params.uri);
       const text = diagnostic ? diagnosticHtml : boardHtml
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
         .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`);

@@ -13,6 +13,7 @@
         <h1>手写答题板</h1>
         <div class="bar-actions">
           <button type="button" id="question-toggle" aria-controls="question" aria-expanded="false" hidden>显示题目</button>
+          <button type="button" id="mode-toggle" aria-controls="mode-picker" aria-expanded="false" hidden>使用方式</button>
           <span id="connection" role="status">正在连接</span>
         </div>
       </div>
@@ -21,8 +22,8 @@
     <section id="mode-picker" aria-label="选择使用方式" hidden>
       <h2>选择使用方式</h2>
       <div class="mode-options">
-        <button type="button" data-mode="split"><strong>iPad＋显示屏</strong><span>iPad 全屏手写，电脑看题和点评</span></button>
-        <button type="button" data-mode="solo"><strong>仅 iPad</strong><span>在 iPad 看题、全屏手写和收点评</span></button>
+        <button type="button" data-mode="split" aria-pressed="false"><strong>iPad＋显示屏</strong><span>iPad 全屏手写，电脑看题和点评</span></button>
+        <button type="button" data-mode="solo" aria-pressed="false"><strong>仅 iPad</strong><span>在 iPad 看题、全屏手写和收点评</span></button>
       </div>
       <p id="mode-status" role="status"></p>
     </section>

@@ -11,6 +11,7 @@ let nextRequest = 0;
 let exercise = null;
 let session = null;
 let boundSession = null;
+let modePickerOpen = false;
 let settingMode = false;
 let feedback = '';
 let reviewRetry = null;
@@ -160,10 +161,18 @@ function pointFrom(event) {
 }
 
 function updateControls() {
-  const editable = Boolean(session?.mode && !saving);
-  byId('mode-picker').hidden = !session || Boolean(session.mode);
+  const editable = Boolean(session?.mode && !saving && !settingMode);
+  const showModes = Boolean(session && (!session.mode || modePickerOpen));
+  const modeToggle = byId('mode-toggle');
+  modeToggle.hidden = !session?.mode;
+  modeToggle.disabled = saving || settingMode || reviewing;
+  modeToggle.setAttribute('aria-expanded', String(showModes));
+  byId('mode-picker').hidden = !showModes;
   byId('workspace').hidden = !session?.mode;
-  for (const button of document.querySelectorAll('[data-mode]')) button.disabled = settingMode;
+  for (const button of document.querySelectorAll('[data-mode]')) {
+    button.disabled = saving || settingMode || reviewing;
+    button.setAttribute('aria-pressed', String(button.dataset.mode === session?.mode));
+  }
   byId('pen').disabled = byId('eraser').disabled = !editable;
   byId('pen').setAttribute('aria-pressed', String(mode === 'pen'));
   byId('eraser').setAttribute('aria-pressed', String(mode === 'eraser'));
@@ -199,7 +208,7 @@ byId('question-toggle').addEventListener('click', () => {
 });
 
 function startStroke(source, id, sample) {
-  if (!session?.mode || saving || active) return false;
+  if (!session?.mode || saving || settingMode || active) return false;
   scroll = null;
   submissionId = '';
   const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
@@ -312,17 +321,33 @@ for (const name of ['pen', 'eraser']) {
     byId(`${name}-value`).value = slider.value;
   });
 }
+byId('mode-toggle').addEventListener('click', () => {
+  if (active || byId('mode-toggle').disabled) return;
+  modePickerOpen = !modePickerOpen;
+  byId('mode-status').textContent = '';
+  updateControls();
+  if (modePickerOpen) byId('mode-picker').querySelector('[aria-pressed="true"]')?.focus();
+});
+
 for (const button of document.querySelectorAll('[data-mode]')) {
   button.addEventListener('click', async () => {
-    if (!session || settingMode) return;
+    if (!session || button.disabled || active) return;
     settingMode = true;
     byId('mode-status').textContent = '';
     updateControls();
     try {
-      const selected = await tool('set_practice_mode', { session_id: session.id, mode: button.dataset.mode });
-      session = selected.session;
+      if (session.mode !== button.dataset.mode) {
+        const selected = await tool('set_practice_mode', { session_id: session.id, mode: button.dataset.mode });
+        session = selected.session;
+        questionVisible = false;
+      }
+      modePickerOpen = false;
     } catch (failure) { byId('mode-status').textContent = failure.message; }
-    finally { settingMode = false; updateControls(); }
+    finally {
+      settingMode = false;
+      updateControls();
+      if (byId('mode-picker').hidden) byId('mode-toggle').focus();
+    }
   });
 }
 byId('undo').addEventListener('click', () => {
@@ -415,13 +440,16 @@ async function poll() {
       return;
     }
     const bindingAtRequest = boundSession;
+    const sessionAtRequest = session;
     const board = await tool('board_status', { session_id: boundSession ?? undefined, ...(!reportedReady ? { ready: true, presentation } : {}) });
     reportedReady = true;
-    if (!saving && !settingMode && !active && bindingAtRequest === boundSession) {
+    if (!saving && !settingMode && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
       const incoming = board.exercise;
-      const changed = incoming?.id !== exercise?.id || board.session?.id !== session?.id;
+      const changedSession = board.session?.id !== session?.id;
+      const changed = incoming?.id !== exercise?.id || changedSession;
       session = board.session;
       exercise = incoming;
+      if (changedSession) modePickerOpen = false;
       if (changed) {
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
         scroll = null;
@@ -461,7 +489,7 @@ function applyHostContext(context) {
 async function connect() {
   try {
     const initialized = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.1' },
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2' },
       appCapabilities: { availableDisplayModes: requestedMode === 'unknown' ? ['inline', 'fullscreen'] : [requestedMode] },
     }, 4500);
     notify('ui/notifications/initialized', {});
