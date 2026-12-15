@@ -119,11 +119,17 @@ function pointFrom(event) {
 }
 
 function updateControls() {
+  const solo = session?.mode === 'solo';
   document.documentElement.dataset.practice = session?.mode || '';
+  syncBoardLayout();
   const editable = Boolean(session?.mode && !saving && !settingMode);
   const showModes = Boolean(session && (!session.mode || modePickerOpen));
   const modeToggle = byId('mode-toggle');
   modeToggle.hidden = !session?.mode;
+  modeToggle.textContent = solo ? '仅 iPad' : '使用方式';
+  if (solo) modeToggle.setAttribute('aria-label', '仅 iPad，切换使用方式');
+  else modeToggle.removeAttribute('aria-label');
+  byId('connection').hidden = solo && hostReady;
   modeToggle.disabled = saving || settingMode || reviewing;
   modeToggle.setAttribute('aria-expanded', String(showModes));
   byId('mode-picker').hidden = !showModes;
@@ -140,7 +146,8 @@ function updateControls() {
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
   byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
     : session?.mode === 'solo' ? '仅 iPad' : '选择使用方式';
-  byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷。' : '');
+  const empty = solo ? '可以直接手写交卷，也可以在对话里请 ChatGPT 出题。' : '可以直接手写交卷。';
+  byId('status').textContent = error || feedback || (!exercise ? empty : '');
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
   renderQuestion();
@@ -154,7 +161,7 @@ function renderQuestion() {
   toggle.setAttribute('aria-expanded', String(questionVisible));
   const question = byId('question');
   question.hidden = split && (!exercise || !questionVisible);
-  const text = exercise?.question || (session?.mode === 'solo' ? '可以直接手写，或在这条对话里请 ChatGPT 出题。'
+  const text = exercise?.question || (session?.mode === 'solo' ? '在本对话里出题，或者直接手写交卷。'
     : session ? '先选择这次练习的使用方式。'
     : requiresBinding && bindingPolls < 4 ? '正在连接这条对话的练习。'
     : '请回到原对话，重新打开全屏答题板。');
@@ -539,6 +546,13 @@ window.addEventListener('resize', updateViewport);
 window.visualViewport?.addEventListener('resize', updateViewport);
 window.visualViewport?.addEventListener('scroll', updateViewport);
 
+// When switched inside an already open board, use the original v0.2.0
+// base layout without changing the host display or remounting its canvas.
+function syncBoardLayout() {
+  document.documentElement.dataset.displayMode =
+    presentation === 'fullscreen' && session?.mode === 'solo' ? 'solo-v020' : presentation;
+}
+
 function applyHostContext(context) {
   const previous = presentation;
   if (['inline', 'fullscreen'].includes(context?.displayMode)) presentation = context.displayMode;
@@ -552,7 +566,7 @@ function applyHostContext(context) {
     mobile = true;
     summaryText.textContent = soloCard ? '仅 iPad · 手写答题板' : '手写练习';
   }
-  root.dataset.displayMode = presentation;
+  syncBoardLayout();
   const rects = context?.['openai/occludingRects'];
   if (presentation !== 'fullscreen') composerRects = [];
   else if (Array.isArray(rects)) composerRects = rects;

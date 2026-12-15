@@ -1,0 +1,449 @@
+'use strict';
+
+const byId = (id) => document.getElementById(id);
+const paper = byId('ink');
+const paperScroll = byId('paper-scroll');
+const ink = paper.getContext('2d');
+const pending = new Map();
+const draftKey = 'ink-practice-board-v1';
+const scratchId = 'scratch';
+let nextRequest = 0;
+let exercise = null;
+let session = null;
+let boundSession = null;
+let settingMode = false;
+let feedback = '';
+let reviewRetry = null;
+let reviewing = false;
+let strokes = [];
+let active = null;
+let scroll = null;
+let mode = 'pen';
+let saving = false;
+let submissionId = '';
+let error = '';
+let hostReady = false;
+let hostOrigin = '*';
+let legacyBridge = false;
+let reportedReady = false;
+let presentation = document.documentElement.dataset.presentation;
+const requestedMode = presentation;
+const seenInput = new Set();
+const sizes = { pen: 5, eraser: 32 };
+
+function bindFromToolResult(result) {
+  let data = result?.structuredContent ?? result;
+  if (Array.isArray(result?.content) && !data?.bound_session) {
+    try { data = JSON.parse(result.content[0]?.text); } catch { return; }
+  }
+  if (typeof data?.bound_session === 'string' && /^[a-f0-9-]{36}$/i.test(data.bound_session)) boundSession = data.bound_session;
+}
+
+function bindFromToolInput(input) {
+  const id = input?.arguments?.session_id ?? input?.session_id;
+  if (requestedMode === 'inline' && typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)) boundSession = id;
+}
+
+function notify(method, params) {
+  window.parent.postMessage({ jsonrpc: '2.0', method, params }, hostOrigin);
+}
+
+function rpc(method, params, timeoutMs = 15_000) {
+  const id = ++nextRequest;
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error('连接超时，请稍后重试。'));
+    }, timeoutMs);
+    pending.set(id, { resolve, reject, timeout });
+    window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, hostOrigin);
+  });
+}
+
+window.addEventListener('message', (message) => {
+  const response = message.data;
+  if (message.source !== window.parent || response?.jsonrpc !== '2.0') return;
+  if (hostOrigin !== '*' && message.origin !== hostOrigin) return;
+  if (response.method === 'ui/notifications/tool-result') {
+    bindFromToolResult(response.params);
+    return;
+  }
+  if (response.method === 'ui/notifications/tool-input') {
+    bindFromToolInput(response.params);
+    return;
+  }
+  if (response.method === 'ui/notifications/host-context-changed') {
+    const mode = response.params?.displayMode;
+    if (mode === 'inline' || mode === 'fullscreen') presentation = mode;
+    return;
+  }
+  if (!pending.has(response.id)) return;
+  if (hostOrigin === '*' && message.origin !== 'null') hostOrigin = message.origin;
+  const request = pending.get(response.id);
+  clearTimeout(request.timeout);
+  pending.delete(response.id);
+  if (response.error) request.reject(new Error(response.error.message));
+  else request.resolve(response.result);
+});
+
+async function tool(name, args = {}) {
+  const result = legacyBridge ? await window.openai.callTool(name, args)
+    : await rpc('tools/call', { name, arguments: args });
+  if (result?.isError) throw new Error(result.content?.[0]?.text || '答题板暂时无法完成此操作。');
+  if (result?.structuredContent) return result.structuredContent;
+  return JSON.parse(result.content[0].text);
+}
+
+function noteInput(kind, label) {
+  if (label) byId('input-status').textContent = label;
+  if (!hostReady || seenInput.has(kind)) return;
+  seenInput.add(kind);
+  void tool('board_status', { inputProbe: kind, presentation }).catch(() => seenInput.delete(kind));
+}
+
+function draftStorageKey(id, sessionId) {
+  return sessionId ? `${draftKey}:${sessionId}:${id}` : `${draftKey}-scratch`;
+}
+
+function saveDraft() {
+  const id = exercise?.id ?? scratchId;
+  try { localStorage.setItem(draftStorageKey(id, session?.id), JSON.stringify({ id, strokes, submissionId })); }
+  catch { /* Keep the current in-memory drawing available to submit. */ }
+}
+
+function restoreDraft(id = scratchId, sessionId) {
+  try {
+    const saved = localStorage.getItem(draftStorageKey(id, sessionId));
+    const fallback = id !== scratchId && !saved ? localStorage.getItem(draftKey) : null;
+    const draft = JSON.parse(saved ?? fallback);
+    if (draft?.id === id && Array.isArray(draft.strokes)) return draft;
+  } catch { /* A newly opened board starts with an empty canvas. */ }
+  return { strokes: [], submissionId: '' };
+}
+
+function drawPoint(stroke, point, previous) {
+  ink.globalCompositeOperation = stroke.mode === 'eraser' ? 'destination-out' : 'source-over';
+  const width = stroke.mode === 'eraser' ? (stroke.size ?? 32) : (stroke.size ?? 5) * (.7 + .65 * point.pressure);
+  ink.strokeStyle = ink.fillStyle = '#172b46';
+  ink.lineCap = 'round';
+  ink.lineJoin = 'round';
+  ink.lineWidth = width;
+  ink.beginPath();
+  if (previous) {
+    ink.moveTo(previous.x, previous.y);
+    ink.lineTo(point.x, point.y);
+    ink.stroke();
+  } else {
+    ink.arc(point.x, point.y, width / 2, 0, 2 * Math.PI);
+    ink.fill();
+  }
+}
+
+function redraw() {
+  ink.clearRect(0, 0, paper.width, paper.height);
+  for (const stroke of strokes) {
+    stroke.points.forEach((point, index) => drawPoint(stroke, point, stroke.points[index - 1]));
+  }
+}
+
+function pointFrom(event) {
+  const frame = paper.getBoundingClientRect();
+  return {
+    x: Math.round((event.clientX - frame.left) * paper.width / frame.width),
+    y: Math.round((event.clientY - frame.top) * paper.height / frame.height),
+    pressure: Math.round((event.pressure || event.force || .45) * 100) / 100,
+  };
+}
+
+function updateControls() {
+  const editable = Boolean(session?.mode && !saving);
+  byId('mode-picker').hidden = !session || Boolean(session.mode);
+  byId('workspace').hidden = !session?.mode;
+  for (const button of document.querySelectorAll('[data-mode]')) button.disabled = settingMode;
+  byId('pen').disabled = byId('eraser').disabled = !editable;
+  byId('pen').setAttribute('aria-pressed', String(mode === 'pen'));
+  byId('eraser').setAttribute('aria-pressed', String(mode === 'eraser'));
+  byId('undo').disabled = !editable || strokes.length === 0;
+  byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
+  byId('submit').textContent = saving ? '正在交卷' : '交卷';
+  byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
+    : session?.mode === 'solo' ? '仅 iPad' : '选择使用方式';
+  byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷，也可以在对话里请 ChatGPT 出题。' : '');
+  byId('review-retry').hidden = !reviewRetry;
+  byId('review-retry').disabled = reviewing;
+}
+
+function startStroke(source, id, sample) {
+  if (!session?.mode || saving || active) return false;
+  scroll = null;
+  submissionId = '';
+  const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
+  active = { source, id, stroke };
+  strokes.push(stroke);
+  drawPoint(stroke, stroke.points[0]);
+  return true;
+}
+
+function extendStroke(sample) {
+  const point = pointFrom(sample);
+  const points = active.stroke.points;
+  drawPoint(active.stroke, point, points.at(-1));
+  points.push(point);
+}
+
+function finishStroke() {
+  active = null;
+  saveDraft();
+  updateControls();
+}
+
+function startScroll(source, id, event) {
+  if (active || scroll) return false;
+  scroll = { source, id, startY: event.clientY, startTop: paperScroll.scrollTop };
+  return true;
+}
+
+function moveScroll(event) {
+  paperScroll.scrollTop = scroll.startTop + scroll.startY - event.clientY;
+}
+
+paper.addEventListener('pointerdown', (event) => {
+  let started;
+  switch (event.pointerType) {
+    case 'pen':
+      noteInput('pen', '触控笔书写');
+      started = startStroke('pointer', event.pointerId, event);
+      break;
+    case 'touch':
+      noteInput('pointer-touch', active ? null : '手指滚动');
+      started = startScroll('pointer', event.pointerId, event);
+      break;
+    case 'mouse':
+      if (event.button !== 0) return;
+      noteInput('mouse', '鼠标书写');
+      started = startStroke('pointer', event.pointerId, event);
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  if (!started) return;
+  try { paper.setPointerCapture(event.pointerId); }
+  catch { /* Window listeners still track the stroke if capture is unavailable. */ }
+});
+
+window.addEventListener('pointermove', (event) => {
+  if (scroll?.source === 'pointer' && scroll.id === event.pointerId) moveScroll(event);
+  if (active?.source !== 'pointer' || active.id !== event.pointerId) return;
+  const samples = event.getCoalescedEvents?.() ?? [];
+  for (const sample of samples.length ? samples : [event]) extendStroke(sample);
+});
+
+for (const eventType of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  window.addEventListener(eventType, (event) => {
+    if (active?.source === 'pointer' && active.id === event.pointerId) finishStroke();
+    if (scroll?.source === 'pointer' && scroll.id === event.pointerId) scroll = null;
+  });
+}
+
+paper.addEventListener('touchstart', (event) => {
+  // WebKit can emit a TouchEvent even while the same pen stroke is tracked by PointerEvent.
+  if (event.cancelable) event.preventDefault();
+  const touches = Array.from(event.changedTouches);
+  const stylus = touches.find(item => item.touchType === 'stylus');
+  if (stylus) {
+    noteInput('touch-event', '触控笔书写');
+    startStroke('touch', stylus.identifier, stylus);
+  } else if (touches.length && !active) {
+    noteInput('touch-event', '手指滚动');
+    startScroll('touch', touches[0].identifier, touches[0]);
+  }
+}, { passive: false });
+
+paper.addEventListener('touchmove', (event) => {
+  if (event.cancelable) event.preventDefault();
+  const gesture = active ?? scroll;
+  if (gesture?.source !== 'touch') return;
+  const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.id);
+  if (!touch) return;
+  if (active) extendStroke(touch);
+  else moveScroll(touch);
+}, { passive: false });
+
+for (const eventType of ['touchend', 'touchcancel']) {
+  paper.addEventListener(eventType, (event) => {
+    const gesture = active ?? scroll;
+    if (gesture?.source !== 'touch' || !Array.from(event.changedTouches).some(item => item.identifier === gesture.id)) return;
+    if (active) finishStroke();
+    else scroll = null;
+  });
+}
+
+for (const name of ['pen', 'eraser']) {
+  byId(name).addEventListener('click', () => { noteInput('toolbar'); mode = name; updateControls(); });
+  const slider = byId(`${name}-size`);
+  slider.addEventListener('input', () => {
+    sizes[name] = Number(slider.value);
+    byId(`${name}-value`).value = slider.value;
+  });
+}
+for (const button of document.querySelectorAll('[data-mode]')) {
+  button.addEventListener('click', async () => {
+    if (!session || settingMode) return;
+    settingMode = true;
+    byId('mode-status').textContent = '';
+    updateControls();
+    try {
+      const selected = await tool('set_practice_mode', { session_id: session.id, mode: button.dataset.mode });
+      session = selected.session;
+    } catch (failure) { byId('mode-status').textContent = failure.message; }
+    finally { settingMode = false; updateControls(); }
+  });
+}
+byId('undo').addEventListener('click', () => {
+  strokes.pop();
+  submissionId = '';
+  redraw();
+  saveDraft();
+  updateControls();
+});
+
+function imageForSubmission() {
+  const exported = document.createElement('canvas');
+  exported.width = paper.width;
+  exported.height = paper.height;
+  const context = exported.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, paper.width, paper.height);
+  context.drawImage(paper, 0, 0);
+  const png = exported.toDataURL('image/png').split(',')[1];
+  if (png.length <= 900_000) return { image: png, mime_type: 'image/png' };
+  const jpeg = exported.toDataURL('image/jpeg', .86).split(',')[1];
+  if (jpeg.length > 900_000) throw new Error('答卷太大，无法提交。');
+  return { image: jpeg, mime_type: 'image/jpeg' };
+}
+
+async function requestReview(id) {
+  const prompt = `我刚交了一页手写答卷（submission_id: ${id}）。请使用手写答题板的 get_submission 工具读取这张原图，逐步点评并指出第一处错误，先给提示。`;
+  reviewing = true;
+  feedback = '答卷已保存，正在请求点评。';
+  updateControls();
+  try {
+    if (typeof window.openai?.sendFollowUpMessage === 'function') {
+      await window.openai.sendFollowUpMessage({ prompt });
+    } else {
+      const result = await rpc('ui/message', { role: 'user', content: [{ type: 'text', text: prompt }] });
+      if (result?.isError) throw new Error('消息未获批准');
+    }
+    reviewRetry = null;
+    feedback = session.mode === 'split' ? '点评请求已发送，请在电脑的同一对话查看。' : '点评请求已发送，请在本对话查看。';
+  } catch {
+    reviewRetry = id;
+    feedback = '答卷已保存。若对话没有出现点评，可以点「请求点评」。';
+  } finally { reviewing = false; updateControls(); }
+}
+
+byId('review-retry').addEventListener('click', () => {
+  if (reviewRetry && !reviewing) void requestReview(reviewRetry);
+});
+
+byId('submit').addEventListener('click', async () => {
+  if (byId('submit').disabled || active) return;
+  const sessionId = session.id;
+  const exerciseId = exercise?.id;
+  const inChat = requestedMode === 'inline' && boundSession === sessionId;
+  saving = true;
+  error = '';
+  feedback = '';
+  reviewRetry = null;
+  submissionId ||= crypto.randomUUID();
+  saveDraft();
+  updateControls();
+  try {
+    const result = await tool('submit_sheet', {
+      session_id: sessionId, exercise_id: exerciseId, submission_id: submissionId, in_chat: inChat, ...imageForSubmission(),
+    });
+    if (!result.accepted) throw new Error('未确认保存，笔迹已保留。');
+    strokes = [];
+    submissionId = '';
+    paperScroll.scrollTop = 0;
+    redraw();
+    saveDraft();
+    if (result.review_channel === 'chat') void requestReview(result.submission_id);
+    else if (result.review_channel === 'event') feedback = '答卷已保存，已交给自动点评流程。';
+    else feedback = '答卷已保存。在出题对话发送「请点评我刚交的答卷」。';
+  } catch (failure) { error = failure.message; }
+  finally { saving = false; updateControls(); }
+});
+
+async function poll() {
+  try {
+    bindFromToolInput(window.openai?.toolInput);
+    bindFromToolResult(window.openai?.toolOutput);
+    const bindingAtRequest = boundSession;
+    const board = await tool('board_status', { session_id: boundSession ?? undefined, ...(!reportedReady ? { ready: true, presentation } : {}) });
+    reportedReady = true;
+    if (!saving && !settingMode && !active && bindingAtRequest === boundSession) {
+      const incoming = board.exercise;
+      const changed = incoming?.id !== exercise?.id || board.session?.id !== session?.id;
+      session = board.session;
+      exercise = incoming;
+      if (changed) {
+        ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
+        scroll = null;
+        paperScroll.scrollTop = 0;
+        error = '';
+        feedback = '';
+        reviewRetry = null;
+        redraw();
+      }
+      byId('question').textContent = exercise?.question || (session?.mode === 'split'
+        ? '两台设备打开同一条 ChatGPT 对话。iPad 可以直接手写，电脑查看点评。'
+        : session?.mode === 'solo' ? '在本对话里出题，或者直接手写交卷。'
+        : session ? '先选择这次练习的使用方式。' : '请在 ChatGPT 对话中开启一次手写练习。');
+    }
+    hostReady = true;
+  } catch {
+    hostReady = false;
+  }
+  updateControls();
+  setTimeout(poll, 2200);
+}
+
+function reportInlineSize(context) {
+  if (context?.displayMode !== 'inline' || typeof ResizeObserver !== 'function') return;
+  const main = document.querySelector('main');
+  main.style.minHeight = '0';
+  document.documentElement.dataset.displayMode = 'inline';
+  new ResizeObserver(() => {
+    notify('ui/notifications/size-changed', { height: Math.ceil(main.getBoundingClientRect().height) });
+  }).observe(main);
+}
+
+async function connect() {
+  try {
+    const initialized = await rpc('ui/initialize', {
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.0' },
+      appCapabilities: { availableDisplayModes: requestedMode === 'unknown' ? ['inline', 'fullscreen'] : [requestedMode] },
+    }, 4500);
+    notify('ui/notifications/initialized', {});
+    const mode = initialized?.hostContext?.displayMode;
+    if (mode === 'inline' || mode === 'fullscreen') presentation = mode;
+    reportInlineSize({ displayMode: presentation });
+    await poll();
+  } catch {
+    if (typeof window.openai?.callTool === 'function') {
+      legacyBridge = true;
+      if (['inline', 'fullscreen'].includes(window.openai.displayMode)) presentation = window.openai.displayMode;
+      await poll();
+      return;
+    }
+    byId('connection').textContent = '连接中，正在重试';
+    setTimeout(connect, 3000);
+  }
+}
+
+({ strokes } = restoreDraft());
+redraw();
+updateControls();
+if (window.parent !== window) void connect();

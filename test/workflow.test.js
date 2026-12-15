@@ -69,27 +69,37 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.ok(resource.contents[0]._meta['openai/ui'].availableDisplayModes.includes('fullscreen'));
   const soloTool = registered.tools.find(t => t.name === 'open_solo_board');
   assert.doesNotMatch(JSON.stringify(registered), /board_history|board_question|save_board_reply/);
-  const soloCards = [soloTool._meta.ui.resourceUri, soloTool._meta['openai/outputTemplate']];
+  const soloCards = [soloTool._meta.ui.resourceUri, soloTool._meta['openai/outputTemplate'],
+    'ui://widget/ink-practice-solo-v22-sync6.html', 'ui://widget/ink-practice-solo-v22-sync6-legacy.html'];
+  const oldFile = name => readFile('src/solo-v020/board.' + name, 'utf8');
+  const [html, css, js] = await Promise.all(['html','css','js'].map(oldFile));
+  const original = html.replace('/* BOARD_CSS */', () => css).replace('/* BOARD_JS */', () => js)
+    .replace('data-presentation="unknown"', 'data-presentation="inline"');
   const soloUris = ['native','chat','sync5'].flatMap(version => ['', '-legacy'].map(suffix =>
       `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`));
   for (const item of listedResources.resources) {
+    if (soloCards.includes(item.uri)) {
+      assert.deepEqual(item._meta['openai/ui'].availableDisplayModes,['inline']);
+      continue;
+    }
     assert.equal(item._meta['openai/ui'].preferredDisplayMode, soloUris.includes(item.uri) ? 'fullscreen' : 'inline', item.uri);
   }
   for (const uri of [...soloCards, ...soloUris]) {
     const native = (await rpc('resources/read', {uri})).result.contents[0];
     if (soloCards.includes(uri)) {
-      assert.deepEqual(native._meta['openai/ui'], { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' });
-      assert.match(native.text, /data-presentation="inline" data-chat-bound="true" data-start="false" data-solo-card="true"/);
-      assert.match(native.text, /!autoExpanded && !startCard && !soloCard/);
+      assert.deepEqual(native._meta['openai/ui'], { availableDisplayModes: ['inline'] });
+      assert.equal(native.text, original);
+      assert.match(native.text, /version: '0\.2\.0'/);
+      assert.doesNotMatch(native.text, /id="expand"|id="summary-wrap"|request-display-mode/);
     } else {
       assert.deepEqual(native._meta['openai/ui'].availableDisplayModes,['fullscreen']);
       assert.match(native.text, /data-presentation="fullscreen" data-chat-bound="true"/);
+      assert.match(native.text, /openai\/occludingRects/);
+      assert.match(native.text, /window\.visualViewport/);
+      assert.match(native.text, /if \(!mobile && presentation === 'fullscreen'.+changeDisplay\('inline'\)/);
     }
     assert.doesNotMatch(native.text, /sheet-feedback|sheet-grip|return-chat|revealConversation|practice-chat|chat-grip|chat-form|<textarea|练习对话/);
-    assert.match(native.text, /openai\/occludingRects/);
     assert.doesNotMatch(native.text, /requestModal|autofocus|showPicker/);
-    assert.match(native.text, /window\.visualViewport/);
-    assert.match(native.text, /if \(!mobile && presentation === 'fullscreen'.+changeDisplay\('inline'\)/);
     const desktop = (await rpc('resources/read', {uri, _meta:{'openai/userAgent':'Windows NT 10.0'}})).result.contents[0];
     assert.equal(desktop._meta['openai/ui'].preferredDisplayMode,'inline');
   }

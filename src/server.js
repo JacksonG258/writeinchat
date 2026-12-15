@@ -1,8 +1,9 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const soloUri = 'ui://widget/ink-practice-solo-v22-sync6.html';
-const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';
-const soloCards = new Set([soloUri, soloLegacy]);
+const soloUri = 'ui://widget/ink-practice-solo-v020.html';
+const soloLegacy = 'ui://widget/ink-practice-solo-v020-legacy.html';
+const soloCards = new Set([soloUri, soloLegacy, 'ui://widget/ink-practice-solo-v22-sync6.html',
+  'ui://widget/ink-practice-solo-v22-sync6-legacy.html']);
 const soloResources = new Set([...soloCards, ...['native', 'chat', 'sync5'].flatMap(version =>
   ['', '-legacy'].map(suffix => `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`))]);
 const launchUri = 'ui://widget/ink-practice-open-v22-sync6.html';
@@ -72,6 +73,8 @@ const resources = [
   { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge' },
 ].map(resource => ({ ...resource, _meta: soloResources.has(resource.uri) && !soloCards.has(resource.uri) ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['fullscreen'], preferredDisplayMode: 'fullscreen' },
+} : soloCards.has(resource.uri) ? {
+  ...boardMetadata, 'openai/ui': { availableDisplayModes: ['inline'] },
 } : [questionUri, questionLegacy].includes(resource.uri) ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' },
 } : boardMetadata }));
@@ -98,8 +101,8 @@ const tools = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
-    name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: sessionSchema,
-    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), show this inline card in the original conversation. Tell the student to tap 展开全屏 on the 仅 iPad card. Reuse the current practice. If none, call begin_practice first. Keep the original conversation and native ChatGPT composer in fullscreen. ChatGPT controls the chat sheet presentation. Never promise a particular sheet size, position or gesture. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
+    name: 'open_solo_board', title: '打开仅 iPad 答题板', inputSchema: sessionSchema,
+    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), show the v0.2.0 handwriting board directly in this conversation. The student can write on the card immediately. Reuse the current practice. If none, call begin_practice first. Keep the original conversation and native ChatGPT composer. ChatGPT controls the chat sheet presentation. Never promise a particular sheet size, position or gesture. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: soloUri }, 'openai/outputTemplate': soloLegacy },
   },
@@ -573,10 +576,13 @@ async function dispatch(env, owner, method, params, ctx) {
       const diagnostic = params.uri === diagnosticUri || params.uri === legacyDiagnosticUri;
       const variant = resource.mimeType === 'text/html+skybridge' ? 'legacy' : 'standard';
       recordStage(env.DB, ctx, `${diagnostic ? 'diagnostic' : 'board'}_resource_${variant}`);
-      // New solo cards wait for a tap in the original thread. Older direct links still render.
+      // The original v0.2.0 card is inline. Keep the existing desktop receiver.
       // Known desktop readers of historical messages stay inline.
       const hint = String(params._meta?.['openai/userAgent'] ?? '');
       const desktop = /Windows NT|X11|CrOS|Macintosh/i.test(hint) && !/iPad|iPhone|Mobile\//i.test(hint);
+      if (soloCards.has(params.uri) && !desktop) {
+        return { contents: [{ ...resource, text: soloHtml }], ...privateCache };
+      }
       const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri);
@@ -585,7 +591,7 @@ async function dispatch(env, owner, method, params, ctx) {
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
         .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`);
-      const metadata = solo && desktop ? boardMetadata : resource._meta;
+      const metadata = soloResources.has(params.uri) && desktop ? boardMetadata : resource._meta;
       return { contents: [{ ...resource, _meta: metadata, text }], ...privateCache };
     }
     case 'events/list': return { events: [event] };
