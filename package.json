@@ -1,0 +1,9 @@
+{
+  "name": "ink-practice-board",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}

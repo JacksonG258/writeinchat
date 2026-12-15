@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import worker from '../dist/server/index.js';
+
+test('desktop question reaches iPad, and one submission reaches only its original conversation', async (t) => {
+  const sqlite = new DatabaseSync(':memory:');
+  t.after(() => sqlite.close());
+  sqlite.exec(await readFile('drizzle/0000_practice.sql', 'utf8'));
+  sqlite.exec(await readFile('drizzle/0001_board_diagnostics.sql', 'utf8'));
+  sqlite.exec(await readFile('drizzle/0002_review_sheets.sql', 'utf8'));
+  const DB = { prepare: (query) => ({ bind: (...values) => ({
+    first: async () => sqlite.prepare(query).get(...values) ?? null,
+    run: async () => ({ meta: sqlite.prepare(query).run(...values) }),
+  }) }) };
+  const background = [];
+  const ctx = { waitUntil: (promise) => background.push(promise) };
+  const callbacks = [];
+  const secret = `whsec_${Buffer.alloc(32, 17).toString('base64')}`;
+  const callback = 'https://chatgpt.com/mcp-events/desktop-original-chat';
+  t.mock.method(globalThis, 'fetch', async (url, request) => {
+    const { 'webhook-id': id, 'webhook-timestamp': timestamp } = request.headers;
+    const signature = createHmac('sha256', Buffer.from(secret.slice(6), 'base64'))
+      .update(`${id}.${timestamp}.${request.body}`).digest('base64');
+    assert.equal(request.headers['webhook-signature'], `v1,${signature}`);
+    assert.equal(request.redirect, 'error');
+    assert.equal(url, callback);
+    const event = JSON.parse(request.body);
+    if (event.type === 'verification') return Response.json({ challenge: event.challenge });
+    callbacks.push(event);
+    return new Response(null, { status: 204 });
+  });
+
+  const drain = async () => Promise.all(background.splice(0));
+  const rpc = async (method, params, owner = 'same-chatgpt-account') => {
+    const headers = { 'content-type': 'application/json' };
+    if (owner) headers['oai-authenticated-user-id'] = owner;
+    const result = await worker.fetch(new Request('https://practice.example/mcp', {
+      method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    }), { DB }, ctx);
+    return result.json();
+  };
+  const call = async (name, args, owner) => (await rpc('tools/call', { name, arguments: args }, owner)).result;
+  const discovered = (await rpc('server/discover')).result;
+  assert.equal(discovered.serverInfo.version, '0.2.1');
+  assert.deepEqual(discovered.capabilities.events, {});
+  assert.equal(discovered.resultType, 'complete');
+  const registered = (await rpc('tools/list')).result;
+  const listedResources = (await rpc('resources/list')).result;
+  assert.equal(registered.resultType, 'complete');
+  const entry = registered.tools.find(({name}) => name === 'open_board');
+  assert.equal(entry._meta['openai/ui'].entrypoints[0].type, 'global');
+  assert.ok(entry._meta.ui.visibility.includes('model'));
+  assert.notEqual(entry._meta['openai/outputTemplate'], entry._meta.ui.resourceUri);
+  const resource = (await rpc('resources/read', { uri: entry._meta.ui.resourceUri })).result;
+  assert.equal(resource.resultType, 'complete');
+  for (const metadata of [discovered, registered, listedResources, resource]) {
+    assert.equal(metadata.ttlMs, 0);
+    assert.equal(metadata.cacheScope, 'private');
+  }
+  assert.match(resource.contents[0].text, /<canvas/);
+  assert.match(resource.contents[0]._meta.ui.domain, /^https:\/\//);
+  assert.deepEqual(resource.contents[0]._meta.ui.csp.resourceDomains, []);
+  assert.ok(resource.contents[0]._meta['openai/ui'].availableDisplayModes.includes('fullscreen'));
+  assert.match(resource.contents[0].text, /data-presentation="fullscreen"/);
+  const fullscreenTool = registered.tools.find(({ name }) => name === 'open_fullscreen_board');
+  const fullscreenResource = (await rpc('resources/read', { uri: fullscreenTool._meta.ui.resourceUri })).result.contents[0];
+  assert.deepEqual(fullscreenResource._meta['openai/ui'], { availableDisplayModes: ['fullscreen'], preferredDisplayMode: 'fullscreen' });
+  assert.match(fullscreenResource.text, /data-presentation="fullscreen" data-chat-bound="true"/);
+  const fullscreenLegacy = (await rpc('resources/read', { uri: fullscreenTool._meta['openai/outputTemplate'] })).result.contents[0];
+  assert.equal(fullscreenLegacy.text, fullscreenResource.text);
+  const inlineResource = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-inline-v20.html' })).result.contents[0];
+  assert.match(inlineResource.text, /data-presentation="inline"/);
+  for (const name of ['begin_practice', 'publish_question', 'get_submission', 'get_latest_submission']) {
+    const tool = registered.tools.find(tool => tool.name === name);
+    assert.equal(tool._meta?.ui?.resourceUri, undefined, `${name} should never attach a board to the conversation`);
+    assert.equal(tool._meta?.['openai/outputTemplate'], undefined);
+  }
+  const legacy = (await rpc('resources/read', { uri: entry._meta['openai/outputTemplate'] })).result.contents[0];
+  assert.equal(legacy.mimeType, 'text/html+skybridge');
+  assert.equal(legacy.text, resource.contents[0].text);
+  const diagnostic = registered.tools.find(({name}) => name === 'check_board_loading');
+  const diagnosticResult = (await rpc('resources/read', { uri: diagnostic._meta.ui.resourceUri })).result;
+  assert.equal(diagnosticResult.ttlMs, 0);
+  assert.equal(diagnosticResult.cacheScope, 'private');
+  const diagnosticResource = diagnosticResult.contents[0];
+  assert.match(diagnosticResource.text, /静态诊断卡已显示/);
+  assert.doesNotMatch(diagnosticResource.text, /<script|<canvas/);
+  assert.equal((await call('check_board_loading')).resultType, 'complete');
+  assert.equal((await call('open_board')).resultType, 'complete');
+  assert.equal((await rpc('tools/call', { name: 'board_status' }, null)).error.code, -32001);
+
+  const { session_id } = (await call('begin_practice')).structuredContent;
+  const question = '解方程 2x + 3 = 9，并写出每一步。';
+  const { exercise_id, auto_review, board_url } = (await call('publish_question', { session_id, question })).structuredContent;
+  assert.equal(board_url, undefined);
+  assert.equal(auto_review, false);
+  const beforeSubscription = (await call('board_status', { ready: true })).structuredContent;
+  assert.equal(beforeSubscription.connected, false);
+  assert.equal(beforeSubscription.exercise.question, question);
+  await call('board_status', { ready: true, presentation: 'inline' });
+  await call('board_status', { inputProbe: 'pen', presentation: 'inline' });
+  const subscription = { name: 'answer.submitted', arguments: { session_id }, delivery: { mode: 'webhook', url: callback, secret } };
+  assert.equal((await rpc('events/subscribe', subscription, 'another-account')).error.code, -32602);
+  assert.equal((await rpc('events/subscribe', { ...subscription, delivery: { ...subscription.delivery, url: 'https://127.0.0.1/events' } })).error.code, -32015);
+  assert.ok((await rpc('events/subscribe', subscription)).result.id);
+  assert.equal((await rpc('events/subscribe', { ...subscription, delivery: { ...subscription.delivery, url: callback + '-different-chat' } })).error.code, -32602);
+
+  assert.equal((await call('publish_question', { session_id, question: '下一题' })).isError, true);
+  assert.equal((await call('board_status')).structuredContent.exercise.question, question);
+  assert.equal((await call('board_status', {}, 'another-account')).structuredContent.exercise, null);
+
+  const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW9sAAAAASUVORK5CYII=';
+  const draft = { exercise_id, submission_id: crypto.randomUUID(), image, mime_type: 'image/png' };
+  assert.equal((await call('submit_answer', draft, 'another-account')).isError, true);
+  assert.ok((await call('submit_answer', draft)).structuredContent.accepted);
+  await drain();
+  assert.ok((await call('submit_answer', draft)).structuredContent.accepted);
+  await drain();
+  assert.equal(callbacks.length, 1);
+  assert.deepEqual(callbacks[0].data, { session_id, exercise_id });
+  assert.equal((await call('board_status')).structuredContent.exercise.delivered, true);
+  assert.equal((await call('get_submission', { exercise_id }, 'another-account')).isError, true);
+  assert.deepEqual((await call('get_submission', { exercise_id })).content[1], { type: 'image', data: image, mimeType: 'image/png' });
+  assert.equal((await call('publish_question', { session_id, question: '下一题' })).structuredContent.auto_review, true);
+  const ordinarySession = (await call('begin_practice')).structuredContent.session_id;
+  const manual = (await call('publish_question', { session_id: ordinarySession, question: '普通对话的练习' })).structuredContent;
+  const saved = await call('submit_answer', { ...draft, exercise_id: manual.exercise_id, submission_id: crypto.randomUUID() });
+  assert.deepEqual(saved.structuredContent, { accepted: true, delivered: false, autoReview: false });
+  const submitted = (await call('board_status')).structuredContent;
+  assert.equal(submitted.connected, false);
+  assert.equal(submitted.exercise.submitted, true);
+  assert.equal((await call('get_latest_submission', { session_id: ordinarySession })).content[1].data, image);
+  assert.equal((await call('get_latest_submission', { session_id: ordinarySession }, 'another-account')).isError, true);
+  const soloSession = (await call('begin_practice')).structuredContent.bound_session;
+  assert.equal((await call('board_status', { session_id: soloSession })).structuredContent.session.mode, null);
+  assert.equal((await call('set_practice_mode', { session_id: soloSession, mode: 'solo' }, 'another-account')).isError, true);
+  assert.equal((await call('set_practice_mode', { session_id: soloSession, mode: 'solo' })).structuredContent.session.mode, 'solo');
+  const scratch = { session_id: soloSession, submission_id: crypto.randomUUID(), in_chat: true, image, mime_type: 'image/png' };
+  const a = await call('submit_sheet', scratch);
+  assert.deepEqual(a.structuredContent, { accepted: true, submission_id: scratch.submission_id, review_channel: 'chat' });
+  assert.deepEqual((await call('submit_sheet', scratch)).structuredContent, a.structuredContent);
+  assert.equal((await call('get_submission', { submission_id: scratch.submission_id })).content[1].data, image);
+  assert.equal((await call('get_submission', { submission_id: scratch.submission_id }, 'another-account')).isError, true);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM answer_sheets WHERE session_id=?').get(soloSession).total, 1);
+  assert.equal((await call('set_practice_mode', { session_id, mode: 'split' })).structuredContent.session.mode, 'split');
+  const newest = (await call('board_status', { session_id })).structuredContent.exercise;
+  const splitSheet = { ...scratch, session_id, exercise_id: newest.id, submission_id: crypto.randomUUID() };
+  assert.equal((await call('open_fullscreen_board', { session_id })).structuredContent.bound_session, session_id);
+  assert.equal((await call('open_fullscreen_board', { session_id }, 'another-account')).isError, true);
+  assert.equal((await call('open_fullscreen_board', {})).isError, true);
+  assert.equal((await call('open_inline_board', { session_id })).structuredContent.bound_session, session_id);
+  assert.equal((await call('submit_sheet', splitSheet)).structuredContent.review_channel, 'chat');
+  const eventSheet = { ...splitSheet, submission_id: crypto.randomUUID(), in_chat: false };
+  assert.equal((await call('submit_sheet', eventSheet)).structuredContent.review_channel, 'event');
+  assert.equal((await call('publish_question', { session_id, question: '交卷后继续出题' })).structuredContent.question, '交卷后继续出题');
+  assert.equal((await call('board_status', { session_id })).structuredContent.exercise.question, '交卷后继续出题');
+  await drain();
+  assert.equal(callbacks.length, 2);
+  assert.equal(callbacks[1].data.submission_id, eventSheet.submission_id);
+  assert.equal(sqlite.prepare("SELECT calls FROM board_diagnostics WHERE stage='board_ready'").get().calls, 1);
+  assert.equal(sqlite.prepare("SELECT calls FROM board_diagnostics WHERE stage='board_v6_ready_inline'").get().calls, 1);
+  assert.equal(sqlite.prepare("SELECT calls FROM board_diagnostics WHERE stage='board_v6_input_inline_pen'").get().calls, 1);
+});

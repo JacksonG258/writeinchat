@@ -1,0 +1,9 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    { "idx": 0, "version": "6", "when": 1797292800000, "tag": "0000_practice", "breakpoints": true },
+    { "idx": 1, "version": "6", "when": 1797292800001, "tag": "0001_board_diagnostics", "breakpoints": true },
+    { "idx": 2, "version": "6", "when": 1797292800002, "tag": "0002_review_sheets", "breakpoints": true }
+  ]
+}
