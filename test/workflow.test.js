@@ -47,7 +47,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   };
   const call = async (name, args, owner) => (await rpc('tools/call', { name, arguments: args }, owner)).result;
   const discovered = (await rpc('server/discover')).result;
-  assert.equal(discovered.serverInfo.version, '0.2.2+sync.5');
+  assert.equal(discovered.serverInfo.version, '0.2.2+sync.6');
   assert.deepEqual(discovered.capabilities.events, {});
   assert.equal(discovered.resultType, 'complete');
   const registered = (await rpc('tools/list')).result;
@@ -69,23 +69,32 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.ok(resource.contents[0]._meta['openai/ui'].availableDisplayModes.includes('fullscreen'));
   const soloTool = registered.tools.find(t => t.name === 'open_solo_board');
   assert.doesNotMatch(JSON.stringify(registered), /board_history|board_question|save_board_reply/);
-  const soloUris = [soloTool._meta.ui.resourceUri, soloTool._meta['openai/outputTemplate'],
-    ...['native','chat'].flatMap(version => ['', '-legacy'].map(suffix =>
-      `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`))];
+  const soloCards = [soloTool._meta.ui.resourceUri, soloTool._meta['openai/outputTemplate']];
+  const soloUris = ['native','chat','sync5'].flatMap(version => ['', '-legacy'].map(suffix =>
+      `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`));
   for (const item of listedResources.resources) {
     assert.equal(item._meta['openai/ui'].preferredDisplayMode, soloUris.includes(item.uri) ? 'fullscreen' : 'inline', item.uri);
   }
-  for (const uri of soloUris) {
+  for (const uri of [...soloCards, ...soloUris]) {
     const native = (await rpc('resources/read', {uri})).result.contents[0];
-    assert.deepEqual(native._meta['openai/ui'].availableDisplayModes,['fullscreen']);
-    assert.match(native.text, /data-presentation="fullscreen" data-chat-bound="true"/);
+    if (soloCards.includes(uri)) {
+      assert.deepEqual(native._meta['openai/ui'], { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' });
+      assert.match(native.text, /data-presentation="inline" data-chat-bound="true" data-start="false" data-solo-card="true"/);
+      assert.match(native.text, /!autoExpanded && !startCard && !soloCard/);
+    } else {
+      assert.deepEqual(native._meta['openai/ui'].availableDisplayModes,['fullscreen']);
+      assert.match(native.text, /data-presentation="fullscreen" data-chat-bound="true"/);
+    }
     assert.doesNotMatch(native.text, /sheet-feedback|sheet-grip|return-chat|revealConversation|practice-chat|chat-grip|chat-form|<textarea|练习对话/);
     assert.match(native.text, /openai\/occludingRects/);
+    assert.doesNotMatch(native.text, /requestModal|autofocus|showPicker/);
+    assert.match(native.text, /window\.visualViewport/);
     assert.match(native.text, /if \(!mobile && presentation === 'fullscreen'.+changeDisplay\('inline'\)/);
     const desktop = (await rpc('resources/read', {uri, _meta:{'openai/userAgent':'Windows NT 10.0'}})).result.contents[0];
     assert.equal(desktop._meta['openai/ui'].preferredDisplayMode,'inline');
   }
-  for (const uri of ['ui://widget/ink-practice-start-v22-sync5.html','ui://widget/ink-practice-open-v22-sync5.html',
+  for (const uri of ['ui://widget/ink-practice-start-v22-sync6.html','ui://widget/ink-practice-open-v22-sync6.html',
+    'ui://widget/ink-practice-start-v22-sync5.html','ui://widget/ink-practice-open-v22-sync5.html',
     'ui://widget/ink-practice-start-v22-sync4.html','ui://widget/ink-practice-open-v22-sync4-legacy.html',
     'ui://widget/ink-practice-start-v22-sync2.html','ui://widget/ink-practice-open-v22-sync2-legacy.html']) {
     const old = (await rpc('resources/read', {uri})).result.contents[0];
@@ -144,7 +153,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal((await inThread('open_solo_board',soloArgs,'two')).isError,true);
   assert.equal((await call('open_solo_board',soloArgs,'other')).isError,true);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,null);
-  assert.equal((await inThread('open_solo_board',soloArgs,'one')).structuredContent.bound_session,bound.session_id);
+  const soloLaunch = (await inThread('open_solo_board',soloArgs,'one')).structuredContent;
+  assert.equal(soloLaunch.bound_session, bound.session_id);
+  assert.equal(soloLaunch.opened_at, undefined);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
   const { session_id } = (await call('begin_practice')).structuredContent;
   const question = '解方程 2x + 3 = 9，并写出每一步。';

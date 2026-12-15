@@ -136,6 +136,33 @@ footer { margin-top: 10px; }
   :root[data-display-mode="fullscreen"] footer { grid-area: 3 / 1 / 4 / -1; margin: 0; }
 }
 
+/* Keep the canvas underneath ChatGPT's native sheet. The solo controls
+   stay at the top even if the host reports an undocked composer. */
+:root[data-display-mode="fullscreen"][data-practice="solo"] main {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+:root[data-display-mode="fullscreen"][data-practice="solo"] .paper {
+  scroll-padding-bottom: max(var(--covered, 0px), var(--host-bottom, 0px));
+}
+:root[data-display-mode="fullscreen"][data-practice="solo"] .paper::after {
+  display: block;
+  content: '';
+  height: max(0px, calc(max(var(--covered, 0px), var(--host-bottom, 0px)) - 12px));
+}
+:root[data-display-mode="fullscreen"][data-practice="solo"] footer {
+  order: -1;
+  margin: 0 0 8px;
+}
+@media (orientation: landscape) and (min-width: 700px) {
+  :root[data-display-mode="fullscreen"][data-practice="solo"] #workspace {
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  :root[data-display-mode="fullscreen"][data-practice="solo"] footer { grid-area: 1 / 1 / 2 / -1; margin: 0; }
+  :root[data-display-mode="fullscreen"][data-practice="solo"] .tools { grid-row: 2; }
+  :root[data-display-mode="fullscreen"][data-practice="solo"] .sizes { grid-row: 2; }
+  :root[data-display-mode="fullscreen"][data-practice="solo"] .paper { grid-row: 3; }
+}
+
 :root[data-display-mode="inline"] { background: transparent; }
 #summary { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 12px; color: #425775; font-size: .94rem; }
 #summary button { flex: none; margin-left: auto; }

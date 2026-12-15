@@ -26,6 +26,7 @@ const directFullscreen = presentation === 'fullscreen';
 
 const requiresBinding = document.documentElement.dataset.chatBound === 'true';
 const chatBoard = requiresBinding;
+const soloCard = document.documentElement.dataset.soloCard === 'true';
 const startCard = document.documentElement.dataset.start === 'true';
 const summaryText = byId('summary-text');
 const expand = byId('expand');
@@ -118,6 +119,7 @@ function pointFrom(event) {
 }
 
 function updateControls() {
+  document.documentElement.dataset.practice = session?.mode || '';
   const editable = Boolean(session?.mode && !saving && !settingMode);
   const showModes = Boolean(session && (!session.mode || modePickerOpen));
   const modeToggle = byId('mode-toggle');
@@ -420,7 +422,7 @@ async function poll() {
     return;
   }
   if (presentation !== 'fullscreen') {
-    if (!autoExpanded && !startCard && (!requiresBinding || (openedAt && Math.abs(Date.now() - openedAt) < 60000))) {
+    if (!autoExpanded && !startCard && !soloCard && (!requiresBinding || (openedAt && Math.abs(Date.now() - openedAt) < 60000))) {
       autoExpanded = true;
       await changeDisplay('fullscreen');
     }
@@ -459,7 +461,7 @@ async function poll() {
       }
       if (reviewId && board.review?.id === reviewId && !reviewing) {
         if (board.review.opened) {
-          feedback = session.mode === 'solo' ? 'ChatGPT 已读取答卷，请在底部 Ask ChatGPT 查看点评。' : 'ChatGPT 已读取答卷，请在原对话查看点评。';
+          feedback = 'ChatGPT 已读取答卷，请在原对话查看点评。';
           reviewRetry = null;
           reviewId = null;
         } else if (Date.now() > reviewDeadline) {
@@ -507,6 +509,36 @@ function reportInlineSize() {
   }).observe(byId('summary-wrap'));
 }
 
+// The native sheet and keyboard live outside this frame. Give the paper
+// extra scroll range beneath them without rescaling or moving its origin.
+let composerRects = [];
+function updateViewport() {
+  const root = document.documentElement;
+  if (presentation !== 'fullscreen') {
+    root.style.removeProperty('--composer');
+    root.style.removeProperty('--covered');
+    return;
+  }
+  const viewport = window.visualViewport;
+  const height = innerHeight;
+  const visibleBottom = viewport && viewport.scale === 1 && viewport.height > 0
+    ? Math.min(height, viewport.offsetTop + viewport.height) : height;
+  let coveredFrom = visibleBottom;
+  let overlap = 0;
+  for (const rect of composerRects) {
+    if (!rect || !Number.isFinite(rect.y) || !(rect.height > 0) || !(rect.width > 0) ||
+        rect.y >= height || rect.y + rect.height <= 0) continue;
+    if (rect.y + rect.height >= height - 96) overlap = Math.max(overlap, height - rect.y + 8);
+    // A composer can float above the keyboard, away from the bottom edge.
+    coveredFrom = Math.min(coveredFrom, Math.max(0, rect.y - 8));
+  }
+  root.style.setProperty('--covered', Math.ceil(height - coveredFrom) + 'px');
+  root.style.setProperty('--composer', Math.min(overlap, height * .4) + 'px');
+}
+window.addEventListener('resize', updateViewport);
+window.visualViewport?.addEventListener('resize', updateViewport);
+window.visualViewport?.addEventListener('scroll', updateViewport);
+
 function applyHostContext(context) {
   const previous = presentation;
   if (['inline', 'fullscreen'].includes(context?.displayMode)) presentation = context.displayMode;
@@ -518,17 +550,13 @@ function applyHostContext(context) {
   const root = document.documentElement;
   if (context?.platform === 'mobile' && !mobile) {
     mobile = true;
-    summaryText.textContent = '手写练习';
+    summaryText.textContent = soloCard ? '仅 iPad · 手写答题板' : '手写练习';
   }
   root.dataset.displayMode = presentation;
-  // ChatGPT owns the composer and chat sheet. Only reserve space for its overlay.
   const rects = context?.['openai/occludingRects'];
-  if (presentation !== 'fullscreen' || Array.isArray(rects)) {
-    const overlap = presentation !== 'fullscreen' ? 0 : Math.max(0, ...rects
-      .filter(r => Number.isFinite(r.y) && r.y + r.height >= innerHeight - 96)
-      .map(r => innerHeight - r.y + 8));
-    root.style.setProperty('--composer', Math.min(overlap, innerHeight * .4) + 'px');
-  }
+  if (presentation !== 'fullscreen') composerRects = [];
+  else if (Array.isArray(rects)) composerRects = rects;
+  updateViewport();
   main.hidden = !mobile || presentation !== 'fullscreen';
   byId('summary-wrap').hidden = !main.hidden;
   expand.hidden = !mobile;
@@ -542,7 +570,7 @@ function applyHostContext(context) {
 async function connect() {
   try {
     const bridge = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.5' },
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.6' },
       appCapabilities: { availableDisplayModes: !mobile ? ['inline']
         : directFullscreen ? ['fullscreen'] : ['inline', 'fullscreen'] },
     }, 4500);
@@ -568,10 +596,11 @@ async function connect() {
 
 window.addEventListener('openai:set_globals', event => {
   const globals = event.detail?.globals;
-  if (globals?.displayMode) applyHostContext({ displayMode: globals.displayMode, safeAreaInsets: globals.safeArea?.insets });
+  if (globals?.displayMode || globals?.safeArea) applyHostContext({ displayMode: globals.displayMode, safeAreaInsets: globals.safeArea?.insets });
 });
 
-summaryText.textContent = mobile ? '手写练习' : '手写练习 · 在 iPad 上作答';
+if (soloCard) expand.textContent = '展开全屏';
+summaryText.textContent = !mobile ? '手写练习 · 在 iPad 上作答' : soloCard ? '仅 iPad · 手写答题板' : '手写练习';
 applyHostContext();
 redraw();
 updateControls();

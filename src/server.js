@@ -1,13 +1,14 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const soloUri = 'ui://widget/ink-practice-solo-v22-sync5.html';
-const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync5-legacy.html';
-const soloResources = new Set([soloUri, soloLegacy, ...['native', 'chat'].flatMap(version =>
+const soloUri = 'ui://widget/ink-practice-solo-v22-sync6.html';
+const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';
+const soloCards = new Set([soloUri, soloLegacy]);
+const soloResources = new Set([...soloCards, ...['native', 'chat', 'sync5'].flatMap(version =>
   ['', '-legacy'].map(suffix => `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`))]);
-const launchUri = 'ui://widget/ink-practice-open-v22-sync5.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-sync5-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-sync5.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-sync5-legacy.html';
+const launchUri = 'ui://widget/ink-practice-open-v22-sync6.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-sync6-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-sync6.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-sync6-legacy.html';
 const resourceUri = 'ui://widget/ink-practice-board-v22.html';
 const legacyResourceUri = 'ui://widget/ink-practice-board-v22-legacy.html';
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
@@ -16,7 +17,7 @@ const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.htm
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4'].flatMap(version => ['', '-legacy'].map(suffix =>
+const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5'].flatMap(version => ['', '-legacy'].map(suffix =>
   `ui://widget/ink-practice-${type}-v22-${version}${suffix}.html`)));
 const chatBoundResources = new Set([...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
@@ -69,7 +70,7 @@ const resources = [
   { ...boardResource, uri: 'ui://widget/ink-practice-board-v4-legacy.html', mimeType: 'text/html+skybridge' },
   { ...boardResource, name: '答题板加载检查', uri: diagnosticUri },
   { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge' },
-].map(resource => ({ ...resource, _meta: soloResources.has(resource.uri) ? {
+].map(resource => ({ ...resource, _meta: soloResources.has(resource.uri) && !soloCards.has(resource.uri) ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['fullscreen'], preferredDisplayMode: 'fullscreen' },
 } : [questionUri, questionLegacy].includes(resource.uri) ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' },
@@ -98,7 +99,7 @@ const tools = [
   },
   {
     name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: sessionSchema,
-    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), use this conversation-bound fullscreen tool. Reuse the current practice. If none, call begin_practice first. The student can pull up ChatGPT’s own conversation in fullscreen. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
+    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), show this inline card in the original conversation. Tell the student to tap 展开全屏 on the 仅 iPad card. Reuse the current practice. If none, call begin_practice first. Keep the original conversation and native ChatGPT composer in fullscreen. ChatGPT controls the chat sheet presentation. Never promise a particular sheet size, position or gesture. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: soloUri }, 'openai/outputTemplate': soloLegacy },
   },
@@ -477,6 +478,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
     }
     if (name === 'open_solo_board') {
       await sql(db, "UPDATE sessions SET display_mode='solo' WHERE id=? AND owner=?", practice.id, owner).run();
+      return dataContent({ session_id: args.session_id, bound_session: args.session_id });
     }
     return dataContent({ session_id: args.session_id, bound_session: args.session_id, opened_at: Date.now() });
   }
@@ -548,7 +550,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.5' };
+const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.6' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -571,14 +573,15 @@ async function dispatch(env, owner, method, params, ctx) {
       const diagnostic = params.uri === diagnosticUri || params.uri === legacyDiagnosticUri;
       const variant = resource.mimeType === 'text/html+skybridge' ? 'legacy' : 'standard';
       recordStage(env.DB, ctx, `${diagnostic ? 'diagnostic' : 'board'}_resource_${variant}`);
-      // Only the explicit iPad-only launch uses the original fullscreen presentation.
+      // New solo cards wait for a tap in the original thread. Older direct links still render.
       // Known desktop readers of historical messages stay inline.
       const hint = String(params._meta?.['openai/userAgent'] ?? '');
       const desktop = /Windows NT|X11|CrOS|Macintosh/i.test(hint) && !/iPad|iPhone|Mobile\//i.test(hint);
-      const solo = soloResources.has(params.uri);
+      const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri);
       const text = diagnostic ? diagnosticHtml : [questionUri, questionLegacy].includes(params.uri) ? receiptHtml : boardHtml
+        .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
         .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`);
