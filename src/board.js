@@ -118,7 +118,6 @@ function pointFrom(event) {
 }
 
 function updateControls() {
-  updateChatAccess();
   const editable = Boolean(session?.mode && !saving && !settingMode);
   const showModes = Boolean(session && (!session.mode || modePickerOpen));
   const modeToggle = byId('mode-toggle');
@@ -156,7 +155,7 @@ function renderQuestion() {
   const text = exercise?.question || (session?.mode === 'solo' ? '可以直接手写，或在这条对话里请 ChatGPT 出题。'
     : session ? '先选择这次练习的使用方式。'
     : requiresBinding && bindingPolls < 4 ? '正在连接这条对话的练习。'
-    : '请回到练习对话，重新打开全屏答题板。');
+    : '请回到原对话，重新打开全屏答题板。');
   if (question.textContent !== text) question.textContent = text;
 }
 
@@ -350,7 +349,7 @@ async function requestReview(id, sync = false) {
     }
     const solo = session.mode === 'solo';
     const prompt = solo
-      ? `请用手写答题板的 get_submission 读取我刚交的答卷（submission_id: ${id}），用 save_review 同步点评，在本对话里保留原题并逐步点评，指出第一处问题，先给提示。`
+      ? `请用手写答题板的 get_submission 读取我刚交的答卷（submission_id: ${id}），在本对话里保留原题并逐步点评，指出第一处问题，先给提示。`
       : reviewPrompt(id);
     await sendReviewPrompt(prompt, solo);
     feedback = '点评请求已发送，等待 ChatGPT 读取。';
@@ -460,7 +459,7 @@ async function poll() {
       }
       if (reviewId && board.review?.id === reviewId && !reviewing) {
         if (board.review.opened) {
-          feedback = session.mode === 'solo' ? 'ChatGPT 已读取答卷，上拉查看对话。' : 'ChatGPT 已读取答卷，请在原对话查看点评。';
+          feedback = session.mode === 'solo' ? 'ChatGPT 已读取答卷，请在底部 Ask ChatGPT 查看点评。' : 'ChatGPT 已读取答卷，请在原对话查看点评。';
           reviewRetry = null;
           reviewId = null;
         } else if (Date.now() > reviewDeadline) {
@@ -474,7 +473,6 @@ async function poll() {
     hostReady = false;
   }
   updateControls();
-  if (chatExpanded() && !document.hidden) void refreshConversation();
   setTimeout(poll, 2200);
 }
 
@@ -523,6 +521,7 @@ function applyHostContext(context) {
     summaryText.textContent = '手写练习';
   }
   root.dataset.displayMode = presentation;
+  // ChatGPT owns the composer and chat sheet. Only reserve space for its overlay.
   const rects = context?.['openai/occludingRects'];
   if (presentation !== 'fullscreen' || Array.isArray(rects)) {
     const overlap = presentation !== 'fullscreen' ? 0 : Math.max(0, ...rects
@@ -530,7 +529,6 @@ function applyHostContext(context) {
       .map(r => innerHeight - r.y + 8));
     root.style.setProperty('--composer', Math.min(overlap, innerHeight * .4) + 'px');
   }
-  updateChatAccess();
   main.hidden = !mobile || presentation !== 'fullscreen';
   byId('summary-wrap').hidden = !main.hidden;
   expand.hidden = !mobile;
@@ -544,7 +542,7 @@ function applyHostContext(context) {
 async function connect() {
   try {
     const bridge = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.4' },
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.5' },
       appCapabilities: { availableDisplayModes: !mobile ? ['inline']
         : directFullscreen ? ['fullscreen'] : ['inline', 'fullscreen'] },
     }, 4500);
@@ -567,8 +565,6 @@ async function connect() {
     setTimeout(connect, 3000);
   }
 }
-
-/* PRACTICE_CHAT */
 
 window.addEventListener('openai:set_globals', event => {
   const globals = event.detail?.globals;
