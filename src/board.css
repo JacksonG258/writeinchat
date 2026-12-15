@@ -19,6 +19,9 @@ main {
 .bar-actions { justify-content: flex-end; flex-wrap: wrap; }
 h1 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.6rem); letter-spacing: -.025em; }
 #connection { color: #3b506f; font-size: .875rem; text-align: right; }
+#historical-notice p { margin: 0 0 8px; }
+#historical-notice p:empty { display: none; }
+:root[data-passive-legacy="true"] main > :not(#historical-notice) { display: none !important; }
 #question {
   background: #fff;
   margin: 14px 0;

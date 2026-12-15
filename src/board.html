@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-presentation="unknown" data-chat-bound="false" data-pairing="false">
+<html lang="zh-CN" data-presentation="unknown" data-chat-bound="false" data-pairing="false" data-historical="false">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,6 +8,11 @@
 </head>
 <body>
   <main>
+    <section id="historical-notice" hidden>
+      <p>请在手机或 iPad 的 ChatGPT 对话里打开手写答题板。</p>
+      <button type="button" id="return-to-chat" hidden>返回对话</button>
+      <p id="return-status" role="status"></p>
+    </section>
     <header>
       <div class="bar">
         <h1>手写答题板</h1>

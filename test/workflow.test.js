@@ -50,7 +50,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   };
   const call = async (name, args, owner, meta) => (await rpc('tools/call', { name, arguments: args, _meta: meta }, owner)).result;
   const discovered = (await rpc('server/discover')).result;
-  assert.equal(discovered.serverInfo.version, '0.2.3');
+  assert.equal(discovered.serverInfo.version, '0.2.4');
   assert.deepEqual(discovered.capabilities.events, {});
   assert.equal(discovered.resultType, 'complete');
   const registered = (await rpc('tools/list')).result;
@@ -82,6 +82,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(fullscreenLegacy.text, fullscreenResource.text);
   const inlineResource = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-inline-v20.html' })).result.contents[0];
   assert.match(inlineResource.text, /data-presentation="inline"/);
+  const historical = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-fullscreen-v22.html' })).result.contents[0];
+  assert.deepEqual(historical._meta['openai/ui'], { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' });
+  assert.match(historical.text, /data-presentation="inline" data-chat-bound="true" data-pairing="false" data-historical="true"/);
   for (const name of ['begin_practice', 'publish_question', 'get_submission', 'get_latest_submission', 'open_fullscreen_board', 'open_inline_board']) {
     const tool = registered.tools.find(tool => tool.name === name);
     assert.equal(tool._meta?.ui?.resourceUri, undefined, `${name} should never attach a board to the conversation`);

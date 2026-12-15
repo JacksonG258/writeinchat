@@ -33,6 +33,12 @@ let presentation = document.documentElement.dataset.presentation;
 const requestedMode = presentation;
 const requiresBinding = document.documentElement.dataset.chatBound === 'true';
 const usesPairing = document.documentElement.dataset.pairing === 'true';
+const historical = document.documentElement.dataset.historical === 'true';
+const mobileDevice = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
+  (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1) ||
+  ['mobile', 'tablet'].includes(new URLSearchParams(location.search).get('deviceType'));
+const desktopNotice = (historical || usesPairing) && !mobileDevice;
+let hostDisplayModes = [];
 const chatBoard = requiresBinding || requestedMode === 'inline';
 let questionVisible = false;
 let bindingPolls = 0;
@@ -527,17 +533,41 @@ async function poll() {
 }
 
 function reportInlineSize(context) {
-  if (context?.displayMode !== 'inline' || typeof ResizeObserver !== 'function') return;
+  if ((context?.displayMode !== 'inline' && !desktopNotice) || typeof ResizeObserver !== 'function') return;
   const main = document.querySelector('main');
   new ResizeObserver(() => {
     if (presentation === 'inline') notify('ui/notifications/size-changed', { height: Math.ceil(main.getBoundingClientRect().height) });
   }).observe(main);
 }
 
+async function collapseHistoricalCard() {
+  if (presentation !== 'fullscreen') return;
+  const button = byId('return-to-chat');
+  button.disabled = true;
+  try {
+    let result;
+    if (!legacyBridge && hostDisplayModes.includes('inline')) {
+      result = await rpc('ui/request-display-mode', { mode: 'inline' }, 4500).catch(() => null);
+    }
+    if (result?.mode !== 'inline' && presentation !== 'inline' && typeof window.openai?.requestDisplayMode === 'function') {
+      result = await window.openai.requestDisplayMode({ mode: 'inline' });
+    }
+    applyHostContext({ displayMode: result?.mode ?? window.openai?.displayMode });
+  } catch { /* The ChatGPT viewer can still be closed with its own control. */ }
+  finally {
+    button.disabled = false;
+    if (presentation !== 'inline') byId('return-status').textContent = '可以用 ChatGPT 的「关闭查看器」返回对话。';
+  }
+}
+
+byId('return-to-chat').addEventListener('click', () => void collapseHistoricalCard());
+
 function applyHostContext(context) {
   if (['inline', 'fullscreen'].includes(context?.displayMode)) presentation = context.displayMode;
   const root = document.documentElement;
   root.dataset.displayMode = presentation;
+  if (Array.isArray(context?.availableDisplayModes)) hostDisplayModes = context.availableDisplayModes;
+  if (desktopNotice) byId('return-to-chat').hidden = presentation !== 'fullscreen';
   const insets = context?.safeAreaInsets;
   for (const edge of ['top', 'right', 'bottom', 'left']) {
     if (Number.isFinite(insets?.[edge])) root.style.setProperty(`--host-${edge}`, `${Math.max(0, insets[edge])}px`);
@@ -547,17 +577,20 @@ function applyHostContext(context) {
 async function connect() {
   try {
     const initialized = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.3' },
-      appCapabilities: { availableDisplayModes: requestedMode === 'unknown' ? ['inline', 'fullscreen'] : [requestedMode] },
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.4' },
+      appCapabilities: { availableDisplayModes: desktopNotice || historical ? ['inline']
+        : requestedMode === 'unknown' ? ['inline', 'fullscreen'] : [requestedMode] },
     }, 4500);
     notify('ui/notifications/initialized', {});
     applyHostContext(initialized?.hostContext);
     reportInlineSize({ displayMode: presentation });
+    if (desktopNotice) { void collapseHistoricalCard(); return; }
     await poll();
   } catch {
     if (typeof window.openai?.callTool === 'function') {
       legacyBridge = true;
       applyHostContext({ displayMode: window.openai.displayMode, safeAreaInsets: window.openai.safeArea?.insets });
+      if (desktopNotice) { void collapseHistoricalCard(); return; }
       await poll();
       return;
     }
@@ -567,6 +600,10 @@ async function connect() {
 }
 
 ({ strokes } = restoreDraft());
+if (desktopNotice) {
+  document.documentElement.dataset.passiveLegacy = 'true';
+  byId('historical-notice').hidden = false;
+}
 applyHostContext();
 redraw();
 updateControls();

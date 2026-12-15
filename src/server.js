@@ -58,9 +58,15 @@ const resources = [
   { ...boardResource, uri: 'ui://widget/ink-practice-board-v4-legacy.html', mimeType: 'text/html+skybridge' },
   { ...boardResource, name: '答题板加载检查', uri: diagnosticUri, mode: 'inline' },
   { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge', mode: 'inline' },
-].map(({ mode, ...resource }) => ({ ...resource, _meta: mode ? {
-  ...boardMetadata, 'openai/ui': { availableDisplayModes: [mode], preferredDisplayMode: mode },
-} : boardMetadata }));
+].map(({ mode, ...resource }) => {
+  const historical = chatBoundResources.has(resource.uri);
+  if (!mode) return { ...resource, _meta: boardMetadata };
+  return { ...resource, _meta: {
+    ...boardMetadata,
+    'openai/ui': historical ? { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' }
+      : { availableDisplayModes: [mode], preferredDisplayMode: mode },
+  } };
+});
 
 const event = {
   name: eventName,
@@ -483,7 +489,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.3' };
+const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.4' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -506,14 +512,15 @@ async function dispatch(env, owner, method, params, ctx) {
       const diagnostic = params.uri === diagnosticUri || params.uri === legacyDiagnosticUri;
       const variant = resource.mimeType === 'text/html+skybridge' ? 'legacy' : 'standard';
       recordStage(env.DB, ctx, `${diagnostic ? 'diagnostic' : 'board'}_resource_${variant}`);
-      const modes = resource._meta['openai/ui'].availableDisplayModes;
-      const presentation = modes.length === 1 ? modes[0] : 'unknown';
+      const presentation = resource._meta['openai/ui'].preferredDisplayMode ?? 'unknown';
       const usesPairing = threadBoardResources.has(params.uri);
-      const bound = usesPairing || chatBoundResources.has(params.uri);
+      const historical = chatBoundResources.has(params.uri);
+      const bound = usesPairing || historical;
       const text = diagnostic ? diagnosticHtml : boardHtml
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
         .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`)
-        .replace('data-pairing="false"', `data-pairing="${usesPairing}"`);
+        .replace('data-pairing="false"', `data-pairing="${usesPairing}"`)
+        .replace('data-historical="false"', `data-historical="${historical}"`);
       return { contents: [{ ...resource, text }], ...privateCache };
     }
     case 'events/list': return { events: [event] };
