@@ -4,6 +4,9 @@ const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
 const inlineLegacyUri = 'ui://widget/ink-practice-board-inline-v20-legacy.html';
 const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.html';
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
+const threadBoardUri = 'ui://widget/ink-practice-thread-board-v23.html';
+const threadBoardLegacyUri = 'ui://widget/ink-practice-thread-board-v23-legacy.html';
+const threadBoardResources = new Set([threadBoardUri, threadBoardLegacyUri]);
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
 const chatBoundResources = new Set([fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
@@ -17,11 +20,13 @@ const displayModes = ['solo', 'split'];
 const boardOrigin = 'https://ink-practice-board.jacksongeng.chatgpt.site';
 const eventName = 'answer.submitted';
 const maxImageLength = 900_000;
+const maxDeliveryAttempts = 6;
 const idSchema = { type: 'string', minLength: 36, maxLength: 36 };
 const objectSchema = (properties = {}) => ({
   type: 'object', properties, required: Object.keys(properties), additionalProperties: false,
 });
 const sessionSchema = objectSchema({ session_id: idSchema });
+const pairingCode = (id) => id.replaceAll('-', '').slice(0, 12).toUpperCase();
 const boardResource = {
   uri: resourceUri,
   name: '手写答题板',
@@ -38,6 +43,8 @@ const resources = [
   { ...boardResource, uri: legacyResourceUri, mimeType: 'text/html+skybridge', mode: 'fullscreen' },
   { ...boardResource, uri: fullscreenResourceUri, mode: 'fullscreen' },
   { ...boardResource, uri: fullscreenLegacyUri, mimeType: 'text/html+skybridge', mode: 'fullscreen' },
+  { ...boardResource, uri: threadBoardUri, mode: 'fullscreen' },
+  { ...boardResource, uri: threadBoardLegacyUri, mimeType: 'text/html+skybridge', mode: 'fullscreen' },
   { ...boardResource, uri: previousFullscreenUri, mode: 'fullscreen' },
   { ...boardResource, uri: previousFullscreenLegacyUri, mimeType: 'text/html+skybridge', mode: 'fullscreen' },
   { ...boardResource, uri: 'ui://widget/ink-practice-board-v6.html', mode: 'fullscreen' },
@@ -49,8 +56,8 @@ const resources = [
   { ...boardResource, uri: previousResourceUri },
   { ...boardResource, uri: 'ui://widget/ink-practice-board-v4.html' },
   { ...boardResource, uri: 'ui://widget/ink-practice-board-v4-legacy.html', mimeType: 'text/html+skybridge' },
-  { ...boardResource, name: '答题板加载检查', uri: diagnosticUri },
-  { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge' },
+  { ...boardResource, name: '答题板加载检查', uri: diagnosticUri, mode: 'inline' },
+  { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge', mode: 'inline' },
 ].map(({ mode, ...resource }) => ({ ...resource, _meta: mode ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: [mode], preferredDisplayMode: mode },
 } : boardMetadata }));
@@ -58,7 +65,7 @@ const resources = [
 const event = {
   name: eventName,
   title: '答卷已交卷',
-  description: 'A handwritten answer is ready. Call get_submission with exercise_id to inspect its original image.',
+  description: 'A handwritten answer is ready. Call get_submission with submission_id when present, otherwise exercise_id. Provide feedback as plain text in this chat without opening a board.',
   delivery: ['webhook'],
   inputSchema: sessionSchema,
   payloadSchema: {
@@ -66,26 +73,23 @@ const event = {
   },
 };
 
-const fullscreenWidget = { ui: { resourceUri: fullscreenResourceUri }, 'openai/outputTemplate': fullscreenLegacyUri };
 const widgetTool = { ui: { visibility: ['app'] }, 'openai/widgetAccessible': true };
 
 const tools = [
   {
     name: 'begin_practice', title: '启用手写练习', inputSchema: objectSchema(),
-    description: 'Start a practice session in the current ChatGPT conversation and return its session_id without rendering any board. For iPad＋显示屏, tell the user once to open this same conversation on iPad and ask to open the fullscreen handwriting board there. In either mode, only attach the board when explicitly asked on the writing device. Reuse this session_id for questions and answers. If this conversation already has a session, use it instead of starting another unless the user requests a new practice.',
+    description: 'Start a practice in this conversation and return its session_id and pairing_code as text. Reuse the existing session in this conversation unless the user asks to start over. For setup, tell the user to use the 手写答题板 entry in this same conversation on iPhone or iPad and enter the pairing code. If the user explicitly asks for automatic grading in an eligible Work conversation, subscribe to answer.submitted with this session_id. Never render a board or repeat setup when publishing questions or reviewing.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
-    name: 'open_fullscreen_board', title: '打开全屏答题板', inputSchema: sessionSchema,
-    description: 'Open the full-screen handwriting board on the writing device when the user explicitly requests it. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The 使用方式 button inside the board lets the student choose or switch between 仅 iPad and iPad＋显示屏. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
+    name: 'open_fullscreen_board', title: '获取答题板连接码', inputSchema: sessionSchema,
+    description: 'Return the pairing code for the existing practice as text. Use only if the user explicitly asks to open or reconnect the board, using the session_id from this conversation. Explain that the user opens 手写答题板 themselves from the same conversation on the writing device, then enters the code. This tool never opens a board. Do not call for a new question, a submission or feedback.',
     annotations: { readOnlyHint: true, openWorldHint: false },
-    _meta: fullscreenWidget,
   },
   {
-    name: 'open_inline_board', title: '打开答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'Compatibility alias for explicitly opening a board. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call this during question or feedback turns.',
+    name: 'open_inline_board', title: '获取答题板连接码', inputSchema: { ...sessionSchema, required: [] },
+    description: 'Compatibility alias for the text-only pairing code tool. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call during question or feedback turns.',
     annotations: { readOnlyHint: true, openWorldHint: false },
-    _meta: fullscreenWidget,
   },
   {
     name: 'publish_question', title: '同步练习题',
@@ -107,11 +111,21 @@ const tools = [
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
-    name: 'open_board', title: '手写答题板', inputSchema: objectSchema(),
-    description: 'Legacy standalone board from the ChatGPT sidebar. Use only if explicitly requested. To open in the current conversation, prefer open_fullscreen_board with this conversation’s session_id.',
+    name: 'writing_board', title: '手写答题板', inputSchema: objectSchema(),
+    description: 'Full-screen writing area opened by the user from a practice conversation.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: {
-      ui: { resourceUri, visibility: ['model', 'app'] },
+      ui: { resourceUri: threadBoardUri, visibility: ['app'] },
+      'openai/outputTemplate': threadBoardLegacyUri,
+      'openai/ui': { entrypoints: [{ type: 'thread' }] },
+    },
+  },
+  {
+    name: 'open_board', title: '手写答题板', inputSchema: objectSchema(),
+    description: 'Legacy standalone board opened by the user from the ChatGPT sidebar. Use the thread writing board for automatic reviews in regular Chat.',
+    annotations: { readOnlyHint: true, openWorldHint: false },
+    _meta: {
+      ui: { resourceUri, visibility: ['app'] },
       'openai/outputTemplate': legacyResourceUri,
       'openai/ui': { entrypoints: [{ type: 'global' }] },
     },
@@ -121,6 +135,11 @@ const tools = [
     description: 'Render a static load-check card inside ChatGPT with no scripts or practice data. Call when asked to run 答题板加载检查 or show the static diagnostic card. Do not replace the card with a textual claim that it displayed.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: diagnosticUri }, 'openai/outputTemplate': legacyDiagnosticUri },
+  },
+  {
+    name: 'pair_board', title: '连接这次练习', description: 'Connect the writing board to a practice selected by the user.',
+    inputSchema: objectSchema({ code: { type: 'string', pattern: '^[A-Fa-f0-9]{12}$' } }),
+    annotations: { readOnlyHint: true, openWorldHint: false }, _meta: widgetTool,
   },
   {
     name: 'board_status', title: '读取当前练习',
@@ -175,6 +194,14 @@ function sql(db, query, ...values) {
   return db.prepare(query).bind(...values);
 }
 
+async function hostConversation(meta) {
+  const value = meta?.['openai/session'];
+  const id = typeof value === 'string' ? value : value?.id ?? value?.sessionId;
+  if (typeof id !== 'string' || !id || id.length > 256) return null;
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function recordStage(db, ctx, stage) {
   ctx.waitUntil(sql(db, `INSERT INTO board_diagnostics (stage,calls,last_seen) VALUES (?,1,?)
     ON CONFLICT(stage) DO UPDATE SET calls=calls+1,last_seen=excluded.last_seen`, stage, Date.now()).run()
@@ -214,7 +241,9 @@ async function sendWebhook(subscription, eventId, payload) {
 async function updateSubscription(db, owner, method, params) {
   const session = params.arguments?.session_id;
   if (params.name !== eventName || !validateId(session)) throw new RpcError(-32602, 'Invalid event filter');
-  if (!await sql(db, 'SELECT id FROM sessions WHERE id=? AND owner=?', session, owner).first()) {
+  const thread = await hostConversation(params._meta);
+  const practice = await sql(db, 'SELECT id,host_conversation FROM sessions WHERE id=? AND owner=?', session, owner).first();
+  if (!practice || (thread && practice.host_conversation && thread !== practice.host_conversation)) {
     throw new RpcError(-32602, 'Practice session not found');
   }
   const url = callbackUrl(params.delivery?.url);
@@ -257,13 +286,14 @@ async function updateSubscription(db, owner, method, params) {
 
 async function deliver(db, answer, subscription, isSheet = false) {
   const now = Date.now();
-  if (!subscription || subscription.expires <= now || answer.delivered || answer.next_attempt > now) return;
+  if (!subscription || subscription.expires <= now || answer.delivered || answer.review_opened ||
+      answer.next_attempt > now || answer.delivery_attempts >= maxDeliveryAttempts) return;
   const table = isSheet ? 'answer_sheets' : 'exercises';
   const key = isSheet ? 'submission_id' : 'id';
   const id = isSheet ? answer.submission_id : answer.id;
   const delay = Math.min(60_000, 8_000 * 2 ** Math.min(3, answer.delivery_attempts));
   const lease = await sql(db, `UPDATE ${table} SET next_attempt=?,delivery_attempts=delivery_attempts+1
-    WHERE ${key}=? AND next_attempt<=? AND delivered IS NULL`, now + delay, id, now).run();
+    WHERE ${key}=? AND next_attempt<=? AND delivered IS NULL${isSheet ? ' AND review_opened IS NULL' : ''}`, now + delay, id, now).run();
   if (!lease.meta.changes) return;
 
   try {
@@ -276,7 +306,15 @@ async function deliver(db, answer, subscription, isSheet = false) {
       eventId: answer.submission_id, name: eventName, timestamp: new Date(answer.submitted).toISOString(),
       data, cursor: null,
     });
-    if (response.ok) await sql(db, `UPDATE ${table} SET delivered=? WHERE ${key}=? AND delivered IS NULL`, Date.now(), id).run();
+    if (response.ok) {
+      await sql(db, `UPDATE ${table} SET delivered=? WHERE ${key}=? AND delivered IS NULL`, Date.now(), id).run();
+    } else if (response.status === 410 || response.status === 413) {
+      await sql(db, `UPDATE ${table} SET delivery_attempts=?,next_attempt=? WHERE ${key}=? AND delivered IS NULL`, maxDeliveryAttempts, Date.now(), id).run();
+      if (response.status === 410) {
+        await sql(db, 'UPDATE subscriptions SET expires=? WHERE id=? AND secret=? AND expires=?',
+          Date.now(), subscription.id, subscription.secret, subscription.expires).run();
+      }
+    }
     await response.body?.cancel();
   } catch { /* Keep the same submission and event ID for the next delivery attempt. */ }
 }
@@ -294,10 +332,15 @@ async function readBoard(db, owner, ctx, sessionId = null) {
   if (result.submission_id && !result.delivered && connected && result.next_attempt <= Date.now()) {
     ctx.waitUntil(deliver(db, result, subscription));
   }
-  const pendingSheet = connected && await sql(db, `SELECT * FROM answer_sheets WHERE session_id=?
-    AND review_channel='event' AND delivered IS NULL AND next_attempt<=? ORDER BY submitted, rowid LIMIT 1`, result.session_id, Date.now()).first();
+  const pendingSheet = connected && await sql(db, `SELECT submission_id,session_id,exercise_id,submitted,delivered,delivery_attempts,next_attempt
+    FROM answer_sheets WHERE session_id=? AND review_channel='event' AND delivered IS NULL AND review_opened IS NULL
+    AND next_attempt<=? AND delivery_attempts<? ORDER BY submitted, rowid LIMIT 1`, result.session_id, Date.now(), maxDeliveryAttempts).first();
   if (pendingSheet) ctx.waitUntil(deliver(db, pendingSheet, subscription, true));
+  const latest = await sql(db, `SELECT submission_id,review_channel,delivered,review_opened,delivery_attempts,next_attempt
+    FROM answer_sheets WHERE session_id=? ORDER BY submitted DESC, rowid DESC LIMIT 1`, result.session_id).first();
   return dataContent({ connected, session: { id: result.session_id, mode: result.display_mode },
+    review: latest ? { id: latest.submission_id, channel: latest.review_channel, delivered: Boolean(latest.delivered),
+      opened: Boolean(latest.review_opened), exhausted: latest.delivery_attempts >= maxDeliveryAttempts && latest.next_attempt <= Date.now() } : null,
     exercise: result.id ? {
       id: result.id, question: result.question, submitted: Boolean(result.submission_id), delivered: Boolean(result.delivered),
     } : null });
@@ -344,23 +387,41 @@ async function submitSheet(db, owner, args, ctx) {
     return { ...toolContent('这道题不属于当前练习。'), isError: true };
   }
   const subscription = await sql(db, 'SELECT * FROM subscriptions WHERE session_id=?', session_id).first();
-  const channel = in_chat === true ? 'chat' : subscription?.expires > Date.now() ? 'event' : 'manual';
+  const channel = subscription?.expires > Date.now() ? 'event' : in_chat === true ? 'chat' : 'manual';
   await sql(db, `INSERT INTO answer_sheets (submission_id,session_id,exercise_id,image,mime_type,submitted,review_channel)
     VALUES (?,?,?,?,?,?,?) ON CONFLICT(submission_id) DO NOTHING`, submission_id, session_id, exercise_id ?? null,
     image, mime_type, Date.now(), channel).run();
-  const stored = await sql(db, `SELECT submission_id,session_id,exercise_id,submitted,review_channel,delivered,next_attempt,delivery_attempts
+  const stored = await sql(db, `SELECT submission_id,session_id,exercise_id,submitted,review_channel,delivered,next_attempt,delivery_attempts,review_opened
     FROM answer_sheets WHERE submission_id=? AND session_id=?`, submission_id, session_id).first();
   if (!stored || stored.exercise_id !== (exercise_id ?? null)) return { ...toolContent('答卷编号已用于其他作答。'), isError: true };
   if (stored.review_channel === 'event' && !stored.delivered) ctx.waitUntil(deliver(db, stored, subscription, true));
   return dataContent({ accepted: true, submission_id, review_channel: stored.review_channel });
 }
 
-async function callTool(db, owner, name, args, ctx) {
+async function callTool(db, owner, name, args, ctx, meta) {
   if (name === 'open_fullscreen_board' || (name === 'open_inline_board' && args.session_id !== undefined)) {
-    if (!validateId(args.session_id) || !await sql(db, 'SELECT id FROM sessions WHERE id=? AND owner=?', args.session_id, owner).first()) {
+    const thread = await hostConversation(meta);
+    const session = validateId(args.session_id) && await sql(db, 'SELECT id,host_conversation FROM sessions WHERE id=? AND owner=?', args.session_id, owner).first();
+    if (!session || (thread && session.host_conversation && thread !== session.host_conversation)) {
       return { ...toolContent('找不到这条对话的练习。'), isError: true };
     }
-    return dataContent({ session_id: args.session_id, bound_session: args.session_id });
+    if (thread && !session.host_conversation) await sql(db, 'UPDATE sessions SET host_conversation=? WHERE id=? AND host_conversation IS NULL', thread, session.id).run();
+    return dataContent({ session_id: args.session_id, pairing_code: pairingCode(args.session_id) });
+  }
+  if (name === 'pair_board') {
+    if (!/^[a-f0-9]{12}$/i.test(args.code ?? '')) return { ...toolContent('请输入 12 位连接码。'), isError: true };
+    const thread = await hostConversation(meta);
+    const session = await sql(db, `SELECT MIN(id) AS id FROM sessions
+      WHERE owner=? AND SUBSTR(REPLACE(id,'-',''),1,12)=? AND (? IS NULL OR host_conversation IS NULL OR host_conversation=?)
+      HAVING COUNT(*)=1`, owner, args.code.toLowerCase(), thread, thread).first();
+    if (!session) return { ...toolContent('连接码无效。请在当前练习对话里重新获取连接码。'), isError: true };
+    return dataContent({ bound_session: session.id });
+  }
+  if (name === 'writing_board') {
+    const thread = await hostConversation(meta);
+    const session = thread && await sql(db, `SELECT id FROM sessions WHERE owner=? AND host_conversation=?
+      ORDER BY created DESC, rowid DESC LIMIT 1`, owner, thread).first();
+    return dataContent({ bound_session: session?.id ?? null });
   }
   if (name === 'open_board' || name === 'open_inline_board' || name === 'check_board_loading') {
     recordStage(db, ctx, name);
@@ -385,8 +446,8 @@ async function callTool(db, owner, name, args, ctx) {
   if (name === 'submit_answer') return submit(db, owner, args, ctx);
   if (name === 'begin_practice') {
     const id = crypto.randomUUID();
-    await sql(db, 'INSERT INTO sessions (id,owner,created) VALUES (?,?,?)', id, owner, Date.now()).run();
-    return dataContent({ session_id: id, bound_session: id, event: eventName });
+    await sql(db, 'INSERT INTO sessions (id,owner,created,host_conversation) VALUES (?,?,?,?)', id, owner, Date.now(), await hostConversation(meta)).run();
+    return dataContent({ session_id: id, bound_session: id, pairing_code: pairingCode(id), event: eventName });
   }
   if (name === 'publish_question') {
     const question = typeof args.question === 'string' ? args.question.trim() : '';
@@ -409,18 +470,20 @@ async function callTool(db, owner, name, args, ctx) {
     if (!validateId(id)) return { ...toolContent('需要有效的答卷、题目或练习编号。'), isError: true };
     const sheetKey = bySession ? 'a.session_id' : bySubmission ? 'a.submission_id' : 'a.exercise_id';
     const legacyKey = bySession ? 'e.session_id' : bySubmission ? 'e.submission_id' : 'e.id';
-    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted FROM answer_sheets a
+    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id FROM answer_sheets a
       JOIN sessions s ON s.id=a.session_id LEFT JOIN exercises e ON e.id=a.exercise_id WHERE ${sheetKey}=? AND s.owner=?
-      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted FROM exercises e
+      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL FROM exercises e
       JOIN sessions s ON s.id=e.session_id WHERE ${legacyKey}=? AND s.owner=? AND e.submission_id IS NOT NULL
       ORDER BY submitted DESC LIMIT 1`, id, owner, id, owner).first();
     if (!answer) return { ...toolContent('找不到已提交的答卷。'), isError: true };
+    if (answer.sheet_id) ctx.waitUntil(sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
+      Date.now(), answer.sheet_id).run().catch(() => console.warn('Ink Practice review receipt unavailable')));
     return { content: [{ type: 'text', text: answer.question ?? '自由作答，没有关联题干。请根据手写内容点评。' }, { type: 'image', data: answer.image, mimeType: answer.mime_type }] };
   }
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2' };
+const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.3' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -445,16 +508,18 @@ async function dispatch(env, owner, method, params, ctx) {
       recordStage(env.DB, ctx, `${diagnostic ? 'diagnostic' : 'board'}_resource_${variant}`);
       const modes = resource._meta['openai/ui'].availableDisplayModes;
       const presentation = modes.length === 1 ? modes[0] : 'unknown';
-      const bound = chatBoundResources.has(params.uri);
+      const usesPairing = threadBoardResources.has(params.uri);
+      const bound = usesPairing || chatBoundResources.has(params.uri);
       const text = diagnostic ? diagnosticHtml : boardHtml
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
-        .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`);
+        .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`)
+        .replace('data-pairing="false"', `data-pairing="${usesPairing}"`);
       return { contents: [{ ...resource, text }], ...privateCache };
     }
     case 'events/list': return { events: [event] };
     case 'events/subscribe':
     case 'events/unsubscribe': return updateSubscription(env.DB, owner, method, params);
-    case 'tools/call': return callTool(env.DB, owner, params.name, params.arguments ?? {}, ctx);
+    case 'tools/call': return callTool(env.DB, owner, params.name, params.arguments ?? {}, ctx, params._meta);
     default: throw new RpcError(-32601, 'Method not found');
   }
 }

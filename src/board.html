@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-presentation="unknown" data-chat-bound="false">
+<html lang="zh-CN" data-presentation="unknown" data-chat-bound="false" data-pairing="false">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -19,6 +19,15 @@
       </div>
       <p id="question" aria-live="polite">正在连接这条对话的练习。</p>
     </header>
+    <form id="pairing" hidden>
+      <label for="pair-code">连接这次练习</label>
+      <p>在当前对话获取连接码，再输入到这里。</p>
+      <div class="pair-controls">
+        <input id="pair-code" aria-label="练习连接码" maxlength="18" spellcheck="false" autocapitalize="characters" autocomplete="off" required>
+        <button type="submit">连接</button>
+      </div>
+      <p id="pair-status" role="status"></p>
+    </form>
     <section id="mode-picker" aria-label="选择使用方式" hidden>
       <h2>选择使用方式</h2>
       <div class="mode-options">

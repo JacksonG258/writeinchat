@@ -33,7 +33,13 @@ h1 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.6rem); letter-spacing: -.025em;
 }
 .tools { padding-bottom: 8px; }
 #input-status { color: #3b506f; font-size: .875rem; }
-#mode-picker { padding: 14px; border: 1px solid #d3dce9; border-radius: 12px; background: #fff; }
+#mode-picker, #pairing { padding: 14px; border: 1px solid #d3dce9; border-radius: 12px; background: #fff; }
+#pairing { max-width: 460px; width: 100%; align-self: center; }
+#pairing label { font-weight: 600; }
+#pairing p { margin: 8px 0; }
+#pairing p:empty { display: none; }
+.pair-controls { display: flex; gap: 8px; }
+.pair-controls input { min-width: 0; flex: 1; padding: 8px 10px; border: 1px solid #c9d5e4; border-radius: 8px; font: inherit; }
 #mode-picker h2 { margin: 0 0 10px; font-size: 1rem; }
 #mode-status { margin: 8px 0 0; color: #3b506f; }
 #mode-status:empty { display: none; }

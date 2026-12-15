@@ -11,6 +11,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   sqlite.exec(await readFile('drizzle/0000_practice.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0001_board_diagnostics.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0002_review_sheets.sql', 'utf8'));
+  sqlite.exec(await readFile('drizzle/0003_review_receipts.sql', 'utf8'));
   const DB = { prepare: (query) => ({ bind: (...values) => ({
     first: async () => sqlite.prepare(query).get(...values) ?? null,
     run: async () => ({ meta: sqlite.prepare(query).run(...values) }),
@@ -18,6 +19,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const background = [];
   const ctx = { waitUntil: (promise) => background.push(promise) };
   const callbacks = [];
+  let failNextDelivery = false;
   const secret = `whsec_${Buffer.alloc(32, 17).toString('base64')}`;
   const callback = 'https://chatgpt.com/mcp-events/desktop-original-chat';
   t.mock.method(globalThis, 'fetch', async (url, request) => {
@@ -30,6 +32,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     const event = JSON.parse(request.body);
     if (event.type === 'verification') return Response.json({ challenge: event.challenge });
     callbacks.push(event);
+    if (failNextDelivery) {
+      failNextDelivery = false;
+      return new Response(null, { status: 503 });
+    }
     return new Response(null, { status: 204 });
   });
 
@@ -42,9 +48,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     }), { DB }, ctx);
     return result.json();
   };
-  const call = async (name, args, owner) => (await rpc('tools/call', { name, arguments: args }, owner)).result;
+  const call = async (name, args, owner, meta) => (await rpc('tools/call', { name, arguments: args, _meta: meta }, owner)).result;
   const discovered = (await rpc('server/discover')).result;
-  assert.equal(discovered.serverInfo.version, '0.2.2');
+  assert.equal(discovered.serverInfo.version, '0.2.3');
   assert.deepEqual(discovered.capabilities.events, {});
   assert.equal(discovered.resultType, 'complete');
   const registered = (await rpc('tools/list')).result;
@@ -52,7 +58,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(registered.resultType, 'complete');
   const entry = registered.tools.find(({name}) => name === 'open_board');
   assert.equal(entry._meta['openai/ui'].entrypoints[0].type, 'global');
-  assert.ok(entry._meta.ui.visibility.includes('model'));
+  assert.deepEqual(entry._meta.ui.visibility, ['app']);
   assert.notEqual(entry._meta['openai/outputTemplate'], entry._meta.ui.resourceUri);
   const resource = (await rpc('resources/read', { uri: entry._meta.ui.resourceUri })).result;
   assert.equal(resource.resultType, 'complete');
@@ -65,16 +71,18 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.deepEqual(resource.contents[0]._meta.ui.csp.resourceDomains, []);
   assert.ok(resource.contents[0]._meta['openai/ui'].availableDisplayModes.includes('fullscreen'));
   assert.match(resource.contents[0].text, /data-presentation="fullscreen"/);
-  const fullscreenTool = registered.tools.find(({ name }) => name === 'open_fullscreen_board');
+  const fullscreenTool = registered.tools.find(({ name }) => name === 'writing_board');
+  assert.deepEqual(fullscreenTool._meta.ui.visibility, ['app']);
+  assert.deepEqual(fullscreenTool._meta['openai/ui'].entrypoints, [{ type: 'thread' }]);
   const fullscreenResource = (await rpc('resources/read', { uri: fullscreenTool._meta.ui.resourceUri })).result.contents[0];
   assert.deepEqual(fullscreenResource._meta['openai/ui'], { availableDisplayModes: ['fullscreen'], preferredDisplayMode: 'fullscreen' });
-  assert.match(fullscreenResource.text, /data-presentation="fullscreen" data-chat-bound="true"/);
+  assert.match(fullscreenResource.text, /data-presentation="fullscreen" data-chat-bound="true" data-pairing="true"/);
   assert.match(fullscreenResource.text, /id="mode-toggle"[^>]*>使用方式/);
   const fullscreenLegacy = (await rpc('resources/read', { uri: fullscreenTool._meta['openai/outputTemplate'] })).result.contents[0];
   assert.equal(fullscreenLegacy.text, fullscreenResource.text);
   const inlineResource = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-inline-v20.html' })).result.contents[0];
   assert.match(inlineResource.text, /data-presentation="inline"/);
-  for (const name of ['begin_practice', 'publish_question', 'get_submission', 'get_latest_submission']) {
+  for (const name of ['begin_practice', 'publish_question', 'get_submission', 'get_latest_submission', 'open_fullscreen_board', 'open_inline_board']) {
     const tool = registered.tools.find(tool => tool.name === name);
     assert.equal(tool._meta?.ui?.resourceUri, undefined, `${name} should never attach a board to the conversation`);
     assert.equal(tool._meta?.['openai/outputTemplate'], undefined);
@@ -93,7 +101,15 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal((await call('open_board')).resultType, 'complete');
   assert.equal((await rpc('tools/call', { name: 'board_status' }, null)).error.code, -32001);
 
-  const { session_id } = (await call('begin_practice')).structuredContent;
+  const desktopThread = { 'openai/session': 'same-chatgpt-conversation' };
+  const otherThread = { 'openai/session': 'another-chatgpt-conversation' };
+  const { session_id, pairing_code } = (await call('begin_practice', {}, undefined, desktopThread)).structuredContent;
+  assert.equal((await call('writing_board', {}, undefined, desktopThread)).structuredContent.bound_session, session_id);
+  assert.equal((await call('writing_board', {}, undefined, otherThread)).structuredContent.bound_session, null);
+  assert.equal((await call('writing_board', {})).structuredContent.bound_session, null);
+  assert.equal((await call('pair_board', { code: pairing_code })).structuredContent.bound_session, session_id);
+  assert.equal((await call('pair_board', { code: pairing_code }, 'another-account')).isError, true);
+  assert.equal((await call('pair_board', { code: pairing_code }, undefined, otherThread)).isError, true);
   const question = '解方程 2x + 3 = 9，并写出每一步。';
   const { exercise_id, auto_review, board_url } = (await call('publish_question', { session_id, question })).structuredContent;
   assert.equal(board_url, undefined);
@@ -143,19 +159,31 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const a = await call('submit_sheet', scratch);
   assert.deepEqual(a.structuredContent, { accepted: true, submission_id: scratch.submission_id, review_channel: 'chat' });
   assert.deepEqual((await call('submit_sheet', scratch)).structuredContent, a.structuredContent);
+  assert.equal((await call('board_status', { session_id: soloSession })).structuredContent.review.opened, false);
   assert.equal((await call('get_submission', { submission_id: scratch.submission_id })).content[1].data, image);
+  await drain();
+  assert.equal((await call('board_status', { session_id: soloSession })).structuredContent.review.opened, true);
   assert.equal((await call('get_submission', { submission_id: scratch.submission_id }, 'another-account')).isError, true);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM answer_sheets WHERE session_id=?').get(soloSession).total, 1);
   assert.equal((await call('set_practice_mode', { session_id, mode: 'split' })).structuredContent.session.mode, 'split');
   const newest = (await call('board_status', { session_id })).structuredContent.exercise;
   const splitSheet = { ...scratch, session_id, exercise_id: newest.id, submission_id: crypto.randomUUID() };
-  assert.equal((await call('open_fullscreen_board', { session_id })).structuredContent.bound_session, session_id);
+  assert.equal((await call('open_fullscreen_board', { session_id })).structuredContent.pairing_code, pairing_code);
   assert.equal((await call('open_fullscreen_board', { session_id }, 'another-account')).isError, true);
   assert.equal((await call('open_fullscreen_board', {})).isError, true);
-  assert.equal((await call('open_inline_board', { session_id })).structuredContent.bound_session, session_id);
-  assert.equal((await call('submit_sheet', splitSheet)).structuredContent.review_channel, 'chat');
-  const eventSheet = { ...splitSheet, submission_id: crypto.randomUUID(), in_chat: false };
-  assert.equal((await call('submit_sheet', eventSheet)).structuredContent.review_channel, 'event');
+  assert.equal((await call('open_inline_board', { session_id })).structuredContent.pairing_code, pairing_code);
+  failNextDelivery = true;
+  assert.equal((await call('submit_sheet', splitSheet)).structuredContent.review_channel, 'event');
+  await drain();
+  assert.equal(callbacks.length, 2);
+  assert.equal(callbacks[1].data.submission_id, splitSheet.submission_id);
+  assert.equal((await call('board_status', { session_id })).structuredContent.review.delivered, false);
+  sqlite.prepare('UPDATE answer_sheets SET next_attempt=0 WHERE submission_id=?').run(splitSheet.submission_id);
+  await call('board_status', { session_id });
+  await drain();
+  assert.equal(callbacks.length, 3);
+  assert.equal(callbacks[2].eventId, callbacks[1].eventId);
+  assert.equal((await call('board_status', { session_id })).structuredContent.review.delivered, true);
   assert.equal((await call('publish_question', { session_id, question: '交卷后继续出题' })).structuredContent.question, '交卷后继续出题');
   const beforeSwitch = (await call('board_status', { session_id })).structuredContent;
   assert.equal(beforeSwitch.exercise.question, '交卷后继续出题');
@@ -166,8 +194,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.deepEqual(afterSwitch.session, { id: session_id, mode: 'solo' });
   assert.equal((await call('get_submission', { submission_id: splitSheet.submission_id })).content[1].data, image);
   await drain();
-  assert.equal(callbacks.length, 2);
-  assert.equal(callbacks[1].data.submission_id, eventSheet.submission_id);
+  assert.equal(callbacks.length, 3);
   assert.equal(sqlite.prepare("SELECT calls FROM board_diagnostics WHERE stage='board_ready'").get().calls, 1);
   assert.equal(sqlite.prepare("SELECT calls FROM board_diagnostics WHERE stage='board_v6_ready_inline'").get().calls, 1);
   assert.equal(sqlite.prepare("SELECT calls FROM board_diagnostics WHERE stage='board_v6_input_inline_pen'").get().calls, 1);
