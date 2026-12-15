@@ -12,6 +12,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   sqlite.exec(await readFile('drizzle/0001_board_diagnostics.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0002_review_sheets.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0003_review_receipts.sql', 'utf8'));
+  sqlite.exec(await readFile('drizzle/0004_review_text.sql', 'utf8'));
   const DB = { prepare: (query) => ({ bind: (...values) => ({
     first: async () => sqlite.prepare(query).get(...values) ?? null,
     run: async () => ({ meta: sqlite.prepare(query).run(...values) }),
@@ -45,7 +46,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   };
   const call = async (name, args, owner) => (await rpc('tools/call', { name, arguments: args }, owner)).result;
   const discovered = (await rpc('server/discover')).result;
-  assert.equal(discovered.serverInfo.version, '0.2.2+sync.1');
+  assert.equal(discovered.serverInfo.version, '0.2.2+sync.2');
   assert.deepEqual(discovered.capabilities.events, {});
   assert.equal(discovered.resultType, 'complete');
   const registered = (await rpc('tools/list')).result;
@@ -83,7 +84,15 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const start = registered.tools.find(tool => tool.name === 'begin_practice');
   const startWidget = (await rpc('resources/read', { uri: start._meta.ui.resourceUri })).result.contents[0];
   assert.match(startWidget.text, /data-chat-bound="true" data-start="true"/);
-  for (const name of ['publish_question', 'get_submission', 'get_latest_submission']) {
+  const receiptUri = registered.tools.find(tool => tool.name === 'publish_question')._meta.ui.resourceUri;
+  const receipt = (await rpc('resources/read', {uri: receiptUri})).result.contents[0];
+  assert.deepEqual(receipt._meta['openai/ui'].availableDisplayModes, ['inline']);
+  assert.doesNotMatch(receipt.text, /<canvas|id="expand"/);
+  assert.match(receipt.text, /查看原题/);
+  for (const widget of [receipt, fullscreenResource]) {
+    assert.doesNotThrow(() => new Function(widget.text.match(/<script>([\s\S]+)<\/script>/)[1]));
+  }
+  for (const name of ['save_review', 'get_submission', 'get_latest_submission']) {
     const tool = registered.tools.find(tool => tool.name === name);
     assert.equal(tool._meta?.ui?.resourceUri, undefined, `${name} should never attach a board to the conversation`);
     assert.equal(tool._meta?.['openai/outputTemplate'], undefined);
@@ -171,6 +180,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal((await call('submit_sheet', splitSheet)).structuredContent.review_channel, 'chat');
   const claim = (submission_id, device, owner) => call('claim_review', {session_id, submission_id, device}, owner)
     .then(r => r.structuredContent.send);
+  assert.equal((await call('board_status', {session_id})).structuredContent.review.pending, true, 'server infers split without optional sync flag');
+  sqlite.prepare('UPDATE answer_sheets SET next_attempt=0 WHERE submission_id=?').run(splitSheet.submission_id);
+  const historical = (await call('board_status', {session_id, receiver:true})).structuredContent.review;
+  assert.equal(historical.question, newest.question, 'recover original even after old client submission');
   assert.equal(await claim(splitSheet.submission_id, 'desktop'), false, 'never replay old submissions');
   const synced = { ...splitSheet, sync: true, submission_id: crypto.randomUUID() };
   const savedSync = await call('submit_sheet', synced);
@@ -179,7 +192,8 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const receiver = (await call('board_status', {session_id, receiver: true})).structuredContent;
   assert.equal(receiver.exercise, undefined);
   assert.equal(receiver.review.id, synced.submission_id);
-  assert.equal(receiver.review.pending, true);
+  assert.equal(receiver.review.pending, false, 'prefer the new question over the earlier launcher');
+  assert.equal((await call('board_status',{session_id,receiver:true,exercise_id:newest.id})).structuredContent.review.pending,true);
   assert.equal((await call('board_status', {session_id, receiver: true}, 'other')).structuredContent.review, null);
   assert.equal(await claim(synced.submission_id, 'desktop', 'other'), false);
   const attempts = await Promise.all(['desktop','desktop','writer'].map(device => claim(synced.submission_id, device)));
@@ -189,18 +203,32 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal((await call('get_submission', { submission_id: synced.submission_id })).content[1].data, image);
   await drain();
   assert.equal((await call('board_status', {session_id})).structuredContent.review.opened, true);
+  const update = {submission_id:synced.submission_id, review:'第一步正确，请继续。'};
+  assert.equal((await call('save_review',update,'other')).isError,true);
+  assert.equal((await call('save_review',update)).isError,undefined);
+  assert.equal((await call('save_review',update)).isError,undefined);
+  assert.equal((await call('save_review',{...update,review:'其他内容'})).isError,true);
+  const display = (await call('board_status', {session_id,receiver:true,exercise_id:newest.id})).structuredContent.review;
+  assert.equal(display.sender,'desktop');
+  assert.equal(display.text,update.review);
+  assert.equal(display.question,newest.question);
   const late = crypto.randomUUID();
   await call('submit_sheet', {...synced, submission_id: late});
   sqlite.prepare('UPDATE answer_sheets SET next_attempt=1 WHERE submission_id=?').run(late);
   assert.equal(await claim(late,'desktop'), false);
   assert.equal(await claim(late,'writer'), true);
   assert.equal(await claim(late,'writer'), false);
+  assert.equal((await call('board_status',{session_id})).structuredContent.review.sender,'writer');
+  assert.equal((await call('save_review',{submission_id:late, review:'未读取'})).isError,true);
   const eventSheet = { ...splitSheet, submission_id: crypto.randomUUID(), in_chat: false };
   assert.equal((await call('submit_sheet', eventSheet)).structuredContent.review_channel, 'event');
   assert.equal((await call('publish_question', { session_id, question: '交卷后继续出题' })).structuredContent.question, '交卷后继续出题');
   const beforeSwitch = (await call('board_status', { session_id })).structuredContent;
   assert.equal(beforeSwitch.exercise.question, '交卷后继续出题');
   assert.equal(beforeSwitch.session.mode, 'split');
+  const previous = (await call('board_status',{session_id,receiver:true,exercise_id:newest.id})).structuredContent.review;
+  assert.equal(previous.question,newest.question);
+  assert.equal((await call('board_status',{session_id,receiver:true,exercise_id:beforeSwitch.exercise.id})).structuredContent.review,null);
   assert.equal((await call('set_practice_mode', { session_id, mode: 'solo' })).structuredContent.session.mode, 'solo');
   const afterSwitch = (await call('board_status', { session_id })).structuredContent;
   assert.deepEqual(afterSwitch.exercise, beforeSwitch.exercise);

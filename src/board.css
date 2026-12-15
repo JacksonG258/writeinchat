@@ -142,3 +142,56 @@ footer { margin-top: 10px; }
 @media (prefers-color-scheme: dark) {
   :root[data-display-mode="inline"] #summary { color: #a9bbce; }
 }
+#backup {
+  background: light-dark(#f5f7fa, #20262d);
+  color: light-dark(#203653, #eff5ff);
+  color-scheme: light dark;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px 16px;
+  line-height: 1.65;
+  border-radius: 12px;
+}
+:root[data-display-mode="fullscreen"] main {
+  --bottom: max(12px, env(safe-area-inset-bottom), var(--host-bottom, 0px), var(--composer, 0px));
+  padding-bottom: var(--bottom);
+}
+:root[data-display-mode="fullscreen"] main.solo { padding-bottom: calc(var(--bottom) + 50px); }
+#chat-sheet {
+  position: fixed;
+  bottom: var(--bottom);
+  left: max(12px, env(safe-area-inset-left), var(--host-left, 0px));
+  right: max(12px, env(safe-area-inset-right), var(--host-right, 0px));
+  max-width: 900px;
+  height: 48px;
+  z-index: 5;
+  margin: auto;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 -4px 24px #142f5314, 0 0 0 1px #d2deec;
+  overflow: hidden;
+}
+#sheet-grip {
+  height: 48px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  border: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-size: .94rem;
+}
+#sheet-grip:active { cursor: grabbing; }
+.grip { width: 46px; height: 5px; background: #a4b4c7; border-radius: 5px; }
+#sheet-body { display: flex; flex-direction: column; height: calc(100% - 48px); }
+.sheet-header { display: flex; align-items: center; justify-content: space-between; padding: 0 18px 8px; border-bottom: 1px solid #e4ebf3; }
+#show-chat { color: #20559d; font-size: .92rem; border-color: transparent; }
+.sheet-scroll { padding: 12px 20px; flex: 1; overflow: auto; overscroll-behavior: contain; line-height: 1.7; }
+.sheet-scroll p { overflow-wrap: anywhere; white-space: pre-wrap; margin: 0 0 16px; }
+#sheet-question { background: #eef4fb; border-radius: 14px; padding: 12px 16px; }
+#sheet-hint { color: #526a87; }

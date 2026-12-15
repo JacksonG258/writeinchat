@@ -1,7 +1,9 @@
-const launchUri = 'ui://widget/ink-practice-open-v22-sync.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-sync-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-sync.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-sync-legacy.html';
+const questionUri = 'ui://widget/ink-question-v22-sync2.html';
+const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
+const launchUri = 'ui://widget/ink-practice-open-v22-sync2.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-sync2-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-sync2.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-sync2-legacy.html';
 const resourceUri = 'ui://widget/ink-practice-board-v22.html';
 const legacyResourceUri = 'ui://widget/ink-practice-board-v22-legacy.html';
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
@@ -10,7 +12,9 @@ const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.htm
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const chatBoundResources = new Set([launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
+const prior = ['start','open'].flatMap(type => ['', '-legacy'].map(suffix =>
+  `ui://widget/ink-practice-${type}-v22-sync${suffix}.html`));
+const chatBoundResources = new Set([...prior, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
 const diagnosticUri = 'ui://widget/ink-practice-load-check-v4.html';
 const legacyDiagnosticUri = 'ui://widget/ink-practice-load-check-v4-legacy.html';
@@ -38,10 +42,12 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const resources = [
-  ...[launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
+  ...[...prior, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
     'ui://widget/ink-practice-thread-board-v23-legacy.html'].map(uri => ({
     ...boardResource, uri, mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
   })),
+  { ...boardResource, uri: questionUri, name: '练习题' },
+  { ...boardResource, uri: questionLegacy, name: '练习题', mimeType: 'text/html+skybridge' },
   { ...boardResource },
   { ...boardResource, uri: legacyResourceUri, mimeType: 'text/html+skybridge' },
   { ...boardResource, uri: fullscreenResourceUri },
@@ -59,7 +65,9 @@ const resources = [
   { ...boardResource, uri: 'ui://widget/ink-practice-board-v4-legacy.html', mimeType: 'text/html+skybridge' },
   { ...boardResource, name: '答题板加载检查', uri: diagnosticUri },
   { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge' },
-].map(resource => ({ ...resource, _meta: boardMetadata }));
+].map(resource => ({ ...resource, _meta: [questionUri, questionLegacy].includes(resource.uri) ? {
+  ...boardMetadata, 'openai/ui': { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' },
+} : boardMetadata }));
 
 const event = {
   name: eventName,
@@ -96,13 +104,20 @@ const tools = [
   },
   {
     name: 'publish_question', title: '同步练习题',
-    description: 'Publish the complete question to the existing writing board. Show the question as plain conversation text, preserving its math and constraints. The open iPad board updates automatically. Do not open a board, include a board link, or give the solution when publishing a question.',
+    _meta: { ui: { resourceUri: questionUri }, 'openai/outputTemplate': questionLegacy },
+    description: 'Publish the complete question to the existing writing board. Always write the entire problem as your normal assistant message after calling this tool, including all conditions and formatted math. The inline receipt only shows sync status. The open iPad board updates automatically. Do not open a board, include a board link, or give the solution when publishing a question.',
     inputSchema: objectSchema({ session_id: idSchema, question: { type: 'string', maxLength: 4000 } }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
+    name: 'save_review', title: '同步本页解析',
+    description: 'After reading a submitted sheet, save the step-by-step review for that exact submission before replying in chat. Use plain text with readable equations, no Markdown, no system or user metadata. Then show the full original question and the review in your normal conversation reply.',
+    inputSchema: objectSchema({ submission_id: idSchema, review: { type: 'string', minLength: 1, maxLength: 6000 } }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: 'get_submission', title: '读取手写答卷',
-    description: 'Read the original image of a submitted answer. Prefer submission_id when a board message or event specifies it; exercise_id remains available for older messages. Respond in plain conversation text without opening a board. Review visible steps in order, name the first invalid step and give a hint. Say what is unclear if handwriting is ambiguous.',
+    description: 'Read the original image of a submitted answer. Prefer submission_id when a board message or event specifies it; exercise_id remains available for older messages. Use save_review for this sheet, then include the complete original question above the review in the chat without opening a board. Review visible steps in order, name the first invalid step and give a hint. Say what is unclear if handwriting is ambiguous.',
     inputSchema: { ...objectSchema({ exercise_id: idSchema, submission_id: idSchema }), required: [],
       anyOf: [{ required: ['submission_id'] }, { required: ['exercise_id'] }] },
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -132,7 +147,7 @@ const tools = [
   {
     name: 'board_status', title: '读取当前练习',
     inputSchema: { type: 'object', properties: {
-      receiver: { type: 'boolean' }, ready: { type: 'boolean' }, presentation: { enum: presentations }, inputProbe: { enum: inputProbes }, session_id: idSchema,
+      receiver: { type: 'boolean' }, exercise_id: idSchema, ready: { type: 'boolean' }, presentation: { enum: presentations }, inputProbe: { enum: inputProbes }, session_id: idSchema,
     }, additionalProperties: false },
     description: 'Return the latest exercise and delivery status to the writing board.',
     annotations: { readOnlyHint: true, openWorldHint: false },
@@ -303,18 +318,29 @@ async function deliver(db, answer, subscription, isSheet = false) {
 }
 
 function reviewStatus(last) {
-  return last && { id: last.submission_id, opened: !!last.review_opened,
+  return last && { id: last.submission_id, exercise_id: last.exercise_id, opened: !!last.review_opened,
+    sender: last.review_sender, text: last.review_text, question: last.original_question,
+    age: Math.max(0, Date.now() - last.submitted),
     pending: last.review_channel === 'chat' && !last.review_opened && last.delivery_attempts === 0 && last.next_attempt > Date.now() };
 }
 
-// Desktop cards only need the new sheet's ID. Don't load the question, image or event subscription on every poll.
-async function readReceiver(db, owner, id) {
-  if (!validateId(id)) throw new RpcError(-32602, 'Invalid practice session');
-  const row = await sql(db, `SELECT s.display_mode,a.submission_id,a.review_opened,a.review_channel,a.next_attempt,a.delivery_attempts
-    FROM sessions s LEFT JOIN answer_sheets a ON a.session_id=s.id
-    WHERE s.id=? AND s.owner=? ORDER BY a.submitted DESC,a.rowid DESC LIMIT 1`, id, owner).first();
+// Keep each sheet attached to the question it answered, even after the next question arrives.
+async function latestReview(db, sessionId, exerciseId = null) {
+  const row = await sql(db, `SELECT a.submission_id,a.exercise_id,a.submitted,a.review_opened,a.review_channel,
+    a.review_sender,a.review_text,a.next_attempt,a.delivery_attempts,e.question AS original_question
+    FROM answer_sheets a LEFT JOIN exercises e ON e.id=a.exercise_id
+    WHERE a.session_id=? AND (? IS NULL OR a.exercise_id=?) ORDER BY a.submitted DESC,a.rowid DESC LIMIT 1`,
+    sessionId, exerciseId, exerciseId).first();
+  return reviewStatus(row);
+}
+
+async function readReceiver(db, owner, id, exerciseId) {
+  if (!validateId(id) || (exerciseId && !validateId(exerciseId))) throw new RpcError(-32602, 'Invalid practice session');
+  const row = await sql(db, 'SELECT display_mode FROM sessions WHERE id=? AND owner=?', id, owner).first();
   if (!row) return dataContent({ session: null, review: null });
-  return dataContent({ session: { id, mode: row.display_mode }, review: row.submission_id ? reviewStatus(row) : null });
+  const review = await latestReview(db, id, exerciseId);
+  if (!exerciseId && review?.exercise_id && review.age < 3800) review.pending = false;
+  return dataContent({ session: { id, mode: row.display_mode }, review });
 }
 
 async function readBoard(db, owner, ctx, sessionId = null) {
@@ -333,9 +359,7 @@ async function readBoard(db, owner, ctx, sessionId = null) {
   const pendingSheet = connected && await sql(db, `SELECT * FROM answer_sheets WHERE session_id=?
     AND review_channel='event' AND delivered IS NULL AND next_attempt<=? ORDER BY submitted, rowid LIMIT 1`, result.session_id, Date.now()).first();
   if (pendingSheet) ctx.waitUntil(deliver(db, pendingSheet, subscription, true));
-  const last = await sql(db, `SELECT submission_id,review_opened,review_channel,next_attempt,delivery_attempts
-    FROM answer_sheets WHERE session_id=? ORDER BY submitted DESC,rowid DESC LIMIT 1`, result.session_id).first();
-  const review = reviewStatus(last);
+  const review = await latestReview(db, result.session_id);
   return dataContent({ connected, review, session: { id: result.session_id, mode: result.display_mode },
     exercise: result.id ? {
       id: result.id, question: result.question, submitted: Boolean(result.submission_id), delivered: Boolean(result.delivered),
@@ -386,7 +410,8 @@ async function submitSheet(db, owner, args, ctx) {
   const channel = in_chat === true ? 'chat' : subscription?.expires > Date.now() ? 'event' : 'manual';
   // Only updated dual-screen clients participate. Never replay older saved sheets.
   const now = Date.now();
-  const deadline = channel === 'chat' && args.sync === true && session.display_mode === 'split' ? now + 6500 : 0;
+  // The saved mode is authoritative even if the host omits optional client fields.
+  const deadline = channel === 'chat' && session.display_mode === 'split' ? now + 15000 : 0;
   await sql(db, `INSERT INTO answer_sheets (submission_id,session_id,exercise_id,image,mime_type,submitted,review_channel,next_attempt)
     VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(submission_id) DO NOTHING`, submission_id, session_id, exercise_id ?? null,
     image, mime_type, now, channel, deadline).run();
@@ -399,6 +424,18 @@ async function submitSheet(db, owner, args, ctx) {
 }
 
 async function callTool(db, owner, name, args, ctx, meta) {
+  if (name === 'save_review') {
+    const review = typeof args.review === 'string' ? args.review.trim() : '';
+    if (!validateId(args.submission_id) || !review || review.length > 6000) throw new RpcError(-32602, 'Invalid review');
+    const thread = await hostConversation(meta);
+    const written = await sql(db, `UPDATE answer_sheets SET review_text=?
+      WHERE submission_id=? AND review_opened IS NOT NULL AND (review_text IS NULL OR review_text=?)
+        AND session_id IN (SELECT id FROM sessions WHERE owner=?
+          AND (host_conversation IS NULL OR ? IS NULL OR host_conversation=?))`,
+      review, args.submission_id, review, owner, thread, thread).run();
+    if (!written.meta.changes) return { ...toolContent('未写入解析。请在原对话直接显示原题和点评。'), isError: true };
+    return toolContent('已同步解析。请在对话正文先完整保留原题，再逐步点评。');
+  }
   if (name === 'claim_review') {
     const { session_id, submission_id, device } = args;
     if (!validateId(session_id) || !validateId(submission_id) || !['desktop', 'writer'].includes(device)) {
@@ -407,12 +444,12 @@ async function callTool(db, owner, name, args, ctx, meta) {
     const desktop = device === 'desktop';
     const thread = await hostConversation(meta);
     // A single conditional update elects one sender, even with multiple tabs or a late desktop poll.
-    const taken = await sql(db, `UPDATE answer_sheets SET delivery_attempts=1
+    const taken = await sql(db, `UPDATE answer_sheets SET delivery_attempts=1,review_sender=?
       WHERE session_id=? AND submission_id=? AND review_channel='chat' AND review_opened IS NULL
       AND delivery_attempts=0 AND next_attempt>? AND EXISTS (
         SELECT 1 FROM sessions WHERE id=? AND owner=? AND (?=0 OR
           (display_mode='split' AND (host_conversation IS NULL OR ? IS NULL OR host_conversation=?))))`,
-      session_id, submission_id, desktop ? Date.now() : 0, session_id, owner, Number(desktop), thread, thread).run();
+      device, session_id, submission_id, desktop ? Date.now() : 0, session_id, owner, Number(desktop), thread, thread).run();
     return dataContent({ send: Boolean(taken.meta.changes) });
   }
   if (name === 'open_fullscreen_board' || name === 'open_inline_board') {
@@ -433,7 +470,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
     return toolContent(tools.find(item => item.name === name).title);
   }
   if (name === 'board_status') {
-    if (args.receiver === true) return readReceiver(db, owner, args.session_id);
+    if (args.receiver === true) return readReceiver(db, owner, args.session_id, args.exercise_id);
     const board = await readBoard(db, owner, ctx, args.session_id ?? null);
     const presentation = presentations.includes(args.presentation) ? args.presentation : 'unknown';
     if (args.ready === true) {
@@ -467,7 +504,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
       id, question, Date.now(), args.session_id, owner, args.session_id).run();
     if (!result.meta.changes) return { ...toolContent('当前题目尚未交卷，或练习会话无效。'), isError: true };
     const subscription = await sql(db, 'SELECT expires FROM subscriptions WHERE session_id=?', args.session_id).first();
-    return dataContent({ exercise_id: id, question, auto_review: subscription?.expires > Date.now() });
+    return dataContent({ bound_session: args.session_id, exercise_id: id, question, auto_review: subscription?.expires > Date.now() });
   }
   if (name === 'get_submission' || name === 'get_latest_submission') {
     const bySession = name === 'get_latest_submission';
@@ -482,14 +519,19 @@ async function callTool(db, owner, name, args, ctx, meta) {
       JOIN sessions s ON s.id=e.session_id WHERE ${legacyKey}=? AND s.owner=? AND e.submission_id IS NOT NULL
       ORDER BY submitted DESC LIMIT 1`, id, owner, id, owner).first();
     if (!answer) return { ...toolContent('找不到已提交的答卷。'), isError: true };
-    if (answer.sheet_id) ctx.waitUntil(sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
-      Date.now(), answer.sheet_id).run().catch(() => console.warn('Ink Practice review receipt unavailable')));
-    return { content: [{ type: 'text', text: answer.question ?? '自由作答，没有关联题干。请根据手写内容点评。' }, { type: 'image', data: answer.image, mimeType: answer.mime_type }] };
+    const content = [{ type: 'text', text: answer.question ?? '自由作答，没有关联题干。请根据手写内容点评。' },
+      { type: 'image', data: answer.image, mimeType: answer.mime_type }];
+    if (answer.sheet_id) {
+      await sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
+        Date.now(), answer.sheet_id).run();
+      content.push({ type: 'text', text: `请用 save_review 将逐步点评同步给这页答卷（submission_id: ${answer.sheet_id}），并在对话正文中先完整展示原题，再给出点评。不要打开画布。` });
+    }
+    return { content };
   }
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.1' };
+const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.2' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -514,8 +556,8 @@ async function dispatch(env, owner, method, params, ctx) {
       recordStage(env.DB, ctx, `${diagnostic ? 'diagnostic' : 'board'}_resource_${variant}`);
       const presentation = 'inline';
       const bound = chatBoundResources.has(params.uri);
-      const text = diagnostic ? diagnosticHtml : boardHtml
-        .replace('data-start="false"', `data-start="${[startUri, startLegacy].includes(params.uri)}"`)
+      const text = diagnostic ? diagnosticHtml : [questionUri, questionLegacy].includes(params.uri) ? receiptHtml : boardHtml
+        .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
         .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`);
       return { contents: [{ ...resource, text }], ...privateCache };

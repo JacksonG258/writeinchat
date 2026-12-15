@@ -1,16 +1,12 @@
 'use strict';
 
-const byId = (id) => document.getElementById(id);
 const paper = byId('ink');
 const paperScroll = byId('paper-scroll');
 const ink = paper.getContext('2d');
-const pending = new Map();
 const draftKey = 'ink-practice-board-v1';
 const scratchId = 'scratch';
-let nextRequest = 0;
 let exercise = null;
 let session = null;
-let boundSession = null;
 let modePickerOpen = false;
 let settingMode = false;
 let feedback = '';
@@ -24,8 +20,6 @@ let saving = false;
 let submissionId = '';
 let error = '';
 let hostReady = false;
-let hostOrigin = '*';
-let legacyBridge = false;
 let reportedReady = false;
 let presentation = document.documentElement.dataset.presentation;
 const requiresBinding = document.documentElement.dataset.chatBound === 'true';
@@ -34,16 +28,12 @@ const startCard = document.documentElement.dataset.start === 'true';
 const summaryText = byId('summary-text');
 const expand = byId('expand');
 const main = document.querySelector('main');
-let mobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
-  (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1) ||
-  ['mobile', 'tablet'].includes(new URLSearchParams(location.search).get('deviceType'));
 let openedAt = 0;
 let autoExpanded = false;
 let changingDisplay = false;
 let reviewId = null;
 let reviewDeadline = 0;
 let initialized = false;
-let canSend = true;
 let questionVisible = false;
 let bindingPolls = 0;
 const seenInput = new Set();
@@ -62,55 +52,6 @@ function bindFromToolResult(result) {
 function bindFromToolInput(input) {
   const id = input?.arguments?.session_id ?? input?.session_id;
   if (chatBoard && typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)) boundSession = id;
-}
-
-function notify(method, params) {
-  window.parent.postMessage({ jsonrpc: '2.0', method, params }, hostOrigin);
-}
-
-function rpc(method, params, timeoutMs = 15_000) {
-  const id = ++nextRequest;
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      pending.delete(id);
-      reject(new Error('连接超时，请稍后重试。'));
-    }, timeoutMs);
-    pending.set(id, { resolve, reject, timeout });
-    window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, hostOrigin);
-  });
-}
-
-window.addEventListener('message', (message) => {
-  const response = message.data;
-  if (message.source !== window.parent || response?.jsonrpc !== '2.0') return;
-  if (hostOrigin !== '*' && message.origin !== hostOrigin) return;
-  if (response.method === 'ui/notifications/tool-result') {
-    bindFromToolResult(response.params);
-    return;
-  }
-  if (response.method === 'ui/notifications/tool-input') {
-    bindFromToolInput(response.params);
-    return;
-  }
-  if (response.method === 'ui/notifications/host-context-changed') {
-    applyHostContext(response.params);
-    return;
-  }
-  if (!pending.has(response.id)) return;
-  if (hostOrigin === '*' && message.origin !== 'null') hostOrigin = message.origin;
-  const request = pending.get(response.id);
-  clearTimeout(request.timeout);
-  pending.delete(response.id);
-  if (response.error) request.reject(Object.assign(new Error(response.error.message), { code: response.error.code }));
-  else request.resolve(response.result);
-});
-
-async function tool(name, args = {}) {
-  const result = legacyBridge ? await window.openai.callTool(name, args)
-    : await rpc('tools/call', { name, arguments: args });
-  if (result?.isError) throw new Error(result.content?.[0]?.text || '答题板暂时无法完成此操作。');
-  if (result?.structuredContent) return result.structuredContent;
-  return JSON.parse(result.content[0].text);
 }
 
 function noteInput(kind, label) {
@@ -175,6 +116,7 @@ function pointFrom(event) {
 }
 
 function updateControls() {
+  renderSheet();
   const editable = Boolean(session?.mode && !saving && !settingMode);
   const showModes = Boolean(session && (!session.mode || modePickerOpen));
   const modeToggle = byId('mode-toggle');
@@ -195,7 +137,8 @@ function updateControls() {
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
   byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
     : session?.mode === 'solo' ? '仅 iPad' : '选择使用方式';
-  byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷。' : '');
+  const readyText = session?.mode === 'solo' && sheetReview?.text && !reviewing && !saving && !reviewRetry ? '解析已到，上拉查看。' : '';
+  byId('status').textContent = error || readyText || feedback || (!exercise ? '可以直接手写交卷。' : '');
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
   renderQuestion();
@@ -387,38 +330,6 @@ function imageForSubmission() {
   return { image: jpeg, mime_type: 'image/jpeg' };
 }
 
-async function sendReviewPrompt(prompt) {
-  const legacySend = window.openai?.sendFollowUpMessage;
-  if (!legacyBridge || typeof legacySend !== 'function') {
-    try {
-      const result = await rpc('ui/message', {
-        role: 'user', content: [{ type: 'text', text: prompt }],
-        _meta: { 'openai/message': { target: 'active', send: true } },
-      });
-      if (result?.isError) throw new Error('消息未获批准');
-      return;
-    } catch (failure) {
-      if (failure.code !== -32601 || typeof legacySend !== 'function') throw failure;
-    }
-  }
-  let timeout;
-  try {
-    await Promise.race([
-      legacySend.call(window.openai, { prompt, scrollToBottom: !mobile }),
-      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('消息发送超时')), 15_000); }),
-    ]);
-  } finally { clearTimeout(timeout); }
-}
-
-function reviewPrompt(id) {
-  return `我刚交了一页手写答卷（submission_id: ${id}）。请用手写答题板的 get_submission 读取原图，在本对话逐步用文字点评，指出第一处错误并先给提示。不要打开答题板。`;
-}
-
-async function claim(sessionId, id, device) {
-  const result = await tool('claim_review', { session_id: sessionId, submission_id: id, device });
-  return result.send;
-}
-
 async function requestReview(id, sync = false) {
   const sessionId = session.id;
   reviewId = id;
@@ -429,7 +340,7 @@ async function requestReview(id, sync = false) {
   updateControls();
   try {
     if (sync) {
-      await new Promise(resolve => setTimeout(resolve, 4200));
+      await new Promise(resolve => setTimeout(resolve, 8000));
       if (boundSession !== sessionId || reviewId !== id) return;
       if (!await claim(sessionId, id, 'writer')) {
         feedback = '已保存答卷，等待 ChatGPT 读取。';
@@ -445,21 +356,22 @@ async function requestReview(id, sync = false) {
 }
 
 async function receiveOnDesktop() {
-  if (!boundSession || !requiresBinding || document.hidden || !canSend) return;
+  if (!boundSession || !requiresBinding || document.hidden) return;
   const id = boundSession;
   const board = await tool('board_status', { session_id: id, receiver: true });
   if (id !== boundSession || board.session?.id !== id || mobile) return;
   const review = board.review;
-  if (review?.opened) summaryText.textContent = 'ChatGPT 已读取答卷';
-  if (board.session.mode !== 'split' || !review?.pending || document.hidden) return;
-  if (!await claim(id, review.id, 'desktop')) return;
-  summaryText.textContent = '已收到手写答卷，正在请求点评…';
-  try {
-    await sendReviewPrompt(reviewPrompt(review.id));
-    summaryText.textContent = '已收到手写答卷，等待点评';
-  } catch {
-    summaryText.textContent = '答卷已保存，可在本对话发送「点评刚交的答卷」。';
+  if (review?.opened) summaryText.textContent = review.text ? '已收到解析' : 'ChatGPT 已读取答卷';
+  if (startCard && review) {
+    // A previous mobile turn may have replaced the question in the visible chat branch.
+    const backup = byId('backup');
+    const original = review.question || '';
+    const analysis = review.sender === 'writer' ? review.text : '';
+    const text = [original, analysis].filter(Boolean).join('\n\n');
+    if (backup.textContent !== text) backup.textContent = text;
+    backup.hidden = !text || review.sender === 'desktop';
   }
+  await desktopReview(board, null, summaryText);
 }
 
 byId('review-retry').addEventListener('click', () => {
@@ -480,9 +392,11 @@ byId('submit').addEventListener('click', async () => {
   updateControls();
   try {
     const result = await tool('submit_sheet', {
-      session_id: sessionId, exercise_id: exerciseId, submission_id: submissionId, in_chat: inChat, sync: inChat && session.mode === 'split', ...imageForSubmission(),
+      session_id: sessionId, exercise_id: exerciseId, submission_id: submissionId, in_chat: inChat, ...imageForSubmission(),
     });
     if (!result.accepted) throw new Error('未确认保存，笔迹已保留。');
+    sheetReview = { id: result.submission_id, question: exercise?.question, text: null };
+    byId('sheet-hint').textContent = '';
     strokes = [];
     submissionId = '';
     paperScroll.scrollTop = 0;
@@ -530,7 +444,12 @@ async function poll() {
       const changed = incoming?.id !== exercise?.id || changedSession;
       session = board.session;
       exercise = incoming;
-      if (changedSession) modePickerOpen = false;
+      if (changedSession) {
+        modePickerOpen = false;
+        setSheetHeight(0);
+        sheetReview = null;
+      }
+      if (!reviewId || board.review?.id === reviewId) sheetReview = board.review;
       if (changed) {
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
         scroll = null;
@@ -583,9 +502,9 @@ function reportInlineSize() {
   if (typeof ResizeObserver !== 'function') return;
   new ResizeObserver(() => {
     if (presentation === 'inline') notify('ui/notifications/size-changed', {
-      height: Math.ceil(byId('summary').getBoundingClientRect().height),
+      height: Math.ceil(byId('summary-wrap').getBoundingClientRect().height),
     });
-  }).observe(byId('summary'));
+  }).observe(byId('summary-wrap'));
 }
 
 function applyHostContext(context) {
@@ -596,8 +515,15 @@ function applyHostContext(context) {
     summaryText.textContent = '手写练习';
   }
   root.dataset.displayMode = presentation;
+  const rects = context?.['openai/occludingRects'];
+  if (presentation !== 'fullscreen' || Array.isArray(rects)) {
+    const overlap = presentation !== 'fullscreen' ? 0 : Math.max(0, ...rects
+      .filter(r => Number.isFinite(r.y) && r.y + r.height >= innerHeight - 96)
+      .map(r => innerHeight - r.y + 8));
+    root.style.setProperty('--composer', Math.min(overlap, innerHeight * .4) + 'px');
+  }
   main.hidden = !mobile || presentation !== 'fullscreen';
-  byId('summary').hidden = !main.hidden;
+  byId('summary-wrap').hidden = !main.hidden;
   expand.hidden = !mobile;
   if (!mobile && presentation === 'fullscreen' && initialized) void changeDisplay('inline');
   const insets = context?.safeAreaInsets;
@@ -609,13 +535,12 @@ function applyHostContext(context) {
 async function connect() {
   try {
     const bridge = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.1' },
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.2' },
       appCapabilities: { availableDisplayModes: mobile ? ['inline', 'fullscreen'] : ['inline'] },
     }, 4500);
     notify('ui/notifications/initialized', {});
     initialized = true;
-    canSend = !!(bridge?.hostCapabilities?.message?.text || bridge?.hostCapabilities?.experimental?.['openai/message'] ||
-      typeof window.openai?.sendFollowUpMessage === 'function' || !bridge?.hostCapabilities);
+    canSend = supportsMessages(bridge);
     applyHostContext(bridge?.hostContext);
     reportInlineSize();
     await poll();
@@ -632,6 +557,8 @@ async function connect() {
     setTimeout(connect, 3000);
   }
 }
+
+/* SHEET_JS */
 
 summaryText.textContent = mobile ? '手写练习' : '手写练习 · 在 iPad 上作答';
 applyHostContext();

@@ -1,0 +1,115 @@
+'use strict';
+const pending = new Map();
+let nextRequest = 0;
+let hostOrigin = '*';
+let legacyBridge = false;
+let boundSession = null;
+const byId = (id) => document.getElementById(id);
+let canSend = true;
+let mobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent) ||
+  (/Mac/i.test(navigator.platform) && navigator.maxTouchPoints > 1) ||
+  ['mobile', 'tablet'].includes(new URLSearchParams(location.search).get('deviceType'));
+function notify(method, params) {
+  window.parent.postMessage({ jsonrpc: '2.0', method, params }, hostOrigin);
+}
+
+function rpc(method, params, timeoutMs = 15_000) {
+  const id = ++nextRequest;
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error('连接超时，请稍后重试。'));
+    }, timeoutMs);
+    pending.set(id, { resolve, reject, timeout });
+    window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, hostOrigin);
+  });
+}
+
+window.addEventListener('message', (message) => {
+  const response = message.data;
+  if (message.source !== window.parent || response?.jsonrpc !== '2.0') return;
+  if (hostOrigin !== '*' && message.origin !== hostOrigin) return;
+  if (response.method === 'ui/notifications/tool-result') {
+    bindFromToolResult(response.params);
+    return;
+  }
+  if (response.method === 'ui/notifications/tool-input') {
+    bindFromToolInput(response.params);
+    return;
+  }
+  if (response.method === 'ui/notifications/host-context-changed') {
+    applyHostContext(response.params);
+    return;
+  }
+  if (!pending.has(response.id)) return;
+  if (hostOrigin === '*' && message.origin !== 'null') hostOrigin = message.origin;
+  const request = pending.get(response.id);
+  clearTimeout(request.timeout);
+  pending.delete(response.id);
+  if (response.error) request.reject(Object.assign(new Error(response.error.message), { code: response.error.code }));
+  else request.resolve(response.result);
+});
+
+async function tool(name, args = {}) {
+  const result = legacyBridge ? await window.openai.callTool(name, args)
+    : await rpc('tools/call', { name, arguments: args });
+  if (result?.isError) throw new Error(result.content?.[0]?.text || '答题板暂时无法完成此操作。');
+  if (result?.structuredContent) return result.structuredContent;
+  return JSON.parse(result.content[0].text);
+}
+
+async function sendReviewPrompt(prompt) {
+  const legacySend = window.openai?.sendFollowUpMessage;
+  if (!legacyBridge || typeof legacySend !== 'function') {
+    try {
+      const result = await rpc('ui/message', {
+        role: 'user', content: [{ type: 'text', text: prompt }],
+        _meta: { 'openai/message': { target: 'active', send: true } },
+      });
+      if (result?.isError) throw new Error('消息未获批准');
+      return;
+    } catch (failure) {
+      if (failure.code !== -32601 || typeof legacySend !== 'function') throw failure;
+    }
+  }
+  let timeout;
+  try {
+    await Promise.race([
+      legacySend.call(window.openai, { prompt, scrollToBottom: !mobile }),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('消息发送超时')), 15_000); }),
+    ]);
+  } finally { clearTimeout(timeout); }
+}
+
+function reviewPrompt(id) {
+  return `我刚交了一页手写答卷（submission_id: ${id}）。请用 get_submission 读取原图，用 save_review 同步逐步解析。对话中请先完整保留原题，再指出第一处错误并给提示。不要打开画布。`;
+}
+
+async function claim(sessionId, id, device) {
+  const result = await tool('claim_review', { session_id: sessionId, submission_id: id, device });
+  return result.send;
+}
+
+
+async function desktopReview(board, expectedExercise, message) {
+  const review = board.review;
+  if (mobile || document.hidden || !canSend || board.session?.id !== boundSession ||
+      board.session.mode !== 'split' || !review?.pending) return;
+  if (expectedExercise && review.exercise_id !== expectedExercise) return;
+  // Give the component attached to the actual question precedence over an older practice launcher.
+  if (!expectedExercise && review.exercise_id && review.age < 3800) return;
+  if (!await claim(boundSession, review.id, 'desktop')) return;
+  message.textContent = '已交卷，正在请求点评…';
+  try {
+    await sendReviewPrompt(reviewPrompt(review.id));
+    message.textContent = '已交卷，等待点评';
+  } catch {
+    message.textContent = '答卷已保存，可在原对话发送「点评刚交的答卷」。';
+  }
+}
+
+function supportsMessages(bridge) {
+  const caps = bridge?.hostCapabilities;
+  return !!(caps?.message?.text || caps?.experimental?.['openai/message'] ||
+    typeof window.openai?.sendFollowUpMessage === 'function' || !caps);
+}

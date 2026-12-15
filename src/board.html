@@ -7,10 +7,13 @@
   <style>/* BOARD_CSS */</style>
 </head>
 <body>
+  <section id="summary-wrap">
   <div id="summary">
     <span id="summary-text" role="status">手写练习</span>
     <button type="button" id="expand" hidden>打开全屏答题板</button>
   </div>
+  <div id="backup" hidden></div>
+  </section>
   <main hidden>
     <header>
       <div class="bar">
@@ -51,7 +54,22 @@
         <button type="button" id="submit" disabled>交卷</button>
       </footer>
     </section>
+    <section id="chat-sheet" aria-label="本次练习对话" hidden>
+      <button type="button" id="sheet-grip" aria-expanded="false" aria-controls="sheet-body">
+        <span class="grip"></span><span id="grip-text">上拉查看解析</span>
+      </button>
+      <div id="sheet-body" hidden>
+        <div class="sheet-header"><strong>本次练习</strong><button type="button" id="show-chat">查看完整对话</button></div>
+        <div class="sheet-scroll">
+          <p id="sheet-question" hidden></p>
+          <strong>解题点评</strong>
+          <p id="sheet-feedback" role="status"></p>
+          <p id="sheet-hint"></p>
+        </div>
+      </div>
+    </section>
   </main>
-  <script>/* BOARD_JS */</script>
+  <script>/* BRIDGE_JS */
+/* BOARD_JS */</script>
 </body>
 </html>
