@@ -23,8 +23,7 @@ let hostReady = false;
 let reportedReady = false;
 let presentation = document.documentElement.dataset.presentation;
 const directFullscreen = presentation === 'fullscreen';
-let composerVisible = false;
-const returnChat = byId('return-chat');
+
 const requiresBinding = document.documentElement.dataset.chatBound === 'true';
 const chatBoard = requiresBinding;
 const startCard = document.documentElement.dataset.start === 'true';
@@ -351,7 +350,7 @@ async function requestReview(id, sync = false) {
     }
     const solo = session.mode === 'solo';
     const prompt = solo
-      ? `请用手写答题板的 get_submission 读取我刚交的答卷（submission_id: ${id}），在本对话里保留原题并逐步点评，指出第一处问题，先给提示。`
+      ? `请用手写答题板的 get_submission 读取我刚交的答卷（submission_id: ${id}），用 save_review 同步点评，在本对话里保留原题并逐步点评，指出第一处问题，先给提示。`
       : reviewPrompt(id);
     await sendReviewPrompt(prompt, solo);
     feedback = '点评请求已发送，等待 ChatGPT 读取。';
@@ -475,6 +474,7 @@ async function poll() {
     hostReady = false;
   }
   updateControls();
+  if (chatExpanded() && !document.hidden) void refreshConversation();
   setTimeout(poll, 2200);
 }
 
@@ -492,7 +492,7 @@ async function changeDisplay(mode) {
   finally {
     changingDisplay = expand.disabled = false;
     if (mode === 'fullscreen' && presentation !== mode) summaryText.textContent = '请点右侧按钮全屏书写';
-    if (mode === 'inline' && presentation !== mode && directFullscreen) {
+    if (!mobile && mode === 'inline' && presentation !== mode && directFullscreen) {
       try { await window.openai?.requestClose?.(); } catch { /* Preserve the host's own close button. */ }
     }
   }
@@ -525,7 +525,6 @@ function applyHostContext(context) {
   root.dataset.displayMode = presentation;
   const rects = context?.['openai/occludingRects'];
   if (presentation !== 'fullscreen' || Array.isArray(rects)) {
-    composerVisible = presentation === 'fullscreen' && rects.some(r => r.height > 0 && r.width > 0);
     const overlap = presentation !== 'fullscreen' ? 0 : Math.max(0, ...rects
       .filter(r => Number.isFinite(r.y) && r.y + r.height >= innerHeight - 96)
       .map(r => innerHeight - r.y + 8));
@@ -545,7 +544,7 @@ function applyHostContext(context) {
 async function connect() {
   try {
     const bridge = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.3' },
+      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.4' },
       appCapabilities: { availableDisplayModes: !mobile ? ['inline']
         : directFullscreen ? ['fullscreen'] : ['inline', 'fullscreen'] },
     }, 4500);
@@ -569,45 +568,8 @@ async function connect() {
   }
 }
 
-// The chat transcript belongs to ChatGPT. Let the native composer handle the
-// gesture whenever present. With no reported composer, return to the real
-// thread in one gesture instead of drawing a second conversation in the app.
-function updateChatAccess() {
-  returnChat.hidden = !mobile || !chatBoard || session?.mode !== 'solo' ||
-    presentation !== 'fullscreen' || modePickerOpen || composerVisible;
-  returnChat.disabled = saving || settingMode;
-}
+/* PRACTICE_CHAT */
 
-async function revealConversation() {
-  if (returnChat.hidden || returnChat.disabled || changingDisplay || active) return;
-  saveDraft();
-  autoExpanded = true;
-  expand.textContent = '继续书写';
-  await changeDisplay('inline');
-  if (presentation !== 'inline') {
-    feedback = '可从 ChatGPT 底部上拉对话，或点回复预览查看聊天记录。';
-    updateControls();
-  }
-}
-
-let pull = null;
-returnChat.addEventListener('pointerdown', event => {
-  if (!event.isPrimary || event.button !== 0 || event.pointerType === 'pen') return;
-  pull = { id: event.pointerId, y: event.clientY };
-  try { returnChat.setPointerCapture(event.pointerId); } catch { /* Window tracks the release. */ }
-});
-window.addEventListener('pointerup', event => {
-  if (pull?.id !== event.pointerId) return;
-  const distance = pull.y - event.clientY;
-  pull = null;
-  if (distance >= 32) void revealConversation();
-});
-window.addEventListener('pointercancel', event => {
-  if (pull?.id === event.pointerId) pull = null;
-});
-returnChat.addEventListener('click', event => {
-  if (event.pointerType !== 'pen') void revealConversation();
-});
 window.addEventListener('openai:set_globals', event => {
   const globals = event.detail?.globals;
   if (globals?.displayMode) applyHostContext({ displayMode: globals.displayMode, safeAreaInsets: globals.safeArea?.insets });

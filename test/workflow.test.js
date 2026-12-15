@@ -13,7 +13,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   sqlite.exec(await readFile('drizzle/0002_review_sheets.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0003_review_receipts.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0004_review_text.sql', 'utf8'));
+  sqlite.exec(await readFile('drizzle/0005_practice_chat.sql','utf8'));
   const DB = { prepare: (query) => ({ bind: (...values) => ({
+    all: async () => ({results:sqlite.prepare(query).all(...values)}),
     first: async () => sqlite.prepare(query).get(...values) ?? null,
     run: async () => ({ meta: sqlite.prepare(query).run(...values) }),
   }) }) };
@@ -46,7 +48,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   };
   const call = async (name, args, owner) => (await rpc('tools/call', { name, arguments: args }, owner)).result;
   const discovered = (await rpc('server/discover')).result;
-  assert.equal(discovered.serverInfo.version, '0.2.2+sync.3');
+  assert.equal(discovered.serverInfo.version, '0.2.2+sync.4');
   assert.deepEqual(discovered.capabilities.events, {});
   assert.equal(discovered.resultType, 'complete');
   const registered = (await rpc('tools/list')).result;
@@ -75,7 +77,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     const native = (await rpc('resources/read', {uri})).result.contents[0];
     assert.deepEqual(native._meta['openai/ui'].availableDisplayModes,['fullscreen']);
     assert.match(native.text, /data-presentation="fullscreen" data-chat-bound="true"/);
-    assert.doesNotMatch(native.text, /sheet-feedback|sheet-grip|上拉查看解析|本次练习对话/);
+    assert.doesNotMatch(native.text, /sheet-feedback|sheet-grip|上拉查看解析|return-chat|revealConversation/);
+    assert.match(native.text, /id="practice-chat"/);
+    assert.match(native.text, /id="chat-form"/);
+    assert.doesNotMatch(native.text.split('// A sibling of the paper.')[1].split("window.addEventListener('openai:set_globals'")[0], /requestClose|changeDisplay|request-display-mode/);
     const desktop = (await rpc('resources/read', {uri, _meta:{'openai/userAgent':'Windows NT 10.0'}})).result.contents[0];
     assert.equal(desktop._meta['openai/ui'].preferredDisplayMode,'inline');
   }
@@ -138,6 +143,25 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,null);
   assert.equal((await inThread('open_solo_board',soloArgs,'one')).structuredContent.bound_session,bound.session_id);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
+  assert.equal((await inThread('board_history',soloArgs,'two')).isError,true);
+  assert.equal((await call('board_history',soloArgs,'other')).isError,true);
+  const message = {...soloArgs,turn_id:crypto.randomUUID(),body:'为什么要验证初始条件？'};
+  assert.equal((await inThread('board_question',message,'one')).structuredContent.recorded,true);
+  assert.equal((await inThread('board_question',message,'one')).structuredContent.recorded,true);
+  const answer = {turn_id:message.turn_id,reply:'先从最小的正整数开始。'};
+  assert.equal((await inThread('save_board_reply',answer,'two')).isError,true);
+  assert.equal((await call('save_board_reply',answer,'other')).isError,true);
+  await inThread('save_board_reply',answer,'one');
+  assert.equal((await inThread('save_board_reply',{...answer,reply:'覆盖'},'one')).isError,true);
+  const page = async args => (await inThread('board_history',{...soloArgs,...args},'one')).structuredContent;
+  assert.deepEqual((await page()).messages.map(x=>x.body),[message.body,answer.reply]);
+  for(let i=0;i<17;i++) await inThread('board_question',{...message,turn_id:crypto.randomUUID(),body:'问'+i},'one');
+  const recent = await page();
+  assert.equal(recent.messages.length,16);
+  assert.equal(recent.more,true);
+  const older = await page({before:recent.messages[0].cursor});
+  assert.equal(older.messages.length,3);
+  assert.equal(older.more,false);
   const { session_id } = (await call('begin_practice')).structuredContent;
   const question = '解方程 2x + 3 = 9，并写出每一步。';
   const { exercise_id, auto_review, board_url } = (await call('publish_question', { session_id, question })).structuredContent;
@@ -187,8 +211,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const scratch = { session_id: soloSession, submission_id: crypto.randomUUID(), in_chat: true, image, mime_type: 'image/png' };
   const a = await call('submit_sheet', scratch);
   const inChatAnswer = await call('get_submission',{submission_id:scratch.submission_id});
-  assert.match(inChatAnswer.content[2].text, /当前 ChatGPT 对话/);
-  assert.doesNotMatch(inChatAnswer.content[2].text, /save_review/);
+  assert.match(inChatAnswer.content[2].text, /save_review/);
+  await call('save_review',{submission_id:scratch.submission_id, review:'先检查第二行'});
+  const chat = (await call('board_history',{session_id:soloSession})).structuredContent;
+  assert.deepEqual(chat.messages.map(m => m.body),['已交手写答卷','先检查第二行']);
   assert.deepEqual(a.structuredContent, { accepted: true, submission_id: scratch.submission_id, review_channel: 'chat' });
   assert.deepEqual((await call('submit_sheet', scratch)).structuredContent, a.structuredContent);
   assert.equal((await call('get_submission', { submission_id: scratch.submission_id })).content[1].data, image);

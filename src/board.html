@@ -30,7 +30,7 @@
       <h2>选择使用方式</h2>
       <div class="mode-options">
         <button type="button" data-mode="split" aria-pressed="false"><strong>iPad＋显示屏</strong><span>iPad 全屏手写，电脑看题和点评</span></button>
-        <button type="button" data-mode="solo" aria-pressed="false"><strong>仅 iPad</strong><span>全屏书写，上拉查看原对话</span></button>
+        <button type="button" data-mode="solo" aria-pressed="false"><strong>仅 iPad</strong><span>手写和聊天同屏，拖动调节高度</span></button>
       </div>
       <p id="mode-status" role="status"></p>
     </section>
@@ -54,9 +54,23 @@
         <button type="button" id="submit" disabled>交卷</button>
       </footer>
     </section>
-    <button type="button" id="return-chat" hidden>
-      <span aria-hidden="true"></span>上拉查看 ChatGPT 对话
-    </button>
+    <section id="practice-chat" aria-label="练习对话" hidden>
+      <button id="chat-grip" type="button" aria-expanded="false" aria-controls="chat-content">
+        <span class="grip-line" aria-hidden="true"></span>
+        <span id="chat-label">练习对话</span>
+      </button>
+      <div id="chat-content" hidden>
+        <div id="chat-scroll" role="log" aria-label="已同步的练习消息" tabindex="0">
+          <button type="button" id="chat-earlier" hidden>更早的消息</button>
+          <div id="chat-lines"></div>
+          <p id="chat-note" role="status"></p>
+        </div>
+        <form id="chat-form">
+          <textarea id="chat-input" aria-label="向 ChatGPT 提问" placeholder="向 ChatGPT 提问" maxlength="2000" rows="1"></textarea>
+          <button type="submit" id="chat-send" disabled>发送</button>
+        </form>
+      </div>
+    </section>
   </main>
   <script>/* BRIDGE_JS */
 /* BOARD_JS */</script>

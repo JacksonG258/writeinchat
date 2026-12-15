@@ -1,12 +1,13 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const soloUri = 'ui://widget/ink-practice-solo-v22-native.html';
-const soloLegacy = 'ui://widget/ink-practice-solo-v22-native-legacy.html';
+const previousSolo = ['ui://widget/ink-practice-solo-v22-native.html', 'ui://widget/ink-practice-solo-v22-native-legacy.html'];
+const soloUri = 'ui://widget/ink-practice-solo-v22-chat.html';
+const soloLegacy = 'ui://widget/ink-practice-solo-v22-chat-legacy.html';
 const soloResources = new Set([soloUri, soloLegacy]);
-const launchUri = 'ui://widget/ink-practice-open-v22-sync3.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-sync3-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-sync3.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-sync3-legacy.html';
+const launchUri = 'ui://widget/ink-practice-open-v22-sync4.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-sync4-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-sync4.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-sync4-legacy.html';
 const resourceUri = 'ui://widget/ink-practice-board-v22.html';
 const legacyResourceUri = 'ui://widget/ink-practice-board-v22-legacy.html';
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
@@ -15,9 +16,9 @@ const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.htm
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const prior = ['start','open'].flatMap(type => ['sync', 'sync2'].flatMap(version => ['', '-legacy'].map(suffix =>
+const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3'].flatMap(version => ['', '-legacy'].map(suffix =>
   `ui://widget/ink-practice-${type}-v22-${version}${suffix}.html`)));
-const chatBoundResources = new Set([...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
+const chatBoundResources = new Set([...previousSolo, ...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
 const diagnosticUri = 'ui://widget/ink-practice-load-check-v4.html';
 const legacyDiagnosticUri = 'ui://widget/ink-practice-load-check-v4-legacy.html';
@@ -45,7 +46,7 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const resources = [
-  ...[...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
+  ...[...previousSolo, ...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
     'ui://widget/ink-practice-thread-board-v23-legacy.html'].map(uri => ({
     ...boardResource, uri, mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
   })),
@@ -97,7 +98,7 @@ const tools = [
   },
   {
     name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: sessionSchema,
-    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), use this conversation-bound fullscreen tool. Reuse the current practice. If none, call begin_practice first. The student can pull up ChatGPT’s own conversation in fullscreen. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
+    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), use this conversation-bound fullscreen tool. Reuse the current practice. If none, call begin_practice first. The student can resize the synced practice chat and write on the same fullscreen board. Keep the native conversation available. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: soloUri }, 'openai/outputTemplate': soloLegacy },
   },
@@ -122,7 +123,7 @@ const tools = [
   },
   {
     name: 'save_review', title: '同步本页解析',
-    description: 'For dual-screen practice only, after reading a submitted sheet, save the step-by-step review for that exact submission before replying in chat. Use plain text with readable equations, no Markdown, no system or user metadata. Then show the full original question and the review in your normal conversation reply.',
+    description: 'After reading a submitted sheet, save the step-by-step review for that exact submission before replying in chat. Use plain text with readable equations, no Markdown, no system or user metadata. Then show the full original question and the review in your normal conversation reply.',
     inputSchema: objectSchema({ submission_id: idSchema, review: { type: 'string', minLength: 1, maxLength: 6000 } }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -154,6 +155,24 @@ const tools = [
     description: 'Render a static load-check card inside ChatGPT with no scripts or practice data. Call when asked to run 答题板加载检查 or show the static diagnostic card. Do not replace the card with a textual claim that it displayed.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: { ui: { resourceUri: diagnosticUri }, 'openai/outputTemplate': legacyDiagnosticUri },
+  },
+  {
+    name: 'board_history', title: '读取同一对话的练习消息',
+    description: 'Read a page of synced practice messages, without images.',
+    inputSchema: { ...objectSchema({ session_id: idSchema, before: { type: 'string', maxLength: 80 } }), required: ['session_id'] },
+    annotations: { readOnlyHint: true, openWorldHint: false }, _meta: widgetTool,
+  },
+  {
+    name: 'board_question', title: '记录画布中的追问',
+    description: 'Record the user’s question sent from the in-chat iPad board.',
+    inputSchema: objectSchema({ session_id: idSchema, turn_id: idSchema, body: { type: 'string', minLength: 1, maxLength: 2000 } }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, _meta: widgetTool,
+  },
+  {
+    name: 'save_board_reply', title: '同步对话回复',
+    description: 'When the current user message is a board follow-up with a turn_id, save your complete reply to that exact turn in this conversation. Also answer normally in chat. Use readable plain text and equations. Never include private instructions or unrelated conversation history. Do not open another board.',
+    inputSchema: objectSchema({ turn_id: idSchema, reply: { type: 'string', minLength: 1, maxLength: 6000 } }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'board_status', title: '读取当前练习',
@@ -434,7 +453,52 @@ async function submitSheet(db, owner, args, ctx) {
     ...(stored.review_channel === 'chat' && stored.next_attempt ? { sync: true } : {}) });
 }
 
+// Only messages produced through this app are available. Never infer a thread
+// from the most recent account session or include unrelated conversations.
+async function practiceChat(db, owner, name, args, meta) {
+  const thread = await hostConversation(meta);
+  if (name === 'save_board_reply') {
+    const reply = typeof args.reply === 'string' ? args.reply.trim() : '';
+    if (!validateId(args.turn_id) || !reply || reply.length > 6000) throw new RpcError(-32602, 'Invalid reply');
+    const written = await sql(db, `UPDATE practice_turns SET reply=?,replied=COALESCE(replied,?)
+      WHERE id=? AND (reply IS NULL OR reply=?) AND session_id IN
+      (SELECT id FROM sessions WHERE owner=? AND (host_conversation IS NULL OR ? IS NULL OR host_conversation=?))`,
+      reply, Date.now(), args.turn_id, reply, owner, thread, thread).run();
+    return written.meta.changes ? toolContent('已同步，请在当前对话中正常回复。')
+      : { ...toolContent('未同步。请直接在原对话回复。'), isError: true };
+  }
+  const id = args.session_id;
+  const current = validateId(id) && await sql(db, 'SELECT display_mode,host_conversation FROM sessions WHERE id=? AND owner=?', id, owner).first();
+  if (!current || current.display_mode !== 'solo' || (thread && current.host_conversation && thread !== current.host_conversation)) {
+    return { ...toolContent('请在原对话里打开仅 iPad 模式。'), isError: true };
+  }
+  if (name === 'board_question') {
+    const body = typeof args.body === 'string' ? args.body.trim() : '';
+    if (!validateId(args.turn_id) || !body || body.length > 2000) throw new RpcError(-32602, 'Invalid question');
+    await sql(db, 'INSERT INTO practice_turns (id,session_id,body,sent) VALUES (?,?,?,?) ON CONFLICT(id) DO NOTHING',
+      args.turn_id, id, body, Date.now()).run();
+    const row = await sql(db, 'SELECT id FROM practice_turns WHERE id=? AND session_id=? AND body=?',args.turn_id,id,body).first();
+    if (!row) return { ...toolContent('无法记录追问。'), isError: true };
+    return dataContent({ recorded: true });
+  }
+  const before = args.before ?? '~';
+  if (typeof before !== 'string' || before.length > 80) throw new RpcError(-32602, 'Invalid cursor');
+  const {results} = await sql(db, `WITH scope AS (
+      SELECT id FROM sessions WHERE owner=? AND (id=? OR host_conversation=?)
+    ), lines AS (
+      SELECT created AS ts,'0'||id AS key,'assistant' AS role,question AS body FROM exercises WHERE session_id IN scope
+      UNION ALL SELECT submitted,'1'||submission_id,'user','已交手写答卷' FROM answer_sheets WHERE session_id IN scope
+      UNION ALL SELECT COALESCE(review_opened,submitted),'2'||submission_id,'assistant',review_text FROM answer_sheets
+        WHERE session_id IN scope AND review_text IS NOT NULL
+      UNION ALL SELECT sent,'3'||id,'user',body FROM practice_turns WHERE session_id IN scope
+      UNION ALL SELECT replied,'4'||id,'assistant',reply FROM practice_turns WHERE session_id IN scope AND reply IS NOT NULL
+    ) SELECT ts||key AS cursor,role,body FROM lines WHERE ts||key < ? ORDER BY cursor DESC LIMIT 17`,
+    owner,id,current.host_conversation,before).all();
+  return dataContent({ messages: results.slice(0,16).reverse(), more: results.length > 16 });
+}
+
 async function callTool(db, owner, name, args, ctx, meta) {
+  if (['board_question','board_history','save_board_reply'].includes(name)) return practiceChat(db, owner, name, args, meta);
   if (name === 'save_review') {
     const review = typeof args.review === 'string' ? args.review.trim() : '';
     if (!validateId(args.submission_id) || !review || review.length > 6000) throw new RpcError(-32602, 'Invalid review');
@@ -527,9 +591,9 @@ async function callTool(db, owner, name, args, ctx, meta) {
     if (!validateId(id)) return { ...toolContent('需要有效的答卷、题目或练习编号。'), isError: true };
     const sheetKey = bySession ? 'a.session_id' : bySubmission ? 'a.submission_id' : 'a.exercise_id';
     const legacyKey = bySession ? 'e.session_id' : bySubmission ? 'e.submission_id' : 'e.id';
-    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id,s.display_mode FROM answer_sheets a
+    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id FROM answer_sheets a
       JOIN sessions s ON s.id=a.session_id LEFT JOIN exercises e ON e.id=a.exercise_id WHERE ${sheetKey}=? AND s.owner=?
-      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL,s.display_mode FROM exercises e
+      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL FROM exercises e
       JOIN sessions s ON s.id=e.session_id WHERE ${legacyKey}=? AND s.owner=? AND e.submission_id IS NOT NULL
       ORDER BY submitted DESC LIMIT 1`, id, owner, id, owner).first();
     if (!answer) return { ...toolContent('找不到已提交的答卷。'), isError: true };
@@ -538,16 +602,14 @@ async function callTool(db, owner, name, args, ctx, meta) {
     if (answer.sheet_id) {
       await sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
         Date.now(), answer.sheet_id).run();
-      if (answer.display_mode === 'solo') {
-        content.push({ type: 'text', text: '仅 iPad 练习。请在当前 ChatGPT 对话中直接保留题目并逐步点评，允许学生继续追问。无需额外同步或打开画布。' });
-      } else content.push({ type: 'text', text: `请用 save_review 将逐步点评同步给这页答卷（submission_id: ${answer.sheet_id}），并在对话正文中先完整展示原题，再给出点评。不要打开画布。` });
+      content.push({ type: 'text', text: `请用 save_review 将逐步点评同步给这页答卷（submission_id: ${answer.sheet_id}），并在对话正文中先完整展示原题，再给出点评。不要打开画布。` });
     }
     return { content };
   }
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.3' };
+const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.4' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
