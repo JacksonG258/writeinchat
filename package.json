@@ -1,5 +1,7 @@
 {
-  "name": "ink-practice-board",
+  "name": "writeinchat",
+  "description": "Handwrite solutions on iPad and get step-by-step feedback in your original ChatGPT conversation.",
+  "engines": { "node": ">=22.21.0" },
   "private": true,
   "type": "module",
   "scripts": {

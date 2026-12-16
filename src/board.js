@@ -408,8 +408,8 @@ async function changeDisplay(mode) {
   }
 }
 
-const directText = '请用手写答题板直接打开仅 iPad 全屏答题板，沿用本对话当前练习和题目。';
-const directHelp = '请在原对话发送「@手写答题板 打开仅 iPad 全屏答题板」。';
+const directText = '请用 writeinchat 手写答题板直接打开仅 iPad 全屏答题板，沿用本对话当前练习和题目。';
+const directHelp = '请在原对话发送「@writeinchat 打开仅 iPad 全屏答题板」。';
 const launch = byId('launch');
 const note = byId('launch-note');
 const choices = launch.querySelectorAll('[data-choice]');
@@ -452,10 +452,10 @@ for (const button of choices) {
       if (view === 'solo' || (view === 'inline' && !requiresBinding)) {
         // The standalone sidebar has no conversation card to write inside.
         const embedded = view === 'inline';
-        const help = embedded ? '请在原对话发送「@手写答题板 打开对话内嵌答题板」。' : directHelp;
+        const help = embedded ? '请在原对话发送「@writeinchat 打开对话内嵌答题板」。' : directHelp;
         if (!canSend) throw new Error(help);
         try {
-          await sendReviewPrompt(embedded ? '请用手写答题板打开仅 iPad 内嵌答题板，沿用本对话当前练习和题目。' : directText, true);
+          await sendReviewPrompt(embedded ? '请用 writeinchat 手写答题板打开仅 iPad 内嵌答题板，沿用本对话当前练习和题目。' : directText, true);
         } catch { throw new Error(help); }
         launchFeedback = '已发送打开请求，请在原对话查看答题板。';
         return;
@@ -464,7 +464,7 @@ for (const button of choices) {
       if (presentation !== target) await changeDisplay(target);
       if (presentation !== target) throw new Error('未能切换显示方式，请再点一次。');
       const id = requiresBinding ? boundSession : (await tool('board_status')).session?.id;
-      if (!id) throw new Error('请先在 ChatGPT 对话发送「@手写答题板 打开答题板」。');
+      if (!id) throw new Error('请先在 ChatGPT 对话发送「@writeinchat 打开答题板」。');
       const next = view === 'split' ? 'split' : 'solo';
       const result = await tool('set_practice_mode', {session_id: id, mode: next});
       if ((requiresBinding && boundSession !== id) || result.session?.id !== id || result.session.mode !== next) {
@@ -542,7 +542,7 @@ function applyHostContext(context) {
   const root = document.documentElement;
   if (context?.platform === 'mobile' && !mobile) {
     mobile = true;
-    summaryText.textContent = soloCard ? '仅 iPad · 手写答题板' : '手写练习';
+    summaryText.textContent = soloCard ? 'writeinchat · 单平板' : 'writeinchat · 手写练习';
   }
   root.dataset.displayMode = presentation;
   const rects = context?.['openai/occludingRects'];
@@ -563,7 +563,7 @@ function applyHostContext(context) {
 async function connect() {
   try {
     const bridge = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.2+sync.6' },
+      protocolVersion: '2026-01-26', appInfo: { name: 'writeinchat', version: '0.2.2+sync.6' },
       appCapabilities: { availableDisplayModes: !mobile ? ['inline']
         : directFullscreen ? ['fullscreen'] : ['inline', 'fullscreen'] },
     }, 4500);
@@ -594,7 +594,7 @@ window.addEventListener('openai:set_globals', event => {
 });
 
 if (soloCard) expand.textContent = '展开全屏';
-summaryText.textContent = !mobile ? '手写练习 · 在 iPad 上作答' : soloCard ? '仅 iPad · 手写答题板' : '手写练习';
+summaryText.textContent = !mobile ? 'writeinchat · 在 iPad 上作答' : soloCard ? 'writeinchat · 单平板' : 'writeinchat · 手写练习';
 applyHostContext();
 redraw();
 updateControls();

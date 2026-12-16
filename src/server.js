@@ -1,10 +1,12 @@
-const questionUri = 'ui://widget/ink-question-v22-sync3.html';
-const questionLegacy = 'ui://widget/ink-question-v22-sync3-legacy.html';
+const questionUri = 'ui://widget/ink-question-v22-sync4.html';
+const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
 const questionCards = new Set([questionUri, questionLegacy,
+  'ui://widget/ink-question-v22-sync3.html', 'ui://widget/ink-question-v22-sync3-legacy.html',
   'ui://widget/ink-question-v22-sync2.html', 'ui://widget/ink-question-v22-sync2-legacy.html']);
-const soloFullUri = 'ui://widget/ink-practice-solo-b-v9.html';
-const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v9-legacy.html';
+const soloFullUri = 'ui://widget/ink-practice-solo-b-v10.html';
+const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v10-legacy.html';
 const soloFullResources = new Set([soloFullUri, soloFullLegacy,
+  'ui://widget/ink-practice-solo-b-v9.html', 'ui://widget/ink-practice-solo-b-v9-legacy.html',
   'ui://widget/ink-practice-solo-b-v8.html', 'ui://widget/ink-practice-solo-b-v8-legacy.html',
   'ui://widget/ink-practice-solo-b-v7.html', 'ui://widget/ink-practice-solo-b-v7-legacy.html',
   'ui://widget/ink-practice-solo-b-v6.html', 'ui://widget/ink-practice-solo-b-v6-legacy.html',
@@ -13,9 +15,10 @@ const soloFullResources = new Set([soloFullUri, soloFullLegacy,
   'ui://widget/ink-practice-solo-b-v3.html', 'ui://widget/ink-practice-solo-b-v3-legacy.html',
   'ui://widget/ink-practice-solo-b-v2.html', 'ui://widget/ink-practice-solo-b-v2-legacy.html',
   'ui://widget/ink-practice-solo-b-v1.html', 'ui://widget/ink-practice-solo-b-v1-legacy.html']);
-const soloInlineUri = 'ui://widget/ink-practice-solo-a-v7.html';
-const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v7-legacy.html';
+const soloInlineUri = 'ui://widget/ink-practice-solo-a-v8.html';
+const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v8-legacy.html';
 const soloInlineResources = new Set([soloInlineUri, soloInlineLegacy,
+  'ui://widget/ink-practice-solo-a-v7.html', 'ui://widget/ink-practice-solo-a-v7-legacy.html',
   'ui://widget/ink-practice-solo-a-v6.html', 'ui://widget/ink-practice-solo-a-v6-legacy.html',
   'ui://widget/ink-practice-solo-a-v5.html', 'ui://widget/ink-practice-solo-a-v5-legacy.html',
   'ui://widget/ink-practice-solo-a-v4.html', 'ui://widget/ink-practice-solo-a-v4-legacy.html',
@@ -28,13 +31,14 @@ const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';
 const soloCards = new Set([soloUri, soloLegacy]);
 const soloResources = new Set([...soloCards, ...['native', 'chat', 'sync5'].flatMap(version =>
   ['', '-legacy'].map(suffix => `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`))]);
-const launchUri = 'ui://widget/ink-practice-open-v22-ui6.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-ui6-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-ui6.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-ui6-legacy.html';
-const resourceUri = 'ui://widget/ink-practice-board-v22-ui6.html';
-const legacyResourceUri = 'ui://widget/ink-practice-board-v22-ui6-legacy.html';
-const oldSidebar = ['ui://widget/ink-practice-board-v22-ui5.html', 'ui://widget/ink-practice-board-v22-ui5-legacy.html',
+const launchUri = 'ui://widget/ink-practice-open-v22-ui7.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-ui7-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-ui7.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-ui7-legacy.html';
+const resourceUri = 'ui://widget/ink-practice-board-v22-ui7.html';
+const legacyResourceUri = 'ui://widget/ink-practice-board-v22-ui7-legacy.html';
+const oldSidebar = ['ui://widget/ink-practice-board-v22-ui6.html', 'ui://widget/ink-practice-board-v22-ui6-legacy.html',
+  'ui://widget/ink-practice-board-v22-ui5.html', 'ui://widget/ink-practice-board-v22-ui5-legacy.html',
   'ui://widget/ink-practice-board-v22-ui4.html', 'ui://widget/ink-practice-board-v22-ui4-legacy.html',
   'ui://widget/ink-practice-board-v22-ui3.html', 'ui://widget/ink-practice-board-v22-ui3-legacy.html',
   'ui://widget/ink-practice-board-v22.html', 'ui://widget/ink-practice-board-v22-legacy.html'];
@@ -44,10 +48,10 @@ const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.htm
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5', 'sync6', 'ui1', 'ui2', 'ui3', 'ui4', 'ui5'].flatMap(version => ['', '-legacy'].map(suffix =>
+const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5', 'sync6', 'ui1', 'ui2', 'ui3', 'ui4', 'ui5', 'ui6'].flatMap(version => ['', '-legacy'].map(suffix =>
   `ui://widget/ink-practice-${type}-v22-${version}${suffix}.html`)));
 const launchers = new Set([startUri, startLegacy, launchUri, launchLegacy, resourceUri, legacyResourceUri,
-  ...oldSidebar, ...prior.filter(uri => /-ui[2345]/.test(uri))]);
+  ...oldSidebar, ...prior.filter(uri => /-ui[23456]/.test(uri))]);
 const chatBoundResources = new Set([...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
 const diagnosticUri = 'ui://widget/ink-practice-load-check-v4.html';
@@ -56,7 +60,6 @@ const diagnosticHtml = '<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 const inputProbes = ['pen', 'pointer-touch', 'touch-event', 'mouse', 'other', 'toolbar'];
 const presentations = ['inline', 'fullscreen', 'unknown'];
 const displayModes = ['solo', 'split'];
-const boardOrigin = 'https://ink-practice-board.jacksongeng.chatgpt.site';
 const eventName = 'answer.submitted';
 const maxImageLength = 900_000;
 const idSchema = { type: 'string', minLength: 36, maxLength: 36 };
@@ -66,7 +69,7 @@ const objectSchema = (properties = {}) => ({
 const sessionSchema = objectSchema({ session_id: idSchema });
 const boardResource = {
   uri: resourceUri,
-  name: '手写答题板',
+  name: 'writeinchat',
   mimeType: 'text/html;profile=mcp-app',
 };
 const boardMetadata = {
@@ -109,7 +112,7 @@ const resources = [
 for (const uri of [...soloFullResources, ...soloInlineResources]) {
   const inline = soloInlineResources.has(uri);
   resources.push({
-    ...boardResource, uri, name: inline ? '仅 iPad · 内嵌答题板' : '仅 iPad · 手写答题板',
+    ...boardResource, uri, name: inline ? '仅 iPad · 内嵌答题板' : 'writeinchat · 单平板',
     mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
     _meta: { ...boardMetadata, 'openai/ui': { availableDisplayModes: [inline ? 'inline' : 'fullscreen'] } },
   });
@@ -203,7 +206,7 @@ const tools = [
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
-    name: 'open_board', title: '手写答题板', inputSchema: objectSchema(),
+    name: 'open_board', title: 'writeinchat', inputSchema: objectSchema(),
     description: 'Standalone three-way launcher from the ChatGPT sidebar. Use only if explicitly requested. To open in the current conversation, prefer open_fullscreen_board with this conversation’s session_id.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: {
@@ -338,7 +341,7 @@ async function hostConversation(meta) {
 function recordStage(db, ctx, stage) {
   ctx.waitUntil(sql(db, `INSERT INTO board_diagnostics (stage,calls,last_seen) VALUES (?,1,?)
     ON CONFLICT(stage) DO UPDATE SET calls=calls+1,last_seen=excluded.last_seen`, stage, Date.now()).run()
-    .catch(() => console.warn('Ink Practice diagnostic counter unavailable')));
+    .catch(() => console.warn('writeinchat diagnostic counter unavailable')));
 }
 
 function callbackUrl(raw) {
@@ -710,7 +713,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: '手写答题板', version: '0.2.2+sync.6' };
+const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.2.2+sync.6' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -771,7 +774,7 @@ export default {
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (pathname === '/health' && request.method === 'GET') return Response.json({ ok: true });
-    if (pathname !== '/mcp') return new Response('请在 ChatGPT 的插件侧栏打开手写答题板。', { status: 404 });
+    if (pathname !== '/mcp') return new Response('请在 ChatGPT 的插件侧栏打开 writeinchat。', { status: 404 });
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
     let message;
     try { message = await request.json(); } catch {
@@ -790,11 +793,11 @@ export default {
       const result = await dispatch(env, owner, message.method, message.params ?? {}, ctx);
       const response = message.method === 'initialize' ? result : { resultType: 'complete', ...result };
       if (message.method === 'resources/read' || message.params?.name === 'open_board') {
-        console.info('Ink Practice board opened:', message.method);
+        console.info('writeinchat board opened:', message.method);
       }
       return Response.json({ ...envelope, result: response });
     } catch (error) {
-      if (!(error instanceof RpcError)) console.error('Ink Practice failed:', message.method, error.message);
+      if (!(error instanceof RpcError)) console.error('writeinchat failed:', message.method, error.message);
       return Response.json({ ...envelope, error: error instanceof RpcError
         ? { code: error.code, message: error.message, data: error.data }
         : { code: -32603, message: 'The board could not complete this request' } });

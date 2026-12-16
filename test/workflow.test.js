@@ -64,6 +64,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     assert.equal(metadata.cacheScope, 'private');
   }
   assert.match(resource.contents[0].text, /<canvas/);
+  assert.match(resource.contents[0].text, /<title>writeinchat<\/title>/);
+  const { serverInfo } = (await rpc('initialize', {})).result;
+  assert.equal(serverInfo.title, 'writeinchat');
+  assert.match(serverInfo.icons[0].src, /^data:image\/svg\+xml;base64,/);
   assert.match(resource.contents[0]._meta.ui.domain, /^https:\/\//);
   assert.deepEqual(resource.contents[0]._meta.ui.csp.resourceDomains, []);
   assert.ok(resource.contents[0]._meta['openai/ui'].availableDisplayModes.includes('fullscreen'));
@@ -94,11 +98,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.equal(card.mimeType, prod.mimeType);
       assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
       assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
-      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5', 'b-v6', 'b-v7', 'b-v8']) {
-        assert.equal((await read(uri.replace('b-v9', prior))).text, prod.text);
+      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5', 'b-v6', 'b-v7', 'b-v8', 'b-v9']) {
+        assert.equal((await read(uri.replace('b-v10', prior))).text, prod.text);
       }
-      for (const prior of ['a-v1','a-v2','a-v3','a-v4','a-v5','a-v6']) {
-        assert.equal((await read(inlineBoards[index].replace('a-v7', prior))).text, card.text);
+      for (const prior of ['a-v1','a-v2','a-v3','a-v4','a-v5','a-v6','a-v7']) {
+        assert.equal((await read(inlineBoards[index].replace('a-v8', prior))).text, card.text);
       }
       assert.doesNotMatch(prod.text, /set_practice_mode|data-choice=/);
       assert.match(prod.text, /const inChat = boundSession === sessionId/);
@@ -185,8 +189,8 @@ test('desktop question reaches iPad, and one submission reaches only its origina
         assert.match(contents, /data-launch="true"/);
         assert.deepEqual([...contents.matchAll(/data-choice="([^"]+)"/g)].map(match => match[1]), ['inline','solo','split']);
         for (const name of ['对话内嵌', '单平板', '平板＋显示器']) assert.ok(contents.includes('<strong>' + name + '</strong>'));
-        for (const version of entryTool === entry ? ['ui3','ui4','ui5'] : ['ui2','ui3','ui4','ui5']) {
-          assert.match(await read(uri.replace('-ui6', '-' + version)), /data-launch="true"/);
+        for (const version of entryTool === entry ? ['ui3','ui4','ui5','ui6'] : ['ui2','ui3','ui4','ui5','ui6']) {
+          assert.match(await read(uri.replace('-ui7', '-' + version)), /data-launch="true"/);
         }
       }
     }

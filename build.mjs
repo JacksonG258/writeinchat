@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 
 const [server, template, css, script, bridge, receiptTemplate, receiptScript, review] = await Promise.all(
   ['src/server.js', 'src/board.html', 'src/board.css', 'src/board.js', 'src/bridge.js', 'src/receipt.html', 'src/receipt.js', 'src/review.js']
@@ -28,8 +28,7 @@ const [soloTemplate, soloCss, soloJs] = await Promise.all(
 function renderBoard(html, layout, logic) {
   return withBridge(html)
     .replace('<!-- HEADER -->', () => header.trim())
-    .replace('<!-- MARK -->', () => mark.trim())
-    .replace('<!-- SMALL_MARK -->', () => mark.trim().replaceAll('sky', 'smallsky'))
+    .replaceAll('<!-- MARK -->', () => mark.trim())
     .replace('<!-- PALETTE -->', () => palette)
     .replace('/* BOARD_CSS */', () => style + '\n' + layout)
     .replace('/* BOARD_JS */', () => headerJs + '\n' + logic.replace('/* PALETTE_JS */', () => controls)
@@ -39,7 +38,24 @@ const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);
 const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript);
 const board = renderBoard(template, css, script);
 
+// A source checkout can build and test without a deployed ChatGPT Site.
+const hosting = '.openai/hosting.json';
+const configured = await readFile(hosting, 'utf8').catch(error => {
+  if (error.code !== 'ENOENT') throw error;
+  return null;
+});
+const origin = configured === null ? 'https://writeinchat.example.invalid'
+  : (await readFile('.openai/board-origin.txt', 'utf8')).trim();
+if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
+  throw new Error('Expected a bare HTTPS origin in .openai/board-origin.txt');
+}
+const markUrl = 'data:image/svg+xml;base64,' + Buffer.from(mark).toString('base64');
 await mkdir('dist/server', { recursive: true });
-await mkdir('dist/.openai', { recursive: true });
-await writeFile('dist/server/index.js', `const soloHtml = ${JSON.stringify(soloHtml)};\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
-await cp('.openai/hosting.json', 'dist/.openai/hosting.json');
+const settings = `const boardOrigin = ${JSON.stringify(origin)};\nconst markUrl = ${JSON.stringify(markUrl)};\n`;
+await writeFile('dist/server/index.js', settings + `const soloHtml = ${JSON.stringify(soloHtml)};\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
+if (configured !== null) {
+  await mkdir('dist/.openai', { recursive: true });
+  await cp(hosting, 'dist/.openai/hosting.json');
+} else {
+  await rm('dist/.openai/hosting.json', { force: true });
+}

@@ -370,7 +370,7 @@ async function poll() {
       if (changed) fitPaper();
       if (!byId('desktop-status').hidden) {
         const status = byId('desktop-status');
-        status.textContent = board.review?.opened ? '已交卷' : '手写练习 · 在 iPad 上作答';
+        status.textContent = board.review?.opened ? '已交卷' : 'writeinchat · 在 iPad 上作答';
         await desktopReview(board, null, status);
       }
     }
@@ -394,7 +394,7 @@ window.addEventListener('storage', (event) => {
 async function connect() {
   try {
     const initialized = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.0' },
+      protocolVersion: '2026-01-26', appInfo: { name: 'writeinchat', version: '0.2.0' },
       appCapabilities: { availableDisplayModes: [requestedMode] },
     }, 4500);
     notify('ui/notifications/initialized', {});

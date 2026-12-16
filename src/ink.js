@@ -48,7 +48,7 @@ function paintSample(ctx, stroke, i, end = false) {
   const erasing = stroke.mode === 'eraser';
   const width = erasing ? (stroke.size ?? 32) : (stroke.size ?? 5) * (.7 + .65 * (p.pressure ?? .45));
   ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
-  ctx.strokeStyle = ctx.fillStyle = '#172b46';
+  ctx.strokeStyle = ctx.fillStyle = '#302924';
   ctx.lineCap = ctx.lineJoin = 'round';
   ctx.lineWidth = width;
   ctx.beginPath();

@@ -3,3 +3,7 @@ node_modules/
 .env*
 *.sqlite*
 .sites-checkout/
+
+# Per-deployment ChatGPT Site settings
+.openai/hosting.json
+.openai/board-origin.txt
