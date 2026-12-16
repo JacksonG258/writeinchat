@@ -1,0 +1,14 @@
+    <header>
+      <div class="bar">
+        <h1><!-- MARK --><span>手写答题板</span></h1>
+        <div class="problem">
+          <p id="question" role="region" aria-live="polite" aria-label="题目">正在加载题目…</p>
+        </div>
+        <div class="bar-actions">
+          <span id="connection" role="status">正在连接</span>
+          <button type="button" id="question-toggle" aria-controls="question" aria-expanded="false" hidden>显示题目</button>
+          <button type="button" id="submit" disabled>交卷</button>
+        </div>
+      </div>
+      <div class="feedback"><p id="status" role="status"></p><button type="button" id="review-retry" hidden>请求点评</button></div>
+    </header>

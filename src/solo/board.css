@@ -7,6 +7,5 @@
   height: min(var(--inline-limit,1000px),max(480px,calc(91vw + 144px)));
   padding: 6px 8px 8px;
 }
-:root[data-presentation="inline"] #question { max-height: 6.5rem; }
 :root[data-presentation="inline"] main.receiver { height: auto; }
 #desktop-status { font-size: .9rem; color: var(--sub); }

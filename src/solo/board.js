@@ -154,7 +154,7 @@ function updateControls() {
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
-  byId('connection').textContent = !hostReady ? '连接中' : split ? 'iPad＋显示屏' : ready ? '仅 iPad' : '未连接';
+  byId('connection').textContent = !hostReady ? '连接中' : split ? '平板＋显示器' : ready ? (inline ? '对话内嵌' : '单平板') : '未连接';
   byId('status').textContent = error || feedback;
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing || !ready;
@@ -369,9 +369,9 @@ async function poll() {
           feedback = '答卷已保存，尚未确认 ChatGPT 读取。';
         }
       }
-      const title = boundPractice() ? exercise?.question || '在本对话里出题，或者直接手写交卷。'
+      const title = boundPractice() ? exercise?.question || '直接手写，或请 ChatGPT 出题'
         : '请在本对话中重新打开答题板。';
-      if (byId('question').textContent !== title) byId('question').textContent = title;
+      showProblem(title);
       updateControls();
       if (changed) fitPaper();
       if (!byId('desktop-status').hidden) {

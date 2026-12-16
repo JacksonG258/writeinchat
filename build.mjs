@@ -18,8 +18,8 @@ const isolated = oldScript
   .replace('{ inputProbe: kind, presentation }', '{ inputProbe: kind, presentation, session_id: boundSession }');
 const comparisonHtml = oldHtml.replace('/* BOARD_CSS */', () => oldCss)
   .replace('/* BOARD_JS */', () => isolated);
-const [mark, style, palette, controls, drawing] = await Promise.all(
-  ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js'].map(file => readFile(file, 'utf8')),
+const [mark, style, palette, controls, drawing, header, headerJs] = await Promise.all(
+  ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
 const withBridge = html => html.replace('/* BRIDGE_JS */', () => bridge);
 const [soloTemplate, soloCss, soloJs] = await Promise.all(
@@ -27,11 +27,12 @@ const [soloTemplate, soloCss, soloJs] = await Promise.all(
 );
 function renderBoard(html, layout, logic) {
   return withBridge(html)
+    .replace('<!-- HEADER -->', () => header.trim())
     .replace('<!-- MARK -->', () => mark.trim())
     .replace('<!-- SMALL_MARK -->', () => mark.trim().replaceAll('sky', 'smallsky'))
     .replace('<!-- PALETTE -->', () => palette)
     .replace('/* BOARD_CSS */', () => style + '\n' + layout)
-    .replace('/* BOARD_JS */', () => logic.replace('/* PALETTE_JS */', () => controls)
+    .replace('/* BOARD_JS */', () => headerJs + '\n' + logic.replace('/* PALETTE_JS */', () => controls)
       .replace('/* INK_JS */', () => drawing));
 }
 const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);

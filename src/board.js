@@ -102,9 +102,9 @@ function updateControls() {
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
-  byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
-    : session?.mode === 'solo' ? '仅 iPad' : '等待练习';
-  byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷。' : '');
+  byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? '平板＋显示器'
+    : session?.mode === 'solo' ? (inCard() ? '对话内嵌' : '单平板') : '等待练习';
+  byId('status').textContent = error || feedback;
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
   renderQuestion();
@@ -118,10 +118,10 @@ function renderQuestion() {
   toggle.setAttribute('aria-expanded', String(questionVisible));
   const question = byId('question');
   question.hidden = split && (!exercise || !questionVisible);
-  const text = exercise?.question || (session?.mode === 'solo' ? '可以直接手写，或在这条对话里请 ChatGPT 出题。'
+  const text = exercise?.question || (session?.mode === 'solo' ? '直接手写，或请 ChatGPT 出题'
     : requiresBinding && bindingPolls < 4 ? '正在连接这条对话的练习。'
     : '请回到原对话，重新打开全屏答题板。');
-  if (question.textContent !== text) question.textContent = text;
+  showProblem(text);
 }
 
 byId('question-toggle').addEventListener('click', () => {
@@ -452,6 +452,7 @@ for (const button of choices) {
     if (!atStart() || choosing || button.disabled) return;
     const view = button.dataset.choice;
     choosing = true;
+    button.setAttribute('aria-busy', 'true');
     note.dataset.error = 'false';
     launchFeedback = '正在打开' + button.querySelector('strong').textContent + '…';
     showSurface();
@@ -486,6 +487,7 @@ for (const button of choices) {
       note.dataset.error = 'true';
     } finally {
       choosing = false;
+      button.removeAttribute('aria-busy');
       showSurface();
     }
   });

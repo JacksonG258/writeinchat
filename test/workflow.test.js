@@ -94,11 +94,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.equal(card.mimeType, prod.mimeType);
       assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
       assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
-      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5', 'b-v6']) {
-        assert.equal((await read(uri.replace('b-v7', prior))).text, prod.text);
+      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5', 'b-v6', 'b-v7']) {
+        assert.equal((await read(uri.replace('b-v8', prior))).text, prod.text);
       }
-      for (const prior of ['a-v1','a-v2','a-v3','a-v4']) {
-        assert.equal((await read(inlineBoards[index].replace('a-v5', prior))).text, card.text);
+      for (const prior of ['a-v1','a-v2','a-v3','a-v4','a-v5']) {
+        assert.equal((await read(inlineBoards[index].replace('a-v6', prior))).text, card.text);
       }
       assert.doesNotMatch(prod.text, /set_practice_mode|data-choice=/);
       assert.match(prod.text, /const inChat = boundSession === sessionId/);
@@ -159,7 +159,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(fullscreenLegacy.text, fullscreenResource.text);
   for (const uri of [...live,...inlineBoards,fullscreenTool._meta.ui.resourceUri]) {
     const {text} = (await rpc('resources/read', {uri})).result.contents[0];
-    for (const id of ['pen','eraser','undo','redo','grip','pen-size','eraser-size','question-toggle','submit','ink']) {
+    for (const id of ['pen','eraser','undo','redo','grip','pen-size','eraser-size','question-toggle','question','submit','ink']) {
       assert.equal(text.split('id="' + id + '"').length, 2, uri + ' needs a unique ' + id);
     }
     for (const preference of ['reduced-motion','reduced-transparency','contrast','color-scheme']) {
@@ -168,7 +168,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     assert.doesNotMatch(text, /mode-toggle|mode-picker|switch-view|id="views"|direct-again|data-mode=|使用方式/);
     assert.match(text, /aria-label="收起工具栏"/);
     assert.match(text, /quadraticCurveTo/);
-    assert.doesNotMatch(text, /INK_JS|PALETTE_JS|<!-- PALETTE -->/);
+    assert.match(text, /id="question" role="region" aria-live="polite" aria-label="题目"/);
+    assert.match(text, /updateProblemScroll/);
+    assert.doesNotMatch(text, /<!-- HEADER -->|INK_JS|PALETTE_JS|<!-- PALETTE -->/);
     assert.doesNotThrow(() => new Function(text.match(/<script>([\s\S]+)<\/script>/)[1]));
   }
   const inlineResource = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-inline-v20.html' })).result.contents[0];
@@ -183,8 +185,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
         assert.match(contents, /data-launch="true"/);
         assert.deepEqual([...contents.matchAll(/data-choice="([^"]+)"/g)].map(match => match[1]), ['inline','solo','split']);
         for (const name of ['对话内嵌', '单平板', '平板＋显示器']) assert.ok(contents.includes('<strong>' + name + '</strong>'));
-        assert.match(await read(uri.replace('-ui4','-ui3')), /data-launch="true"/);
-        if (entryTool !== entry) assert.match(await read(uri.replace('-ui4','-ui2')), /data-launch="true"/);
+        for (const version of entryTool === entry ? ['ui3','ui4'] : ['ui2','ui3','ui4']) {
+          assert.match(await read(uri.replace('-ui5', '-' + version)), /data-launch="true"/);
+        }
       }
     }
     for (const uri of [...live, ...inlineBoards, ...soloCards]) assert.doesNotMatch(await read(uri), /data-launch="true"/);

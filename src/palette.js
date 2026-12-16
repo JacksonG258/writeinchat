@@ -111,7 +111,7 @@ const tray = document.querySelector('.palette');
 const handle = byId('grip');
 const desk = byId('workspace');
 let grab = null;
-const position = { x: .5, y: 0 };
+const position = { x: .5, y: 1 };
 let limits;
 
 function placeTray(x, y) {
@@ -126,7 +126,7 @@ function measureTray() {
   if (desk.hidden || !desk.clientHeight || !desk.clientWidth) return;
   const dx = Math.max(0, desk.clientWidth - tray.offsetWidth);
   const dy = Math.max(0, desk.clientHeight - tray.offsetHeight);
-  const left = Math.min(6, dx / 2), top = Math.min(10, dy / 2);
+  const left = Math.min(6, dx / 2), top = Math.min(14, dy / 2);
   limits = {left, top, dx:dx - 2 * left, dy:dy - 2 * top};
   placeTray(left + position.x * limits.dx, top + position.y * limits.dy);
 }
