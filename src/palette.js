@@ -113,56 +113,52 @@ function revealPanel(panel) {
     { duration: reducedMotion.matches ? 90 : 190, easing: 'cubic-bezier(.17,.85,.25,1)' });
 }
 
-// The palette moves independently of the paper. Drag from the handle or
-// activate it to switch edges without requiring a precise finger gesture.
+// A tap folds the controls into their grip. A drag leaves them exactly at
+// release, including between edges. Fractions preserve placement on resize.
 const tray = document.querySelector('.palette');
 const handle = byId('grip');
 const desk = byId('workspace');
-let dockedBelow = false;
-let travel = 0;
-let y = 0;
-let speed = 0;
-let flight = 0;
-let previousTime = 0;
 let grab = null;
+const position = { x: .5, y: 0 };
+let limits;
 
-function paintTray() {
-  tray.style.transform = 'translate(-50%, ' + y + 'px)';
-}
-function settle(now) {
-  const target = dockedBelow ? travel : 0;
-  const dt = Math.max(0, Math.min(.08, (now - previousTime) / 1000));
-  previousTime = now;
-  // Integrate a damped spring in small substeps even on slower frames.
-  const omega = 2 * Math.PI / .31;
-  const steps = Math.ceil(dt * 240);
-  for (let i = 0; i < steps; i++) {
-    speed += (omega * omega * (target - y) - 2 * .87 * omega * speed) * dt / steps;
-    y += speed * dt / steps;
-  }
-  if (reducedMotion.matches || (Math.abs(target - y) < .35 && Math.abs(speed) < 3)) {
-    y = target;
-    speed = flight = 0;
-  } else flight = requestAnimationFrame(settle);
-  paintTray();
-}
-function dock(below) {
-  cancelAnimationFrame(flight);
-  dockedBelow = below;
-  handle.setAttribute('aria-label', below ? '将工具栏移到顶部' : '将工具栏移到底部');
-  previousTime = performance.now();
-  settle(previousTime);
+function placeTray(x, y) {
+  const constrain = (v, min, span) => Math.max(min, Math.min(min + span, v));
+  const left = constrain(x, limits.left, limits.dx);
+  const top = constrain(y, limits.top, limits.dy);
+  if (limits.dx) position.x = (left - limits.left) / limits.dx;
+  if (limits.dy) position.y = (top - limits.top) / limits.dy;
+  tray.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
 }
 function measureTray() {
-  if (desk.hidden || !desk.clientHeight) return;
-  const limit = Math.max(0, desk.clientHeight - tray.offsetHeight - 2 * tray.offsetTop);
-  if (limit === travel) return;
-  travel = limit;
-  if (grab) return;
-  cancelAnimationFrame(flight);
-  speed = flight = 0;
-  y = dockedBelow ? travel : 0;
-  paintTray();
+  if (desk.hidden || !desk.clientHeight || !desk.clientWidth) return;
+  const dx = Math.max(0, desk.clientWidth - tray.offsetWidth);
+  const dy = Math.max(0, desk.clientHeight - tray.offsetHeight);
+  const left = Math.min(6, dx / 2), top = Math.min(10, dy / 2);
+  limits = {left, top, dx:dx - 2 * left, dy:dy - 2 * top};
+  placeTray(left + position.x * limits.dx, top + position.y * limits.dy);
+}
+function foldTray() {
+  if (active || grab) return;
+  const before = handle.getBoundingClientRect();
+  const folded = tray.classList.toggle('folded');
+  handle.setAttribute('aria-expanded', String(!folded));
+  handle.setAttribute('aria-label', folded ? '展开工具栏' : '收起工具栏');
+  handle.title = folded ? '轻点展开，拖动移动' : '轻点收起，拖动移动';
+  measureTray();
+  if (!limits) return;
+  const area = desk.getBoundingClientRect();
+  // Leave the grip under the finger, opening leftward near the right edge.
+  const anchor = before.left + before.width / 2 - area.left;
+  if (!folded) tray.classList.toggle('reverse', anchor > area.width / 2 &&
+    anchor + tray.offsetWidth - handle.offsetWidth / 2 > area.width);
+  placeTray(anchor - handle.offsetLeft - handle.offsetWidth / 2,
+    before.top + before.height / 2 - area.top - handle.offsetTop - handle.offsetHeight / 2);
+  if (!folded && !reducedMotion.matches) {
+    for (const group of tray.querySelectorAll('.instruments, .widths, .history')) {
+      group.animate?.([{opacity:0}, {opacity:1}], {duration:140});
+    }
+  }
 }
 if (typeof ResizeObserver === 'function') {
   const observer = new ResizeObserver(measureTray);
@@ -174,39 +170,39 @@ handle.addEventListener('pointerdown', event => {
   if (active || grab || event.button !== 0) return;
   haltPan();
   measureTray();
-  handle.setPointerCapture(event.pointerId);
-  cancelAnimationFrame(flight);
-  flight = speed = 0;
-  grab = { id:event.pointerId, origin:y, finger:event.clientY, moving:false, samples:[] };
+  const box = tray.getBoundingClientRect();
+  grab = {
+    id:event.pointerId, startX:event.clientX, startY:event.clientY,
+    offsetX:event.clientX - box.left, offsetY:event.clientY - box.top, moving:false,
+  };
+  try { handle.setPointerCapture(event.pointerId); } catch { /* Window events remain available. */ }
 });
-handle.addEventListener('pointermove', event => {
+function moveTray(event) {
   if (!grab || grab.id !== event.pointerId) return;
-  const distance = event.clientY - grab.finger;
-  if (!grab.moving && Math.abs(distance) < 6) return;
+  if (!grab.moving && Math.hypot(event.clientX - grab.startX, event.clientY - grab.startY) < 6) return;
   grab.moving = true;
-  const raw = grab.origin + distance;
-  const edge = Math.max(0, Math.min(travel, raw));
-  const excess = raw - edge;
-  y = edge + excess * .45 / (1 + Math.abs(excess) / 24);
-  const now = performance.now();
-  grab.samples.push({y,t:now});
-  while (grab.samples.length > 1 && now - grab.samples[0].t > 85) grab.samples.shift();
-  paintTray();
-});
+  const box = desk.getBoundingClientRect();
+  placeTray(event.clientX - box.left - grab.offsetX, event.clientY - box.top - grab.offsetY);
+}
+window.addEventListener('pointermove', moveTray);
 for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-  handle.addEventListener(type, event => {
+  window.addEventListener(type, event => {
     if (!grab || grab.id !== event.pointerId) return;
-    const {moving, samples} = grab;
+    if (type === 'pointerup') moveTray(event);
+    const tap = type === 'pointerup' && !grab.moving;
     grab = null;
-    if (type !== 'pointerup') return dock(dockedBelow);
-    if (!moving) return dock(!dockedBelow);
-    const first = samples[0], last = samples.at(-1);
-    if (last.t > first.t && performance.now() - last.t < 80) {
-      speed = Math.max(-2400, Math.min(2400, 1000 * (last.y - first.y) / (last.t - first.t)));
-    }
-    dock(y + speed * .18 > travel / 2);
+    if (tap) foldTray();
   });
 }
+window.addEventListener('blur', () => { grab = null; });
 handle.addEventListener('click', event => {
-  if (!event.detail && !grab && !active) dock(!dockedBelow);
+  if (!event.detail) foldTray(); // Keyboard or an accessibility action.
+});
+handle.addEventListener('keydown', event => {
+  const step = event.shiftKey ? 32 : 8;
+  const delta = {ArrowLeft:[-step,0], ArrowRight:[step,0], ArrowUp:[0,-step], ArrowDown:[0,step]}[event.key];
+  if (!delta || grab || active) return;
+  event.preventDefault();
+  measureTray();
+  placeTray(limits.left + position.x * limits.dx + delta[0], limits.top + position.y * limits.dy + delta[1]);
 });

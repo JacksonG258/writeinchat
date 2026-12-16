@@ -95,11 +95,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.equal(card.mimeType, prod.mimeType);
       assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
       assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
-      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4']) {
-        assert.equal((await read(uri.replace('b-v5', prior))).text, prod.text);
+      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5']) {
+        assert.equal((await read(uri.replace('b-v6', prior))).text, prod.text);
       }
-      for (const prior of ['a-v1','a-v2']) {
-        assert.equal((await read(inlineBoards[index].replace('a-v3', prior))).text, card.text);
+      for (const prior of ['a-v1','a-v2','a-v3']) {
+        assert.equal((await read(inlineBoards[index].replace('a-v4', prior))).text, card.text);
       }
       assert.match(prod.text, /id="mode-toggle"[^>]*>使用方式/);
       assert.match(prod.text, /data-mode="solo"/);
@@ -143,7 +143,8 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     const desktop = (await rpc('resources/read', {uri, _meta:{'openai/userAgent':'Windows NT 10.0'}})).result.contents[0];
     assert.equal(desktop._meta['openai/ui'].preferredDisplayMode,'inline');
   }
-  for (const uri of ['ui://widget/ink-practice-start-v22-sync6.html','ui://widget/ink-practice-open-v22-sync6.html',
+  for (const uri of ['ui://widget/ink-practice-start-v22-ui1.html','ui://widget/ink-practice-open-v22-ui1-legacy.html',
+    'ui://widget/ink-practice-start-v22-sync6.html','ui://widget/ink-practice-open-v22-sync6.html',
     'ui://widget/ink-practice-start-v22-sync5.html','ui://widget/ink-practice-open-v22-sync5.html',
     'ui://widget/ink-practice-start-v22-sync4.html','ui://widget/ink-practice-open-v22-sync4-legacy.html',
     'ui://widget/ink-practice-start-v22-sync2.html','ui://widget/ink-practice-open-v22-sync2-legacy.html']) {
@@ -169,7 +170,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     for (const preference of ['reduced-motion','reduced-transparency','contrast','color-scheme']) {
       assert.ok(text.includes('prefers-' + preference));
     }
-    assert.doesNotMatch(text, /PALETTE_JS|<!-- PALETTE -->/);
+    assert.match(text, /aria-label="收起工具栏"/);
+    assert.match(text, /quadraticCurveTo/);
+    assert.doesNotMatch(text, /INK_JS|PALETTE_JS|<!-- PALETTE -->/);
     assert.doesNotThrow(() => new Function(text.match(/<script>([\s\S]+)<\/script>/)[1]));
   }
   const inlineResource = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-inline-v20.html' })).result.contents[0];

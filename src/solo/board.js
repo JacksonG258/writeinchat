@@ -41,38 +41,13 @@ function bindFromToolInput(input) {
   if (!boundSession && typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)) boundSession = id;
 }
 
-const logicalWidth = 1200;
-let logicalHeight = 1500;
-let previousWidth = 0;
-let inkBottom = 0;
-let resizePending = false;
+/* INK_JS */
 let occlusions = [];
 const main = document.querySelector('main');
 const inline = requestedMode === 'inline';
 
-// Keep strokes in the original 1200-unit coordinate space, independently of
-// backing resolution. A tall, narrow window may need a longer page.
 function fitPaper() {
-  if (active) { resizePending = true; return; }
-  resizePending = false;
-  const width = paperScroll.clientWidth, height = paperScroll.clientHeight;
-  if (!width || !height) return;
-  const top = paperScroll.scrollTop;
-  const minHeight = Math.max(height * logicalWidth / width, inkBottom);
-  logicalHeight = Math.max(1500, Math.ceil(minHeight / 60) * 60);
-  const density = Math.min(2, width * (window.devicePixelRatio || 1) / logicalWidth);
-  // Limit memory on iPad, including when rotating a long split-view draft.
-  const scale = Math.min(Math.max(1, density), Math.sqrt(8000000 / (logicalWidth * logicalHeight)), 8192 / logicalHeight);
-  const pixelWidth = Math.floor(logicalWidth * scale), pixelHeight = Math.floor(logicalHeight * scale);
-  if (paper.width !== pixelWidth || paper.height !== pixelHeight) {
-    paper.width = pixelWidth;
-    paper.height = pixelHeight;
-    ink.setTransform(pixelWidth / logicalWidth, 0, 0, pixelHeight / logicalHeight, 0, 0);
-    redraw();
-  }
-  paperScroll.style.setProperty('--grid', width / Math.max(10, Math.round(width / 32)) + 'px');
-  if (previousWidth && previousWidth !== width) paperScroll.scrollTop = top * width / previousWidth;
-  previousWidth = width;
+  resizeInk();
   if (!inline) {
     const area = paperScroll.getBoundingClientRect();
     const viewport = window.visualViewport;
@@ -226,42 +201,6 @@ function restoreDraft(id = scratchId, sessionId) {
   return { strokes: [], submissionId: '' };
 }
 
-function drawPoint(stroke, point, previous) {
-  if (stroke.mode === 'pen') inkBottom = Math.max(inkBottom, point.y + (stroke.size ?? 5));
-  ink.globalCompositeOperation = stroke.mode === 'eraser' ? 'destination-out' : 'source-over';
-  const width = stroke.mode === 'eraser' ? (stroke.size ?? 32) : (stroke.size ?? 5) * (.7 + .65 * point.pressure);
-  ink.strokeStyle = ink.fillStyle = '#172b46';
-  ink.lineCap = 'round';
-  ink.lineJoin = 'round';
-  ink.lineWidth = width;
-  ink.beginPath();
-  if (previous) {
-    ink.moveTo(previous.x, previous.y);
-    ink.lineTo(point.x, point.y);
-    ink.stroke();
-  } else {
-    ink.arc(point.x, point.y, width / 2, 0, 2 * Math.PI);
-    ink.fill();
-  }
-}
-
-function redraw() {
-  inkBottom = 0;
-  ink.clearRect(0, 0, paper.width, paper.height);
-  for (const stroke of strokes) {
-    stroke.points.forEach((point, index) => drawPoint(stroke, point, stroke.points[index - 1]));
-  }
-}
-
-function pointFrom(event) {
-  const frame = paper.getBoundingClientRect();
-  return {
-    x: Math.round((event.clientX - frame.left) * logicalWidth / frame.width),
-    y: Math.min(logicalHeight, Math.round((event.clientY - frame.top) * logicalHeight / frame.height)),
-    pressure: Math.round((event.pressure || event.force || .45) * 100) / 100,
-  };
-}
-
 function boundPractice() {
   return session?.id === boundSession && ['solo', 'split'].includes(session?.mode);
 }
@@ -311,18 +250,14 @@ function startStroke(source, id, sample) {
   const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
   active = { source, id, stroke };
   strokes.push(stroke);
-  drawPoint(stroke, stroke.points[0]);
+  recordDepth(stroke, stroke.points[0]);
+  paintSample(ink, stroke, 0, true);
   return true;
 }
 
-function extendStroke(sample) {
-  const point = pointFrom(sample);
-  const points = active.stroke.points;
-  drawPoint(active.stroke, point, points.at(-1));
-  points.push(point);
-}
-
 function finishStroke() {
+  const stroke = active.stroke;
+  if (stroke.points.length > 1) paintSample(ink, stroke, stroke.points.length - 1, true);
   active = null;
   if (!reviewRetry && !reviewing) { feedback = ''; error = ''; }
   if (resizePending) fitPaper();
@@ -361,12 +296,16 @@ window.addEventListener('pointermove', (event) => {
   if (scroll?.source === 'pointer' && scroll.id === event.pointerId) moveScroll(event);
   if (active?.source !== 'pointer' || active.id !== event.pointerId) return;
   const samples = event.getCoalescedEvents?.() ?? [];
-  for (const sample of samples.length ? samples : [event]) extendStroke(sample);
+  const frame = paper.getBoundingClientRect();
+  for (const sample of samples.length ? samples : [event]) extendStroke(sample, frame);
 });
 
 for (const eventType of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   window.addEventListener(eventType, (event) => {
-    if (active?.source === 'pointer' && active.id === event.pointerId) finishStroke();
+    if (active?.source === 'pointer' && active.id === event.pointerId) {
+      if (eventType === 'pointerup') extendStroke(event);
+      finishStroke();
+    }
     if (scroll?.source === 'pointer' && scroll.id === event.pointerId) releaseScroll(eventType !== 'pointerup');
   });
 }
@@ -399,24 +338,12 @@ for (const eventType of ['touchend', 'touchcancel']) {
   paper.addEventListener(eventType, (event) => {
     const gesture = active ?? scroll;
     if (gesture?.source !== 'touch' || !Array.from(event.changedTouches).some(item => item.identifier === gesture.id)) return;
-    if (active) finishStroke();
+    if (active) {
+      if (eventType === 'touchend') extendStroke(Array.from(event.changedTouches).find(item => item.identifier === gesture.id));
+      finishStroke();
+    }
     else releaseScroll(eventType !== 'touchend');
   });
-}
-
-function imageForSubmission() {
-  const exported = document.createElement('canvas');
-  exported.width = logicalWidth;
-  exported.height = logicalHeight;
-  const context = exported.getContext('2d');
-  context.fillStyle = '#fff';
-  context.fillRect(0, 0, exported.width, exported.height);
-  context.drawImage(paper, 0, 0, exported.width, exported.height);
-  const png = exported.toDataURL('image/png').split(',')[1];
-  if (png.length <= 900_000) return { image: png, mime_type: 'image/png' };
-  const jpeg = exported.toDataURL('image/jpeg', .86).split(',')[1];
-  if (jpeg.length > 900_000) throw new Error('答卷太大，无法提交。');
-  return { image: jpeg, mime_type: 'image/jpeg' };
 }
 
 async function requestReview(id, sync = false) {

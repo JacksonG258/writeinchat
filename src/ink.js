@@ -1,0 +1,123 @@
+// One coordinate system for live input, old drafts, undo and saved sheets.
+// The backing bitmap can be denser than the 1200-unit paper.
+const logicalWidth = 1200;
+let logicalHeight = 1500;
+let previousWidth = 0;
+let inkBottom = 0;
+let resizePending = false;
+
+function resizeInk() {
+  if (active) { resizePending = true; return; }
+  resizePending = false;
+  const width = paperScroll.clientWidth, height = paperScroll.clientHeight;
+  if (!width || !height) return;
+  const top = paperScroll.scrollTop;
+  const minHeight = Math.max(height * logicalWidth / width, inkBottom);
+  const nextHeight = Math.max(1500, Math.ceil(minHeight / 60) * 60);
+  // Supersample thin lines. Bound memory on long pages and large iPads.
+  const targetWidth = width * Math.max(2, window.devicePixelRatio || 1) * 1.25;
+  const scale = Math.min(Math.max(1.5, targetWidth / logicalWidth),
+    Math.sqrt(10_000_000 / (logicalWidth * nextHeight)), 8192 / nextHeight);
+  const pixelWidth = Math.floor(logicalWidth * scale), pixelHeight = Math.floor(nextHeight * scale);
+  if (paper.width !== pixelWidth || paper.height !== pixelHeight || logicalHeight !== nextHeight) {
+    logicalHeight = nextHeight;
+    paper.width = pixelWidth;
+    paper.height = pixelHeight;
+    ink.setTransform(pixelWidth / logicalWidth, 0, 0, pixelHeight / logicalHeight, 0, 0);
+    redraw();
+  }
+  paperScroll.style.setProperty('--grid', width / Math.max(10, Math.round(width / 32)) + 'px');
+  if (previousWidth && previousWidth !== width) paperScroll.scrollTop = top * width / previousWidth;
+  previousWidth = width;
+}
+
+// Keep fractional coordinates in drafts. Filtering pressure separately avoids
+// abrupt width changes without rounding or snapping the pencil position.
+function pointFrom(event, frame = paper.getBoundingClientRect()) {
+  return {
+    x: Math.round((event.clientX - frame.left) * logicalWidth * 100 / frame.width) / 100,
+    y: Math.min(logicalHeight, Math.round((event.clientY - frame.top) * logicalHeight * 100 / frame.height) / 100),
+    pressure: Math.round((event.pressure || event.force || .45) * 100) / 100,
+  };
+}
+
+// Join successive midpoints with the sample as the control. Adjacent curves
+// share a tangent. Short, noisy samples are softened more than longer moves.
+function paintSample(ctx, stroke, i, end = false) {
+  const pts = stroke.points, p = pts[i], a = pts[i - 1] || p, b = end ? p : pts[i + 1];
+  const erasing = stroke.mode === 'eraser';
+  const width = erasing ? (stroke.size ?? 32) : (stroke.size ?? 5) * (.7 + .65 * (p.pressure ?? .45));
+  ctx.globalCompositeOperation = erasing ? 'destination-out' : 'source-over';
+  ctx.strokeStyle = ctx.fillStyle = '#172b46';
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  if (!b || (!i && end)) {
+    ctx.arc(p.x, p.y, width / 2, 0, 2 * Math.PI);
+    ctx.fill();
+    return;
+  }
+  const x = (a.x + p.x) / 2, y = (a.y + p.y) / 2;
+  const ex = (p.x + b.x) / 2, ey = (p.y + b.y) / 2;
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(p.x, p.y, ex, ey);
+  ctx.stroke();
+}
+
+function paintStroke(ctx, stroke) {
+  const n = stroke.points.length;
+  if (n > 1) paintSample(ctx, stroke, 0, true);
+  for (let i = 0; i < n; i++) paintSample(ctx, stroke, i, i === n - 1);
+}
+function recordDepth(stroke, point) {
+  if (stroke.mode === 'pen') inkBottom = Math.max(inkBottom, point.y + (stroke.size ?? 5));
+}
+function redraw() {
+  inkBottom = 0;
+  ink.clearRect(0, 0, logicalWidth, logicalHeight);
+  for (const stroke of strokes) {
+    for (const point of stroke.points) recordDepth(stroke, point);
+    paintStroke(ink, stroke);
+  }
+}
+function extendStroke(sample, frame) {
+  const stroke = active.stroke;
+  const points = stroke.points;
+  const last = points.at(-1);
+  const point = pointFrom(sample, frame);
+  const distance = Math.hypot(point.x - last.x, point.y - last.y);
+  if (distance < .24) return;
+  const weight = Math.min(1, .48 + distance * .105);
+  point.x = Math.round((last.x + weight * (point.x - last.x)) * 100) / 100;
+  point.y = Math.round((last.y + weight * (point.y - last.y)) * 100) / 100;
+  point.pressure = Math.round((last.pressure * .62 + point.pressure * .38) * 100) / 100;
+  points.push(point);
+  recordDepth(stroke, point);
+  paintSample(ink, stroke, points.length - 2);
+}
+
+function imageForSubmission() {
+  const exported = document.createElement('canvas');
+  // Render from strokes, not the composited preview. Erase on transparency
+  // before filling white. Fall back to a smaller sheet for large submissions.
+  const ratio = Math.min(1.5, Math.sqrt(5_000_000 / (logicalWidth * logicalHeight)), 8192 / logicalHeight);
+  try {
+    for (const scale of new Set([ratio, Math.min(1, ratio)])) {
+      exported.width = Math.floor(logicalWidth * scale);
+      exported.height = Math.floor(logicalHeight * scale);
+      const context = exported.getContext('2d');
+      if (!context) break;
+      context.setTransform(exported.width / logicalWidth, 0, 0, exported.height / logicalHeight, 0, 0);
+      for (const stroke of strokes) paintStroke(context, stroke);
+      context.resetTransform();
+      context.globalCompositeOperation = 'destination-over';
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, exported.width, exported.height);
+      for (const mime_type of ['image/png', 'image/jpeg']) {
+        const image = exported.toDataURL(mime_type, .9).split(',')[1];
+        if (image && image.length <= 900_000) return { image, mime_type };
+      }
+    }
+  } finally { exported.width = exported.height = 1; }
+  throw new Error('无法生成答卷，请尝试分次交卷。');
+}

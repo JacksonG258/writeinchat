@@ -137,7 +137,7 @@ main:has(#workspace[hidden]) .question-row { border-radius: 1.24rem; }
   -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%);
 }
 .palette {
-  position: absolute; top: .74rem; left: 50%; transform: translateX(-50%); z-index: 1;
+  position: absolute; top: 0; left: 0; z-index: 1;
   border-radius: 99px; padding: 5px; gap: .8rem; max-width: calc(100% - 16px); width: max-content;
 }
 .palette button { box-shadow: none; background: transparent; padding: 0; font-size: .91rem; }
@@ -239,3 +239,10 @@ output { width: 2.5ch; text-align: right; font-variant-numeric: tabular-nums; co
   .palette { border-radius: 1.2rem; flex-wrap: wrap; justify-content: center; }
   .widths { order: 4; flex-basis: 100%; padding: 0 12px; }
 }
+
+.palette.reverse .grip { order: 1; margin: 0 0 0 -.7rem; }
+@media (max-width: 35rem) { .palette.reverse .grip { margin: 0; } }
+.palette.folded { width: 50px; height: 50px; padding: 2px; border-radius: 50%; }
+.palette.folded > :not(.grip) { display: none; }
+.palette.folded .grip { flex: none; margin: 0; width: 44px; min-width: 44px; height: 44px; color: var(--text); }
+.grip { -webkit-touch-callout: none; }
