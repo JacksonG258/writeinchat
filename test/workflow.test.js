@@ -70,6 +70,8 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const soloTool = registered.tools.find(t => t.name === 'open_solo_board');
   assert.doesNotMatch(JSON.stringify(registered), /board_history|board_question|save_board_reply/);
   const soloCards = ['ui://widget/ink-practice-solo-v22-sync6.html','ui://widget/ink-practice-solo-v22-sync6-legacy.html'];
+  const inlineTool = registered.tools.find(t => t.name === 'open_solo_inline_board');
+  const inlineBoards = [inlineTool._meta.ui.resourceUri, inlineTool._meta['openai/outputTemplate']];
   const live = [soloTool._meta.ui.resourceUri, soloTool._meta['openai/outputTemplate']];
   await t.test('live solo opens like B and can review in the active conversation', async () => {
     const b = registered.tools.find(t => t.name === 'ipad_test_b');
@@ -82,8 +84,15 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.deepEqual(prod._meta, original._meta);
       assert.equal(prod.mimeType, original.mimeType);
       assert.deepEqual(prod._meta['openai/ui'].availableDisplayModes, ['fullscreen']);
-      assert.equal(prod.text.split('<script>')[0], original.text.split('<script>')[0]);
-      assert.equal(prod.text.slice(prod.text.indexOf('async function connect()')),original.text.slice(original.text.indexOf('async function connect()')));
+      assert.match(prod.text, /data-presentation="fullscreen"/);
+      assert.match(prod.text, /availableDisplayModes: \[requestedMode\]/);
+      assert.match(prod.text, /new ResizeObserver\(fitPaper\)/);
+      assert.match(prod.text, /id="switch-view"/);
+      const card = await read(inlineBoards[index]);
+      assert.equal(card.mimeType, prod.mimeType);
+      assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
+      assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
+      assert.equal((await read(uri.replace('b-v2', 'b-v1'))).text, prod.text);
       assert.match(prod.text, /session.mode === 'solo' && boundSession === sessionId/);
       assert.match(prod.text, /target: 'active'/);
       assert.doesNotMatch(prod.text, /request-display-mode|requestModal|id="expand"|<textarea/);
@@ -96,9 +105,9 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const soloUris = ['native','chat','sync5'].flatMap(version => ['', '-legacy'].map(suffix =>
       `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`));
   for (const item of listedResources.resources) {
-    if (live.includes(item.uri) || item.uri.startsWith('ui://widget/ink-test-')) {
+    if (live.includes(item.uri) || inlineBoards.includes(item.uri) || item.uri.includes('solo-b-v1') || item.uri.startsWith('ui://widget/ink-test-')) {
       assert.deepEqual(item._meta['openai/ui'].availableDisplayModes,
-        [item.uri.includes('ink-test-a-') ? 'inline' : 'fullscreen']);
+        [inlineBoards.includes(item.uri) || item.uri.includes('ink-test-a-') ? 'inline' : 'fullscreen']);
       continue;
     }
     assert.equal(item._meta['openai/ui'].preferredDisplayMode, soloUris.includes(item.uri) ? 'fullscreen' : 'inline', item.uri);
@@ -191,6 +200,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     assert.equal((await call('board_status', {session_id:first.session_id})).structuredContent.exercise, null);
     const question = '求导 f(x) = x²';
     await call('publish_question', { session_id:first.session_id, question });
+    const card = (await inThread('open_solo_inline_board', {}, 'live')).structuredContent;
+    assert.equal(first.bound_session, card.bound_session);
+    assert.equal((await call('board_status', {session_id:card.bound_session})).structuredContent.exercise.question, question);
+    assert.equal((await inThread('open_solo_inline_board', {session_id:card.bound_session}, 'other')).isError, true);
     const again = (await inThread('open_solo_board', {}, 'live')).structuredContent;
     assert.equal(first.bound_session, again.bound_session);
     assert.equal((await call('board_status', {session_id:again.bound_session})).structuredContent.exercise.question, question);

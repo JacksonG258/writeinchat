@@ -18,20 +18,17 @@ const isolated = oldScript
   .replace('{ inputProbe: kind, presentation }', '{ inputProbe: kind, presentation, session_id: boundSession }');
 const comparisonHtml = oldHtml.replace('/* BOARD_CSS */', () => oldCss)
   .replace('/* BOARD_JS */', () => isolated);
-// The production solo board uses B's fullscreen handshake and markup. A
-// conversation-bound solo sheet can request feedback without a subscription.
-const soloFullHtml = comparisonHtml
-  .replace('data-presentation="unknown"', 'data-presentation="fullscreen"')
-  .replace("requestedMode === 'inline' && boundSession === sessionId", "session.mode === 'solo' && boundSession === sessionId")
-  .replace('sendFollowUpMessage({ prompt })', 'sendFollowUpMessage({ prompt, scrollToBottom: false })')
-  .replace("rpc('ui/message', { role: 'user',", "rpc('ui/message', { _meta: { 'openai/message': { target: 'active', send: true } }, role: 'user',")
-  .replace('逐步点评并指出第一处错误，先给提示。', '在当前对话中保留原题，逐步点评并指出第一处错误，先给提示。不要打开答题板。');
 const withBridge = html => html.replace('/* BRIDGE_JS */', () => bridge);
+const [soloTemplate, soloCss, soloJs] = await Promise.all(
+  ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
+);
+const soloHtml = withBridge(soloTemplate).replace('/* BOARD_CSS */', () => soloCss)
+  .replace('/* BOARD_JS */', () => soloJs);
 const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript);
 const board = withBridge(template).replace('/* BOARD_CSS */', () => css)
   .replace('/* BOARD_JS */', () => script);
 
 await mkdir('dist/server', { recursive: true });
 await mkdir('dist/.openai', { recursive: true });
-await writeFile('dist/server/index.js', `const soloFullHtml = ${JSON.stringify(soloFullHtml)};\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
+await writeFile('dist/server/index.js', `const soloHtml = ${JSON.stringify(soloHtml)};\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
 await cp('.openai/hosting.json', 'dist/.openai/hosting.json');

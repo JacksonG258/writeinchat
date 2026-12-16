@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN" data-presentation="unknown">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>手写答题板</title>
+  <style>/* BOARD_CSS */</style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="bar">
+        <h1>手写答题板</h1>
+        <details id="views">
+          <summary aria-label="选择画布"><span id="view-label"></span></summary>
+          <div class="switcher">
+            <strong id="other-view"></strong>
+            <p id="switch-info"></p>
+            <button type="button" id="switch-view">发送并打开</button>
+          </div>
+        </details>
+        <span id="connection" role="status">连接中</span>
+        <button type="button" id="submit" disabled>交卷</button>
+      </div>
+      <p id="question" aria-live="polite">正在加载题目…</p>
+      <div class="feedback"><p id="status" role="status"></p><button type="button" id="review-retry" hidden>请求点评</button></div>
+    </header>
+    <section id="workspace" aria-label="答题区" hidden>
+      <div class="tools" aria-label="书写工具">
+        <button type="button" id="pen" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12 4 4L8 20l-5 1z M13 7l4 4"/></svg>笔</button>
+        <button type="button" id="eraser" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 14 11-11 7 7-10 10H8z M8 9l7 7 M11 20h10"/></svg>橡皮</button>
+        <button type="button" id="undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4 3 9l5 5 M3 9h11a6 6 0 0 1 0 12h-3"/></svg>撤销</button>
+        <span id="input-status">笔写字，手指滚动</span>
+      </div>
+      <div class="sizes">
+        <label>笔粗细<input type="range" id="pen-size" min="2" max="22" value="5"><output id="pen-value" for="pen-size">5</output></label>
+        <label>橡皮大小<input type="range" id="eraser-size" min="12" max="100" value="32"><output id="eraser-value" for="eraser-size">32</output></label>
+      </div>
+      <div class="paper" id="paper-scroll" aria-label="可上下滚动的方格纸">
+        <canvas id="ink" width="1200" height="1500" aria-label="用 Apple Pencil 在这里写下解题过程"></canvas>
+      </div>
+    </section>
+  </main>
+  <script>/* BRIDGE_JS */
+  /* BOARD_JS */</script>
+</body>
+</html>
