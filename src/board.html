@@ -29,13 +29,7 @@
   <div id="summary">
     <!-- SMALL_MARK -->
     <span id="summary-text" role="status">手写练习</span>
-    <button type="button" id="direct-solo" hidden>仅 iPad 直开</button>
     <button type="button" id="expand" hidden>打开全屏答题板</button>
-  </div>
-  <div id="direct-prompt" hidden>
-    <p id="direct-message" role="status"></p>
-    <button type="button" id="direct-send">发送并打开</button>
-    <button type="button" id="direct-cancel">取消</button>
   </div>
   <div id="backup" hidden></div>
   </section>
@@ -46,8 +40,6 @@
         <div class="bar-actions">
           <span id="connection" role="status">正在连接</span>
           <button type="button" id="question-toggle" aria-controls="question" aria-expanded="false" hidden>显示题目</button>
-          <button type="button" id="direct-again" hidden>仅 iPad 直开</button>
-          <button type="button" id="mode-toggle" aria-controls="mode-picker" aria-expanded="false" hidden>使用方式</button>
           <button type="button" id="submit" disabled>交卷</button>
         </div>
       </div>
@@ -57,14 +49,6 @@
       </div>
       <div class="feedback"><p id="status" role="status"></p><button type="button" id="review-retry" hidden>请求点评</button></div>
     </header>
-    <section class="device-page" id="mode-picker" aria-label="选择使用方式" hidden>
-      <h2>选择使用方式</h2>
-      <div class="mode-options">
-        <button type="button" data-mode="split" aria-pressed="false"><strong>iPad＋显示屏</strong><span>iPad 全屏手写，电脑看题和点评</span></button>
-        <button type="button" data-mode="solo" aria-pressed="false"><strong>仅 iPad</strong><span id="solo-hint">全屏书写，使用原生 Ask ChatGPT</span></button>
-      </div>
-      <p id="mode-status" role="status"></p>
-    </section>
     <section id="workspace" aria-label="答题区" hidden>
       <!-- PALETTE -->
       <div class="paper" id="paper-scroll" aria-label="可上下滚动的方格纸">

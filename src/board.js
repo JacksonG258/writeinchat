@@ -7,8 +7,6 @@ const draftKey = 'ink-practice-board-v1';
 const scratchId = 'scratch';
 let exercise = null;
 let session = null;
-let modePickerOpen = false;
-let settingMode = false;
 let feedback = '';
 let reviewRetry = null;
 let reviewing = false;
@@ -32,7 +30,6 @@ const summaryText = byId('summary-text');
 const expand = byId('expand');
 const main = document.querySelector('main');
 let openedAt = 0;
-let comparison = false;
 let autoExpanded = false;
 let changingDisplay = false;
 let reviewId = null;
@@ -48,10 +45,6 @@ function bindFromToolResult(result) {
   let data = result?.structuredContent ?? result;
   if (Array.isArray(result?.content) && !data?.bound_session) {
     try { data = JSON.parse(result.content[0]?.text); } catch { return; }
-  }
-  if (data?.test === 'C' && !comparison) {
-    comparison = true;
-    renderLaunchers();
   }
   if (Number.isFinite(data?.opened_at)) openedAt = data.opened_at;
   if (typeof data?.bound_session === 'string' && /^[a-f0-9-]{36}$/i.test(data.bound_session)) boundSession = data.bound_session;
@@ -97,18 +90,8 @@ window.visualViewport?.addEventListener('resize', fitPaper);
 
 function updateControls() {
   document.documentElement.dataset.practice = session?.mode || '';
-  const editable = Boolean(session?.mode && !saving && !settingMode);
-  const showModes = Boolean(session && (!session.mode || modePickerOpen));
-  const modeToggle = byId('mode-toggle');
-  modeToggle.hidden = !session?.mode;
-  modeToggle.disabled = saving || settingMode || reviewing;
-  modeToggle.setAttribute('aria-expanded', String(showModes));
-  byId('mode-picker').hidden = !showModes;
+  const editable = Boolean(session?.mode && !saving);
   byId('workspace').hidden = !session?.mode;
-  for (const button of document.querySelectorAll('[data-mode]')) {
-    button.disabled = saving || settingMode || reviewing;
-    button.setAttribute('aria-pressed', String(button.dataset.mode === session?.mode));
-  }
   byId('pen').disabled = byId('eraser').disabled = !editable;
   byId('pen').setAttribute('aria-pressed', String(mode === 'pen'));
   byId('eraser').setAttribute('aria-pressed', String(mode === 'eraser'));
@@ -120,11 +103,10 @@ function updateControls() {
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
   byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
-    : session?.mode === 'solo' ? '仅 iPad' : '选择使用方式';
+    : session?.mode === 'solo' ? '仅 iPad' : '等待练习';
   byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷。' : '');
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
-  renderLaunchers();
   renderQuestion();
 }
 
@@ -137,7 +119,6 @@ function renderQuestion() {
   const question = byId('question');
   question.hidden = split && (!exercise || !questionVisible);
   const text = exercise?.question || (session?.mode === 'solo' ? '可以直接手写，或在这条对话里请 ChatGPT 出题。'
-    : session ? '先选择这次练习的使用方式。'
     : requiresBinding && bindingPolls < 4 ? '正在连接这条对话的练习。'
     : '请回到原对话，重新打开全屏答题板。');
   if (question.textContent !== text) question.textContent = text;
@@ -149,7 +130,7 @@ byId('question-toggle').addEventListener('click', () => {
 });
 
 function startStroke(source, id, sample) {
-  if (!session?.mode || saving || settingMode || active || grab) return false;
+  if (!session?.mode || saving || active || grab) return false;
   haltPan();
   future.length = 0;
   submissionId = '';
@@ -251,46 +232,6 @@ for (const eventType of ['touchend', 'touchcancel']) {
   });
 }
 
-byId('mode-toggle').addEventListener('click', () => {
-  if (active || byId('mode-toggle').disabled) return;
-  modePickerOpen = !modePickerOpen;
-  byId('mode-status').textContent = '';
-  updateControls();
-  if (modePickerOpen) revealPanel(byId('mode-picker'));
-  if (modePickerOpen) byId('mode-picker').querySelector('[aria-pressed="true"]')?.focus();
-});
-
-for (const button of document.querySelectorAll('[data-mode]')) {
-  button.addEventListener('click', async () => {
-    if (!session || button.disabled || active) return;
-    if (button.dataset.mode === 'solo' && canLaunchDirect()) {
-      previewDirect();
-      return;
-    }
-    directPrompt.hidden = true;
-    settingMode = true;
-    byId('mode-status').textContent = '';
-    updateControls();
-    try {
-      if (button.dataset.mode === 'split' && inCard()) {
-        await changeDisplay('fullscreen');
-        if (presentation !== 'fullscreen') throw new Error('请再点一次，进入全屏书写。');
-      }
-      if (session.mode !== button.dataset.mode) {
-        const selected = await tool('set_practice_mode', { session_id: session.id, mode: button.dataset.mode });
-        session = selected.session;
-        questionVisible = false;
-      }
-      if (selectedView && session.mode === 'split') selectedView = 'split';
-      modePickerOpen = false;
-    } catch (failure) { byId('mode-status').textContent = failure.message; }
-    finally {
-      settingMode = false;
-      updateControls();
-      if (byId('mode-picker').hidden) byId('mode-toggle').focus();
-    }
-  });
-}
 async function requestReview(id, sync = false) {
   const sessionId = session.id;
   reviewId = id;
@@ -412,13 +353,18 @@ async function poll() {
     const sessionAtRequest = session;
     const board = await tool('board_status', { session_id: boundSession ?? undefined, ...(!reportedReady ? { ready: true, presentation } : {}) });
     reportedReady = true;
-    if (!saving && !settingMode && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
+    if (!saving && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
+      // Legacy cards may have been opened before a practice mode was chosen.
+      if (board.session && !board.session.mode && !selectedView) {
+        document.documentElement.dataset.launch = 'true';
+        showSurface();
+        return;
+      }
       const incoming = board.exercise;
       const changedSession = board.session?.id !== session?.id;
       const changed = incoming?.id !== exercise?.id || changedSession;
       session = board.session;
       exercise = incoming;
-      if (changedSession) modePickerOpen = false;
       if (changed) {
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
         haltPan();
@@ -470,11 +416,6 @@ async function changeDisplay(mode) {
   }
 }
 
-// Expanding an old card cannot change its ChatGPT container. Open a new
-// fullscreen-only tool turn in the active chat, only after a visible preview.
-const directPrompt = byId('direct-prompt');
-const directMessage = byId('direct-message');
-const directSend = byId('direct-send');
 const directText = '请用手写答题板直接打开仅 iPad 全屏答题板，沿用本对话当前练习和题目。';
 const directHelp = '请在原对话发送「@手写答题板 打开仅 iPad 全屏答题板」。';
 const launch = byId('launch');
@@ -550,47 +491,6 @@ for (const button of choices) {
   });
 }
 
-function canLaunchDirect() {
-  return mobile && requiresBinding && !comparison && !directFullscreen;
-}
-
-function renderLaunchers() {
-  const direct = canLaunchDirect();
-  byId('direct-solo').hidden = !direct;
-  expand.hidden = !mobile || (direct && soloCard);
-  byId('direct-again').hidden = inCard() || !direct || session?.mode !== 'solo' || modePickerOpen;
-  byId('direct-again').disabled = saving || reviewing || settingMode;
-  byId('solo-hint').textContent = direct ? '从原对话直开，使用底部原生聊天栏' : '全屏书写，使用原生 Ask ChatGPT';
-  if (!direct) directPrompt.hidden = true;
-}
-
-function previewDirect() {
-  if (!canLaunchDirect() || active || saving || reviewing || settingMode) return;
-  if (!main.hidden) main.querySelector('header').after(directPrompt);
-  else byId('summary').after(directPrompt);
-  directMessage.textContent = canSend
-    ? '将向原对话发送「' + directText + '」' + (strokes.length ? '切换前建议先交卷。' : '')
-    : directHelp;
-  directSend.hidden = !canSend;
-  directPrompt.hidden = false;
-  revealPanel(directPrompt);
-}
-byId('direct-solo').addEventListener('click', previewDirect);
-byId('direct-again').addEventListener('click', previewDirect);
-byId('direct-cancel').addEventListener('click', () => { directPrompt.hidden = true; });
-directSend.addEventListener('click', async () => {
-  if (!canLaunchDirect() || directPrompt.hidden || directSend.disabled || saving || reviewing || active) return;
-  directSend.disabled = byId('direct-cancel').disabled = true;
-  try {
-    await sendReviewPrompt(directText, true);
-    directMessage.textContent = '已请求直开。若仍在旧画布，请回到原对话查看新答题板。';
-  } catch {
-    directMessage.textContent = directHelp;
-  } finally {
-    directSend.hidden = true;
-    directSend.disabled = byId('direct-cancel').disabled = false;
-  }
-});
 expand.addEventListener('click', () => void changeDisplay('fullscreen'));
 
 function reportInlineSize() {
@@ -658,8 +558,7 @@ function applyHostContext(context) {
   const limit = context?.containerDimensions?.maxHeight;
   if (Number.isFinite(limit) && limit > 0) main.style.setProperty('--inline-limit', limit + 'px');
   showSurface();
-  if (previous !== presentation) directPrompt.hidden = true;
-  renderLaunchers();
+  expand.hidden = !mobile;
   if (!mobile && presentation === 'fullscreen' && initialized && !changingDisplay) void changeDisplay('inline');
   const insets = context?.safeAreaInsets;
   for (const edge of ['top', 'right', 'bottom', 'left']) {

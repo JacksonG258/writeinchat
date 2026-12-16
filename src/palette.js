@@ -49,7 +49,7 @@ for (const name of brushes) {
 setTool(mode);
 
 function editHistory(from, to) {
-  if (active || saving || settingMode || !from.length) return;
+  if (active || saving || !from.length) return;
   to.push(from.pop());
   submissionId = '';
   redraw();
@@ -104,14 +104,6 @@ paperScroll.addEventListener('wheel', haltPan, { passive: true });
 paperScroll.addEventListener('pointerdown', () => {
   if (panFrame) haltPan();
 }, { capture: true });
-
-function revealPanel(panel) {
-  if (!panel || !panel.animate || panel.hidden) return;
-  panel.getAnimations().forEach(animation => animation.cancel());
-  const start = reducedMotion.matches ? {opacity: 0} : {opacity: 0, transform: 'scale(.94)'};
-  panel.animate([start, { opacity: 1, transform: 'scale(1)' }],
-    { duration: reducedMotion.matches ? 90 : 190, easing: 'cubic-bezier(.17,.85,.25,1)' });
-}
 
 // A tap folds the controls into their grip. A drag leaves them exactly at
 // release, including between edges. Fractions preserve placement on resize.

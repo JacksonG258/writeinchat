@@ -4,30 +4,14 @@
 #summary .mark { width: 1.5rem; height: 1.5rem; }
 #summary-text { margin-right: auto; font-weight: 540; color: var(--sub); }
 #summary button { padding-inline: .9rem; background: var(--wash); box-shadow: none; }
-#summary #direct-solo { background: var(--selection); color: var(--action); }
-#direct-prompt, #backup { border-radius: 1rem; padding: .82rem 1rem; margin-top: 4px; font-size: .93rem;
-  overflow: auto; max-height: 40dvh; color: var(--text); background: var(--wash); }
-#summary-wrap #backup, #summary-wrap #direct-prompt { max-height: none; }
-#backup { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
-#direct-prompt p { margin-bottom: .65rem; }
-#direct-prompt button { display: inline-flex; }
-.bar-actions { margin-left: auto; }
-main:has(#mode-picker:not([hidden])) :is(.question-row,#workspace) { border-radius: 1.24rem; }
-#mode-picker { background: var(--page); padding: 1.2rem; border-radius: 1.3rem; margin: .5rem 0; overflow: auto; max-height: 55dvh; }
-#mode-picker h2 { font-size: 1.13rem; line-height: 1.3; margin-bottom: .8rem; }
-.mode-options { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .65rem; }
-.mode-options button { border-radius: 1rem; align-items: start; flex-direction: column; padding: 1rem; text-align: left; background: var(--surface); box-shadow: none; }
-.mode-options button[aria-pressed=true] { background: var(--selection); color: var(--action); }
-.mode-options span { font-size: .86rem; font-weight: 450; color: var(--sub); }
-#mode-status:not(:empty) { margin-top: .5rem; }
+#backup {
+  border-radius: 1rem; padding: .82rem 1rem; margin-top: 4px; font-size: .93rem;
+  color: var(--text); background: var(--wash); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65;
+}
 #workspace { min-height: 80px; }
-main:has(#mode-picker:not([hidden])) { overflow: auto; }
 :root[data-practice=solo] main { padding-bottom: max(56px, env(safe-area-inset-bottom), var(--host-bottom,0px)); }
 :root[data-practice=split] main { padding-bottom: max(10px, env(safe-area-inset-bottom), var(--host-bottom,0px), var(--composer,0px)); }
 @media (max-width: 40rem) {
-  .bar-actions { flex-wrap: wrap; justify-content: end; }
-  .bar:has(#direct-again:not([hidden])) h1 { display: none; }
-  .mode-options { grid-template-columns: 1fr; }
   #summary button { font-size: .86rem; }
 }
 @media (max-width: 23rem) {

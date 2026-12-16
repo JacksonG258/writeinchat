@@ -12,29 +12,11 @@
     <header>
       <div class="bar">
         <h1><!-- MARK -->手写答题板</h1>
-        <details id="views">
-          <summary aria-label="选择画布"><span id="view-label"></span></summary>
-          <div class="switcher">
-            <strong id="other-view"></strong>
-            <p id="switch-info"></p>
-            <button type="button" id="switch-view">发送并打开</button>
-          </div>
-        </details>
-        <span id="connection" role="status">连接中</span>
-        <button type="button" id="question-toggle" hidden>显示题目</button>
-        <div class="device">
-          <button type="button" id="mode-toggle" aria-expanded="false" aria-controls="mode-picker">使用方式</button>
-          <div class="switcher" id="mode-picker" role="group" aria-label="选择使用方式" hidden>
-            <button type="button" data-mode="solo" aria-pressed="false">
-              <strong>仅 iPad</strong><span>在 iPad 上看题、手写和查看点评</span>
-            </button>
-            <button type="button" data-mode="split" aria-pressed="false">
-              <strong>iPad＋显示屏</strong><span>iPad 手写，电脑打开同一对话看题和点评</span>
-            </button>
-            <p id="mode-status" role="status"></p>
-          </div>
+        <div class="bar-actions">
+          <span id="connection" role="status">正在连接</span>
+          <button type="button" id="question-toggle" aria-controls="question" aria-expanded="false" hidden>显示题目</button>
+          <button type="button" id="submit" disabled>交卷</button>
         </div>
-        <button type="button" id="submit" disabled>交卷</button>
       </div>
       <div class="question-row">
         <span class="question-label"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>题目</span>

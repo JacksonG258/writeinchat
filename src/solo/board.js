@@ -15,7 +15,6 @@ let active = null;
 let scroll = null;
 let mode = 'pen';
 let saving = false;
-let settingMode = false;
 let questionVisible = false;
 let reviewId = null;
 let reviewDeadline = 0;
@@ -96,84 +95,10 @@ function observeLayout() {
   window.visualViewport?.addEventListener('resize', fitPaper);
 }
 
-const other = inline ? '全屏' : '内嵌';
-const openPrompt = '请用手写答题板打开仅 iPad ' + other + '答题板，沿用本对话当前练习和题目。';
-byId('view-label').textContent = inline ? '内嵌' : '全屏';
-byId('other-view').textContent = '打开' + other + '画布';
-byId('switch-info').textContent = '将在原对话发送「' + openPrompt + '」建议先交卷，避免未提交的笔迹丢失。';
-byId('switch-view').addEventListener('click', async () => {
-  byId('switch-view').disabled = true;
-  try {
-    await sendReviewPrompt(openPrompt, true);
-    byId('views').open = false;
-  } catch {
-    byId('switch-info').textContent = '请在原对话发送「@手写答题板 打开仅 iPad ' + other + '答题板」。';
-  } finally { byId('switch-view').disabled = false; }
-});
-const picker = byId('mode-picker');
-const modeToggle = byId('mode-toggle');
-const modeButtons = picker.querySelectorAll('[data-mode]');
-
-function showPicker(open) {
-  picker.hidden = !open;
-  modeToggle.setAttribute('aria-expanded', String(open));
-  byId('mode-status').textContent = '';
-  if (open) {
-    byId('views').open = false;
-    revealPanel(picker);
-  }
-}
-
-byId('views').addEventListener('toggle', () => {
-  if (!byId('views').open) return;
-  showPicker(false);
-  revealPanel(byId('views').querySelector('.switcher'));
-});
-modeToggle.addEventListener('click', () => {
-  if (!active) showPicker(picker.hidden);
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape') byId('views').open = false;
-  if (event.key === 'Escape' && !picker.hidden) {
-    showPicker(false);
-    modeToggle.focus();
-  }
-});
 byId('question-toggle').addEventListener('click', () => {
   questionVisible = !questionVisible;
   updateControls();
 });
-for (const button of modeButtons) {
-  button.addEventListener('click', async () => {
-    if (button.disabled || !session || active || settingMode) return;
-    const id = session.id;
-    const next = button.dataset.mode;
-    if (next === session.mode) { showPicker(false); return; }
-    settingMode = true;
-    byId('mode-status').textContent = '';
-    updateControls();
-    try {
-      const result = await tool('set_practice_mode', { session_id: id, mode: next });
-      if (id !== boundSession || result.session?.id !== id || result.session.mode !== next) {
-        throw new Error('切换未确认，请重试。');
-      }
-      session = result.session;
-      questionVisible = false;
-      showPicker(false);
-    } catch (failure) {
-      byId('mode-status').textContent = failure.message;
-    } finally {
-      settingMode = false;
-      updateControls();
-    }
-  });
-}
-
-document.addEventListener('pointerdown', event => {
-  if (!picker.hidden && !modeToggle.contains(event.target) && !picker.contains(event.target)) showPicker(false);
-  if (!byId('views').contains(event.target)) byId('views').open = false;
-});
-
 function noteInput(kind, label) {
   if (label) byId('input-status').textContent = label;
   if (!hostReady || !boundSession || seenInput.has(kind)) return;
@@ -209,19 +134,12 @@ function updateControls() {
   const ready = boundPractice();
   const split = session?.mode === 'split';
   const receiver = split && inline && !mobile;
-  const editable = ready && !receiver && !saving && !settingMode;
+  const editable = ready && !receiver && !saving;
   main.classList.toggle('receiver', receiver);
   main.classList.toggle('solo', ready && !split);
   byId('desktop-status').hidden = !receiver;
   main.querySelector('header').hidden = receiver;
   byId('workspace').hidden = !ready || receiver;
-  modeToggle.disabled = !ready || saving || settingMode || reviewing;
-  for (const button of modeButtons) {
-    button.disabled = modeToggle.disabled;
-    button.setAttribute('aria-pressed', String(button.dataset.mode === session?.mode));
-  }
-  byId('views').hidden = split;
-  if (split) byId('views').open = false;
   byId('question-toggle').hidden = !split;
   byId('question-toggle').textContent = questionVisible ? '隐藏题目' : '显示题目';
   byId('question-toggle').setAttribute('aria-expanded', String(questionVisible));
@@ -236,14 +154,14 @@ function updateControls() {
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
-  byId('connection').textContent = !hostReady ? '连接中' : settingMode ? '切换中' : split ? 'iPad＋显示屏' : ready ? '仅 iPad' : '未连接';
+  byId('connection').textContent = !hostReady ? '连接中' : split ? 'iPad＋显示屏' : ready ? '仅 iPad' : '未连接';
   byId('status').textContent = error || feedback;
   byId('review-retry').hidden = !reviewRetry;
-  byId('review-retry').disabled = reviewing || settingMode || !ready;
+  byId('review-retry').disabled = reviewing || !ready;
 }
 
 function startStroke(source, id, sample) {
-  if (!boundPractice() || saving || settingMode || active || grab) return false;
+  if (!boundPractice() || saving || active || grab) return false;
   haltPan();
   future.length = 0;
   submissionId = '';
@@ -423,11 +341,10 @@ async function poll() {
       ...(reportedMode !== presentation ? { ready: true, presentation } : {}) });
     reportedMode = presentation;
     hostReady = true;
-    if (!saving && !settingMode && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
+    if (!saving && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
       const incoming = board.exercise;
       const changed = incoming?.id !== exercise?.id || board.session?.id !== session?.id;
       if (board.session?.id !== session?.id || board.session?.mode !== session?.mode) {
-        showPicker(false);
         questionVisible = false;
       }
       session = board.session;

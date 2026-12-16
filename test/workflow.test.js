@@ -87,7 +87,6 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.match(prod.text, /data-presentation="fullscreen"/);
       assert.match(prod.text, /availableDisplayModes: \[requestedMode\]/);
       assert.match(prod.text, /new ResizeObserver\(fitPaper\)/);
-      assert.match(prod.text, /id="switch-view"/);
       assert.match(prod.text, /const presentation = hostMode/);
       assert.match(prod.text, /data-presentation="fullscreen"\] main\.solo/);
       assert.match(prod.text, /classList\.toggle\('solo', ready && !split\)/);
@@ -95,16 +94,13 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.equal(card.mimeType, prod.mimeType);
       assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
       assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
-      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5']) {
-        assert.equal((await read(uri.replace('b-v6', prior))).text, prod.text);
+      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5', 'b-v6']) {
+        assert.equal((await read(uri.replace('b-v7', prior))).text, prod.text);
       }
-      for (const prior of ['a-v1','a-v2','a-v3']) {
-        assert.equal((await read(inlineBoards[index].replace('a-v4', prior))).text, card.text);
+      for (const prior of ['a-v1','a-v2','a-v3','a-v4']) {
+        assert.equal((await read(inlineBoards[index].replace('a-v5', prior))).text, card.text);
       }
-      assert.match(prod.text, /id="mode-toggle"[^>]*>使用方式/);
-      assert.match(prod.text, /data-mode="solo"/);
-      assert.match(prod.text, /data-mode="split"/);
-      assert.match(prod.text, /tool\('set_practice_mode'/);
+      assert.doesNotMatch(prod.text, /set_practice_mode|data-choice=/);
       assert.match(prod.text, /const inChat = boundSession === sessionId/);
       assert.match(prod.text, /requestReview\(result.submission_id, result.sync\)/);
       assert.match(prod.text, /target: 'active'/);
@@ -159,17 +155,17 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const fullscreenResource = (await rpc('resources/read', { uri: fullscreenTool._meta.ui.resourceUri })).result.contents[0];
   assert.deepEqual(fullscreenResource._meta['openai/ui'], { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' });
   assert.match(fullscreenResource.text, /data-presentation="inline" data-chat-bound="true"/);
-  assert.match(fullscreenResource.text, /id="mode-toggle"[^>]*>使用方式/);
   const fullscreenLegacy = (await rpc('resources/read', { uri: fullscreenTool._meta['openai/outputTemplate'] })).result.contents[0];
   assert.equal(fullscreenLegacy.text, fullscreenResource.text);
   for (const uri of [...live,...inlineBoards,fullscreenTool._meta.ui.resourceUri]) {
     const {text} = (await rpc('resources/read', {uri})).result.contents[0];
-    for (const id of ['pen','eraser','undo','redo','grip','pen-size','eraser-size','mode-toggle','submit','ink']) {
+    for (const id of ['pen','eraser','undo','redo','grip','pen-size','eraser-size','question-toggle','submit','ink']) {
       assert.equal(text.split('id="' + id + '"').length, 2, uri + ' needs a unique ' + id);
     }
     for (const preference of ['reduced-motion','reduced-transparency','contrast','color-scheme']) {
       assert.ok(text.includes('prefers-' + preference));
     }
+    assert.doesNotMatch(text, /mode-toggle|mode-picker|switch-view|id="views"|direct-again|data-mode=|使用方式/);
     assert.match(text, /aria-label="收起工具栏"/);
     assert.match(text, /quadraticCurveTo/);
     assert.doesNotMatch(text, /INK_JS|PALETTE_JS|<!-- PALETTE -->/);
@@ -187,17 +183,16 @@ test('desktop question reaches iPad, and one submission reaches only its origina
         assert.match(contents, /data-launch="true"/);
         assert.deepEqual([...contents.matchAll(/data-choice="([^"]+)"/g)].map(match => match[1]), ['inline','solo','split']);
         for (const name of ['对话内嵌', '单平板', '平板＋显示器']) assert.ok(contents.includes('<strong>' + name + '</strong>'));
-        if (uri.includes('-ui3') && entryTool !== entry) assert.match(await read(uri.replace('-ui3','-ui2')), /data-launch="true"/);
+        assert.match(await read(uri.replace('-ui4','-ui3')), /data-launch="true"/);
+        if (entryTool !== entry) assert.match(await read(uri.replace('-ui4','-ui2')), /data-launch="true"/);
       }
     }
     for (const uri of [...live, ...inlineBoards, ...soloCards]) assert.doesNotMatch(await read(uri), /data-launch="true"/);
   });
   for (const card of [startWidget, fullscreenResource]) {
-    assert.match(card.text, /id="direct-solo" hidden>仅 iPad 直开/);
-    assert.match(card.text, /id="direct-send">发送并打开/);
-    assert.match(card.text, /button.dataset.mode === 'solo' && canLaunchDirect\(\)/);
-    assert.match(card.text, /await sendReviewPrompt\(directText, true\)/);
-    assert.match(card.text, /mobile && requiresBinding && !comparison && !directFullscreen/);
+    assert.match(card.text, /set_practice_mode/);
+    assert.match(card.text, /直接打开仅 iPad 全屏答题板/);
+    assert.doesNotMatch(card.text.match(/<main[\s\S]*?<\/main>/)[0], /data-choice|mode-picker|direct-solo|switch-view|data-mode/);
   }
   assert.match(startWidget.text, /data-chat-bound="true" data-start="true"/);
   const receiptUri = registered.tools.find(tool => tool.name === 'publish_question')._meta.ui.resourceUri;
@@ -242,7 +237,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(soloLaunch.opened_at, undefined);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
   const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW9sAAAAASUVORK5CYII=';
-  await t.test('device toggle preserves the question and routes each submission in the selected mode', async () => {
+  await t.test('launch selection preserves the question and routes each submission in the selected mode', async () => {
     const {session_id} = (await inThread('open_solo_inline_board', {}, 'switch')).structuredContent;
     const question = '解方程 2x + 3 = 9';
     await call('publish_question', { session_id, question });
