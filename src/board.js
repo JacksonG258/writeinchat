@@ -32,6 +32,7 @@ const summaryText = byId('summary-text');
 const expand = byId('expand');
 const main = document.querySelector('main');
 let openedAt = 0;
+let comparison = false;
 let autoExpanded = false;
 let changingDisplay = false;
 let reviewId = null;
@@ -47,6 +48,10 @@ function bindFromToolResult(result) {
   let data = result?.structuredContent ?? result;
   if (Array.isArray(result?.content) && !data?.bound_session) {
     try { data = JSON.parse(result.content[0]?.text); } catch { return; }
+  }
+  if (data?.test === 'C' && !comparison) {
+    comparison = true;
+    renderLaunchers();
   }
   if (Number.isFinite(data?.opened_at)) openedAt = data.opened_at;
   if (typeof data?.bound_session === 'string' && /^[a-f0-9-]{36}$/i.test(data.bound_session)) boundSession = data.bound_session;
@@ -143,6 +148,7 @@ function updateControls() {
   byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷。' : '');
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
+  renderLaunchers();
   renderQuestion();
 }
 
@@ -291,6 +297,11 @@ byId('mode-toggle').addEventListener('click', () => {
 for (const button of document.querySelectorAll('[data-mode]')) {
   button.addEventListener('click', async () => {
     if (!session || button.disabled || active) return;
+    if (button.dataset.mode === 'solo' && canLaunchDirect()) {
+      previewDirect();
+      return;
+    }
+    directPrompt.hidden = true;
     settingMode = true;
     byId('mode-status').textContent = '';
     updateControls();
@@ -498,6 +509,53 @@ async function changeDisplay(mode) {
   }
 }
 
+// Expanding an old card cannot change its ChatGPT container. Open a new
+// fullscreen-only tool turn in the active chat, only after a visible preview.
+const directPrompt = byId('direct-prompt');
+const directMessage = byId('direct-message');
+const directSend = byId('direct-send');
+const directText = '请用手写答题板直接打开仅 iPad 全屏答题板，沿用本对话当前练习和题目。';
+const directHelp = '请在原对话发送「@手写答题板 打开仅 iPad 全屏答题板」。';
+function canLaunchDirect() {
+  return mobile && requiresBinding && !comparison && !directFullscreen;
+}
+
+function renderLaunchers() {
+  const direct = canLaunchDirect();
+  byId('direct-solo').hidden = !direct;
+  expand.hidden = !mobile || (direct && soloCard);
+  byId('direct-again').hidden = !direct || session?.mode !== 'solo' || modePickerOpen;
+  byId('direct-again').disabled = saving || reviewing || settingMode;
+  byId('solo-hint').textContent = direct ? '从原对话直开，使用底部原生聊天栏' : '全屏书写，使用原生 Ask ChatGPT';
+  if (!direct) directPrompt.hidden = true;
+}
+
+function previewDirect() {
+  if (!canLaunchDirect() || active || saving || reviewing || settingMode) return;
+  if (presentation === 'fullscreen') main.querySelector('header').after(directPrompt);
+  else byId('summary').after(directPrompt);
+  directMessage.textContent = canSend
+    ? '将向原对话发送「' + directText + '」' + (strokes.length ? '切换前建议先交卷。' : '')
+    : directHelp;
+  directSend.hidden = !canSend;
+  directPrompt.hidden = false;
+}
+byId('direct-solo').addEventListener('click', previewDirect);
+byId('direct-again').addEventListener('click', previewDirect);
+byId('direct-cancel').addEventListener('click', () => { directPrompt.hidden = true; });
+directSend.addEventListener('click', async () => {
+  if (!canLaunchDirect() || directPrompt.hidden || directSend.disabled || saving || reviewing || active) return;
+  directSend.disabled = byId('direct-cancel').disabled = true;
+  try {
+    await sendReviewPrompt(directText, true);
+    directMessage.textContent = '已请求直开。若仍在旧画布，请回到原对话查看新答题板。';
+  } catch {
+    directMessage.textContent = directHelp;
+  } finally {
+    directSend.hidden = true;
+    directSend.disabled = byId('direct-cancel').disabled = false;
+  }
+});
 expand.addEventListener('click', () => void changeDisplay('fullscreen'));
 
 function reportInlineSize() {
@@ -559,7 +617,8 @@ function applyHostContext(context) {
   updateViewport();
   main.hidden = !mobile || presentation !== 'fullscreen';
   byId('summary-wrap').hidden = !main.hidden;
-  expand.hidden = !mobile;
+  if (previous !== presentation) directPrompt.hidden = true;
+  renderLaunchers();
   if (!mobile && presentation === 'fullscreen' && initialized && !changingDisplay) void changeDisplay('inline');
   const insets = context?.safeAreaInsets;
   for (const edge of ['top', 'right', 'bottom', 'left']) {

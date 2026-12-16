@@ -165,7 +165,13 @@ footer { margin-top: 10px; }
 
 :root[data-display-mode="inline"] { background: transparent; }
 #summary { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 12px; color: #425775; font-size: .94rem; }
-#summary button { flex: none; margin-left: auto; }
+#summary { flex-wrap: wrap; }
+#summary button { flex: none; }
+#summary-text { margin-right: auto; }
+#direct-prompt { background: #eef5ff; color: #213955; padding: 10px 12px; border-radius: 10px; }
+#direct-prompt p { font-size: .93rem; margin: 0 0 8px; line-height: 1.45; }
+#direct-send { background: #20559d; color: #fff; }
+#direct-again, #direct-solo { border-color: #80aae0; color: #164e8f; }
 @media (prefers-color-scheme: dark) {
   :root[data-display-mode="inline"] #summary { color: #a9bbce; }
 }

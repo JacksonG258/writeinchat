@@ -22,7 +22,8 @@ let reviewDeadline = 0;
 let submissionId = '';
 let error = '';
 let hostReady = false;
-let reportedReady = false;
+let reportedMode = null;
+let hostMode = 'unknown';
 const requestedMode = document.documentElement.dataset.presentation;
 const seenInput = new Set();
 const sizes = { pen: 5, eraser: 32 };
@@ -84,6 +85,9 @@ function fitPaper() {
 }
 
 function applyHostContext(context) {
+  // A fullscreen request doesn't tell us how the host actually presented it.
+  const display = context?.displayMode ?? window.openai?.displayMode;
+  if (display === 'inline' || display === 'fullscreen') hostMode = display;
   if (context?.platform === 'mobile') mobile = true;
   if (inline) {
     const max = context?.containerDimensions?.maxHeight;
@@ -190,7 +194,7 @@ function noteInput(kind, label) {
   if (label) byId('input-status').textContent = label;
   if (!hostReady || !boundSession || seenInput.has(kind)) return;
   seenInput.add(kind);
-  void tool('board_status', { inputProbe: kind, presentation: requestedMode, session_id: boundSession }).catch(() => seenInput.delete(kind));
+  void tool('board_status', { inputProbe: kind, presentation: hostMode, session_id: boundSession }).catch(() => seenInput.delete(kind));
 }
 
 function draftStorageKey(id, sessionId) {
@@ -259,6 +263,7 @@ function updateControls() {
   const receiver = split && inline && !mobile;
   const editable = ready && !receiver && !saving && !settingMode;
   main.classList.toggle('receiver', receiver);
+  main.classList.toggle('solo', ready && !split);
   byId('desktop-status').hidden = !receiver;
   main.querySelector('header').hidden = receiver;
   byId('workspace').hidden = !ready || receiver;
@@ -494,8 +499,10 @@ async function poll() {
     if (!boundSession) { setTimeout(poll, 500); return; }
     const bindingAtRequest = boundSession;
     const sessionAtRequest = session;
-    const board = await tool('board_status', { session_id: boundSession, ...(!reportedReady ? { ready: true, presentation: requestedMode } : {}) });
-    reportedReady = true;
+    const presentation = hostMode;
+    const board = await tool('board_status', { session_id: boundSession,
+      ...(reportedMode !== presentation ? { ready: true, presentation } : {}) });
+    reportedMode = presentation;
     hostReady = true;
     if (!saving && !settingMode && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
       const incoming = board.exercise;

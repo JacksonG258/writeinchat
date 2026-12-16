@@ -1,8 +1,9 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const soloFullUri = 'ui://widget/ink-practice-solo-b-v3.html';
-const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v3-legacy.html';
+const soloFullUri = 'ui://widget/ink-practice-solo-b-v4.html';
+const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v4-legacy.html';
 const soloFullResources = new Set([soloFullUri, soloFullLegacy,
+  'ui://widget/ink-practice-solo-b-v3.html', 'ui://widget/ink-practice-solo-b-v3-legacy.html',
   'ui://widget/ink-practice-solo-b-v2.html', 'ui://widget/ink-practice-solo-b-v2-legacy.html',
   'ui://widget/ink-practice-solo-b-v1.html', 'ui://widget/ink-practice-solo-b-v1-legacy.html']);
 const soloInlineUri = 'ui://widget/ink-practice-solo-a-v2.html';
@@ -118,7 +119,7 @@ const tools = [
   },
   {
     name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'For 内嵌 or inline use open_solo_inline_board instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
+    description: 'For 仅 iPad 直开 or 直接打开仅 iPad 全屏答题板, call this tool directly in the original conversation, without begin_practice or an expandable card. For 内嵌 or inline use open_solo_inline_board instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloFullUri, visibility: ['model','app'] },
@@ -137,7 +138,7 @@ const tools = [
   },
   {
     name: 'open_fullscreen_board', title: '打开全屏答题板', inputSchema: sessionSchema,
-    description: 'For explicit iPad-only requests use open_solo_board instead. Open the full-screen handwriting board on the writing device when the user explicitly requests it. Never ask the student to enter or copy a code. Keep session IDs internal. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The 使用方式 button inside the board lets the student choose or switch between 仅 iPad and iPad＋显示屏. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
+    description: 'Never use this expandable surface for 仅 iPad, 直开 or 原生聊天 requests. Use open_solo_board directly for them. Open the full-screen handwriting board on the writing device when the user explicitly requests it. Never ask the student to enter or copy a code. Keep session IDs internal. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The 使用方式 button inside the board lets the student choose or switch between 仅 iPad and iPad＋显示屏. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },

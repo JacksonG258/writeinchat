@@ -88,12 +88,15 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.match(prod.text, /availableDisplayModes: \[requestedMode\]/);
       assert.match(prod.text, /new ResizeObserver\(fitPaper\)/);
       assert.match(prod.text, /id="switch-view"/);
+      assert.match(prod.text, /const presentation = hostMode/);
+      assert.match(prod.text, /data-presentation="fullscreen"\] main\.solo/);
+      assert.match(prod.text, /classList\.toggle\('solo', ready && !split\)/);
       const card = await read(inlineBoards[index]);
       assert.equal(card.mimeType, prod.mimeType);
       assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
       assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
-      for (const prior of ['b-v1', 'b-v2']) {
-        assert.equal((await read(uri.replace('b-v3', prior))).text, prod.text);
+      for (const prior of ['b-v1', 'b-v2', 'b-v3']) {
+        assert.equal((await read(uri.replace('b-v4', prior))).text, prod.text);
       }
       assert.equal((await read(inlineBoards[index].replace('a-v2', 'a-v1'))).text, card.text);
       assert.match(prod.text, /id="mode-toggle"[^>]*>使用方式/);
@@ -160,6 +163,13 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.match(inlineResource.text, /data-presentation="inline"/);
   const start = registered.tools.find(tool => tool.name === 'begin_practice');
   const startWidget = (await rpc('resources/read', { uri: start._meta.ui.resourceUri })).result.contents[0];
+  for (const card of [startWidget, fullscreenResource]) {
+    assert.match(card.text, /id="direct-solo" hidden>仅 iPad 直开/);
+    assert.match(card.text, /id="direct-send">发送并打开/);
+    assert.match(card.text, /button.dataset.mode === 'solo' && canLaunchDirect\(\)/);
+    assert.match(card.text, /await sendReviewPrompt\(directText, true\)/);
+    assert.match(card.text, /mobile && requiresBinding && !comparison && !directFullscreen/);
+  }
   assert.match(startWidget.text, /data-chat-bound="true" data-start="true"/);
   const receiptUri = registered.tools.find(tool => tool.name === 'publish_question')._meta.ui.resourceUri;
   const receipt = (await rpc('resources/read', {uri: receiptUri})).result.contents[0];

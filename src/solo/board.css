@@ -21,6 +21,11 @@ main {
     max(8px, env(safe-area-inset-bottom), var(--bottom, 0px))
     max(var(--edge), env(safe-area-inset-left), var(--left, 0px));
 }
+/* Touch capture belongs only to the paper. Leave the bottom edge of solo
+   fullscreen outside it for the host's native chat gestures. */
+:root[data-presentation="fullscreen"] main.solo {
+  padding-bottom: max(56px, min(76px, 8dvh), env(safe-area-inset-bottom), var(--bottom, 0px));
+}
 /* The chat card reports intrinsic height. Using iframe vh here creates a resize loop. */
 :root[data-presentation="inline"] main {
   height: min(var(--inline-limit, 1000px), max(480px, calc(91vw + 144px)));
