@@ -1,5 +1,9 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
+const soloFullUri = 'ui://widget/ink-practice-solo-b-v1.html';
+const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v1-legacy.html';
+const soloFullResources = new Set([soloFullUri, soloFullLegacy]);
+// Preserve old messages and the sync.6 comparison card.
 const soloUri = 'ui://widget/ink-practice-solo-v22-sync6.html';
 const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';
 const soloCards = new Set([soloUri, soloLegacy]);
@@ -76,6 +80,14 @@ const resources = [
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' },
 } : boardMetadata }));
 
+for (const uri of soloFullResources) {
+  resources.push({
+    ...boardResource, uri, name: '仅 iPad · 手写答题板',
+    mimeType: uri === soloFullLegacy ? 'text/html+skybridge' : boardResource.mimeType,
+    _meta: { ...boardMetadata, 'openai/ui': { availableDisplayModes: ['fullscreen'] } },
+  });
+}
+
 const event = {
   name: eventName,
   title: '答卷已交卷',
@@ -98,10 +110,14 @@ const tools = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
-    name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: sessionSchema,
-    description: 'Only on an explicit user request to open or switch to 仅 iPad (iPad only, native chat history on the handwriting board), show this inline card in the original conversation. Tell the student to tap 展开全屏 on the 仅 iPad card. Reuse the current practice. If none, call begin_practice first. Keep the original conversation and native ChatGPT composer in fullscreen. ChatGPT controls the chat sheet presentation. Never promise a particular sheet size, position or gesture. Never call for iPad＋显示屏, ordinary questions, feedback, or desktop viewing. Never expose internal IDs or codes.',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    _meta: { ui: { resourceUri: soloUri }, 'openai/outputTemplate': soloLegacy },
+    name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: { ...sessionSchema, required: [] },
+    description: 'When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: {
+      ui: { resourceUri: soloFullUri, visibility: ['model','app'] },
+      'openai/outputTemplate': soloFullLegacy,
+      'openai/ui': { entrypoints: [{ type: 'global' }] },
+    },
   },
   {
     name: 'open_fullscreen_board', title: '打开全屏答题板', inputSchema: sessionSchema,
@@ -522,16 +538,32 @@ async function callTool(db, owner, name, args, ctx, meta) {
   }
   if (name === 'open_fullscreen_board' || name === 'open_inline_board' || name === 'open_solo_board') {
     const thread = await hostConversation(meta);
+    if (name === 'open_solo_board' && args.session_id === undefined) {
+      // Global launches can have no arguments. Never fall back to a different
+      // conversation or silently take over the most recent two-device session.
+      const current = thread && await sql(db, `SELECT id,display_mode FROM sessions
+        WHERE owner=? AND host_conversation=? AND created>0 ORDER BY created DESC,rowid DESC LIMIT 1`, owner, thread).first();
+      if (!current || current.display_mode === 'split') {
+        const id = crypto.randomUUID();
+        await sql(db, "INSERT INTO sessions (id,owner,created,host_conversation,display_mode) VALUES (?,?,?,?,'solo')",
+          id, owner, Date.now(), thread).run();
+        return dataContent({ session_id: id, bound_session: id });
+      }
+      args.session_id = current.id;
+    }
     if (!args.session_id && name === 'open_inline_board') {
       const practice = thread && await sql(db, 'SELECT id FROM sessions WHERE owner=? AND host_conversation=? ORDER BY created DESC,rowid DESC LIMIT 1',
         owner, thread).first();
       args.session_id = practice?.id;
     }
-    const practice = validateId(args.session_id) && await sql(db, 'SELECT id,host_conversation FROM sessions WHERE id=? AND owner=?', args.session_id, owner).first();
+    const practice = validateId(args.session_id) && await sql(db, 'SELECT id,host_conversation,created FROM sessions WHERE id=? AND owner=?', args.session_id, owner).first();
     if (!practice || (thread && practice.host_conversation && thread !== practice.host_conversation)) {
       return { ...toolContent('找不到这条对话的练习。'), isError: true };
     }
     if (name === 'open_solo_board') {
+      if (practice.created === 0) {
+        return { ...toolContent('此编号属于对比测试。请用空参数重新打开正式的仅 iPad 答题板。'), isError: true };
+      }
       await sql(db, "UPDATE sessions SET display_mode='solo' WHERE id=? AND owner=?", practice.id, owner).run();
       return dataContent({ session_id: args.session_id, bound_session: args.session_id });
     }
@@ -637,15 +669,18 @@ async function dispatch(env, owner, method, params, ctx) {
       // Known desktop readers of historical messages stay inline.
       const hint = String(params._meta?.['openai/userAgent'] ?? '');
       const desktop = /Windows NT|X11|CrOS|Macintosh/i.test(hint) && !/iPad|iPhone|Mobile\//i.test(hint);
+      if (soloFullResources.has(params.uri) && !desktop) {
+        return { contents: [{ ...resource, text: soloFullHtml }], ...privateCache };
+      }
       const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
-      const bound = chatBoundResources.has(params.uri);
+      const bound = chatBoundResources.has(params.uri) || soloFullResources.has(params.uri);
       const text = diagnostic ? diagnosticHtml : [questionUri, questionLegacy].includes(params.uri) ? receiptHtml : boardHtml
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)
         .replace('data-chat-bound="false"', `data-chat-bound="${bound}"`);
-      const metadata = solo && desktop ? boardMetadata : resource._meta;
+      const metadata = (solo || soloFullResources.has(params.uri)) && desktop ? boardMetadata : resource._meta;
       return { contents: [{ ...resource, _meta: metadata, text }], ...privateCache };
     }
     case 'events/list': return { events: [event] };

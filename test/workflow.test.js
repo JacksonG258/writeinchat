@@ -69,11 +69,34 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.ok(resource.contents[0]._meta['openai/ui'].availableDisplayModes.includes('fullscreen'));
   const soloTool = registered.tools.find(t => t.name === 'open_solo_board');
   assert.doesNotMatch(JSON.stringify(registered), /board_history|board_question|save_board_reply/);
-  const soloCards = [soloTool._meta.ui.resourceUri, soloTool._meta['openai/outputTemplate']];
+  const soloCards = ['ui://widget/ink-practice-solo-v22-sync6.html','ui://widget/ink-practice-solo-v22-sync6-legacy.html'];
+  const live = [soloTool._meta.ui.resourceUri, soloTool._meta['openai/outputTemplate']];
+  await t.test('live solo opens like B and can review in the active conversation', async () => {
+    const b = registered.tools.find(t => t.name === 'ipad_test_b');
+    assert.deepEqual(soloTool._meta['openai/ui'], b._meta['openai/ui']);
+    assert.deepEqual(soloTool.inputSchema.required, []);
+    for (const [index, uri] of live.entries()) {
+      const ref = index ? b._meta['openai/outputTemplate'] : b._meta.ui.resourceUri;
+      const read = async (uri, agent='iPad') => (await rpc('resources/read', {uri,_meta:{'openai/userAgent':agent}})).result.contents[0];
+      const prod = await read(uri), original = await read(ref);
+      assert.deepEqual(prod._meta, original._meta);
+      assert.equal(prod.mimeType, original.mimeType);
+      assert.deepEqual(prod._meta['openai/ui'].availableDisplayModes, ['fullscreen']);
+      assert.equal(prod.text.split('<script>')[0], original.text.split('<script>')[0]);
+      assert.equal(prod.text.slice(prod.text.indexOf('async function connect()')),original.text.slice(original.text.indexOf('async function connect()')));
+      assert.match(prod.text, /session.mode === 'solo' && boundSession === sessionId/);
+      assert.match(prod.text, /target: 'active'/);
+      assert.doesNotMatch(prod.text, /request-display-mode|requestModal|id="expand"|<textarea/);
+      assert.doesNotThrow(() => new Function(prod.text.match(/<script>([\s\S]+)<\/script>/)[1]));
+      const desktop = await read(uri,'Windows NT 10.0');
+      assert.equal( desktop._meta['openai/ui'].preferredDisplayMode, 'inline');
+      assert.match(desktop.text, /data-presentation="inline" data-chat-bound="true"/);
+    }
+  });
   const soloUris = ['native','chat','sync5'].flatMap(version => ['', '-legacy'].map(suffix =>
       `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`));
   for (const item of listedResources.resources) {
-    if (item.uri.startsWith('ui://widget/ink-test-')) {
+    if (live.includes(item.uri) || item.uri.startsWith('ui://widget/ink-test-')) {
       assert.deepEqual(item._meta['openai/ui'].availableDisplayModes,
         [item.uri.includes('ink-test-a-') ? 'inline' : 'fullscreen']);
       continue;
@@ -162,6 +185,22 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(soloLaunch.bound_session, bound.session_id);
   assert.equal(soloLaunch.opened_at, undefined);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
+  await t.test('solo reopens real questions in the same conversation and keeps test data separate', async () => {
+    const first = (await inThread('open_solo_board', {}, 'live')).structuredContent;
+    assert.equal(first.session_id, first.bound_session);
+    assert.equal((await call('board_status', {session_id:first.session_id})).structuredContent.exercise, null);
+    const question = '求导 f(x) = x²';
+    await call('publish_question', { session_id:first.session_id, question });
+    const again = (await inThread('open_solo_board', {}, 'live')).structuredContent;
+    assert.equal(first.bound_session, again.bound_session);
+    assert.equal((await call('board_status', {session_id:again.bound_session})).structuredContent.exercise.question, question);
+    const trial = (await call('ipad_test_b', {})).structuredContent;
+    assert.equal((await call('open_solo_board', {session_id:trial.bound_session})).isError,true);
+    await call('set_practice_mode', {session_id:first.session_id,mode:'split'});
+    const independent = (await inThread('open_solo_board', {}, 'live')).structuredContent;
+    assert.notEqual(independent.bound_session, first.bound_session);
+    assert.equal((await call('board_status', {session_id:first.session_id})).structuredContent.session.mode,'split');
+  });
   const { session_id } = (await call('begin_practice')).structuredContent;
   const question = '解方程 2x + 3 = 9，并写出每一步。';
   const { exercise_id, auto_review, board_url } = (await call('publish_question', { session_id, question })).structuredContent;
@@ -284,7 +323,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       const descriptor = registered.tools.find(tool => tool.name === name);
       assert.deepEqual(descriptor.inputSchema.properties, {});
       assert.equal(descriptor._meta['openai/ui']?.entrypoints?.[0].type, key === 'b' ? 'global' : undefined);
-      if (key === 'c') assert.equal(descriptor._meta.ui.resourceUri, soloTool._meta.ui.resourceUri);
+      if (key === 'c') assert.equal(descriptor._meta.ui.resourceUri, soloCards[0]);
       for (const uri of [descriptor._meta.ui.resourceUri, descriptor._meta['openai/outputTemplate']]) {
         const page = (await rpc('resources/read', {uri})).result.contents[0];
         const mode = key === 'b' ? 'fullscreen' : 'inline';
