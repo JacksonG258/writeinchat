@@ -18,15 +18,24 @@ const isolated = oldScript
   .replace('{ inputProbe: kind, presentation }', '{ inputProbe: kind, presentation, session_id: boundSession }');
 const comparisonHtml = oldHtml.replace('/* BOARD_CSS */', () => oldCss)
   .replace('/* BOARD_JS */', () => isolated);
+const [mark, style, palette, controls] = await Promise.all(
+  ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js'].map(file => readFile(file, 'utf8')),
+);
 const withBridge = html => html.replace('/* BRIDGE_JS */', () => bridge);
 const [soloTemplate, soloCss, soloJs] = await Promise.all(
   ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
 );
-const soloHtml = withBridge(soloTemplate).replace('/* BOARD_CSS */', () => soloCss)
-  .replace('/* BOARD_JS */', () => soloJs);
+function renderBoard(html, layout, logic) {
+  return withBridge(html)
+    .replace('<!-- MARK -->', () => mark.trim())
+    .replace('<!-- SMALL_MARK -->', () => mark.trim().replaceAll('sky', 'smallsky'))
+    .replace('<!-- PALETTE -->', () => palette)
+    .replace('/* BOARD_CSS */', () => style + '\n' + layout)
+    .replace('/* BOARD_JS */', () => logic.replace('/* PALETTE_JS */', () => controls));
+}
+const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);
 const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript);
-const board = withBridge(template).replace('/* BOARD_CSS */', () => css)
-  .replace('/* BOARD_JS */', () => script);
+const board = renderBoard(template, css, script);
 
 await mkdir('dist/server', { recursive: true });
 await mkdir('dist/.openai', { recursive: true });

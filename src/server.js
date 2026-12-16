@@ -1,14 +1,16 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const soloFullUri = 'ui://widget/ink-practice-solo-b-v4.html';
-const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v4-legacy.html';
+const soloFullUri = 'ui://widget/ink-practice-solo-b-v5.html';
+const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v5-legacy.html';
 const soloFullResources = new Set([soloFullUri, soloFullLegacy,
+  'ui://widget/ink-practice-solo-b-v4.html', 'ui://widget/ink-practice-solo-b-v4-legacy.html',
   'ui://widget/ink-practice-solo-b-v3.html', 'ui://widget/ink-practice-solo-b-v3-legacy.html',
   'ui://widget/ink-practice-solo-b-v2.html', 'ui://widget/ink-practice-solo-b-v2-legacy.html',
   'ui://widget/ink-practice-solo-b-v1.html', 'ui://widget/ink-practice-solo-b-v1-legacy.html']);
-const soloInlineUri = 'ui://widget/ink-practice-solo-a-v2.html';
-const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v2-legacy.html';
+const soloInlineUri = 'ui://widget/ink-practice-solo-a-v3.html';
+const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v3-legacy.html';
 const soloInlineResources = new Set([soloInlineUri, soloInlineLegacy,
+  'ui://widget/ink-practice-solo-a-v2.html', 'ui://widget/ink-practice-solo-a-v2-legacy.html',
   'ui://widget/ink-practice-solo-a-v1.html', 'ui://widget/ink-practice-solo-a-v1-legacy.html']);
 // Preserve old messages and the sync.6 comparison card.
 const soloUri = 'ui://widget/ink-practice-solo-v22-sync6.html';
@@ -16,10 +18,10 @@ const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';
 const soloCards = new Set([soloUri, soloLegacy]);
 const soloResources = new Set([...soloCards, ...['native', 'chat', 'sync5'].flatMap(version =>
   ['', '-legacy'].map(suffix => `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`))]);
-const launchUri = 'ui://widget/ink-practice-open-v22-sync6.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-sync6-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-sync6.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-sync6-legacy.html';
+const launchUri = 'ui://widget/ink-practice-open-v22-ui1.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-ui1-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-ui1.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-ui1-legacy.html';
 const resourceUri = 'ui://widget/ink-practice-board-v22.html';
 const legacyResourceUri = 'ui://widget/ink-practice-board-v22-legacy.html';
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
@@ -28,7 +30,7 @@ const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.htm
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5'].flatMap(version => ['', '-legacy'].map(suffix =>
+const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5', 'sync6'].flatMap(version => ['', '-legacy'].map(suffix =>
   `ui://widget/ink-practice-${type}-v22-${version}${suffix}.html`)));
 const chatBoundResources = new Set([...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';

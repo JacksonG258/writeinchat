@@ -70,7 +70,7 @@ function fitPaper() {
     ink.setTransform(pixelWidth / logicalWidth, 0, 0, pixelHeight / logicalHeight, 0, 0);
     redraw();
   }
-  paper.style.setProperty('--grid', width / 20 + 'px');
+  paperScroll.style.setProperty('--grid', width / Math.max(10, Math.round(width / 32)) + 'px');
   if (previousWidth && previousWidth !== width) paperScroll.scrollTop = top * width / previousWidth;
   previousWidth = width;
   if (!inline) {
@@ -143,13 +143,22 @@ function showPicker(open) {
   picker.hidden = !open;
   modeToggle.setAttribute('aria-expanded', String(open));
   byId('mode-status').textContent = '';
-  if (open) byId('views').open = false;
+  if (open) {
+    byId('views').open = false;
+    revealPanel(picker);
+  }
 }
 
+byId('views').addEventListener('toggle', () => {
+  if (!byId('views').open) return;
+  showPicker(false);
+  revealPanel(byId('views').querySelector('.switcher'));
+});
 modeToggle.addEventListener('click', () => {
   if (!active) showPicker(picker.hidden);
 });
 document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') byId('views').open = false;
   if (event.key === 'Escape' && !picker.hidden) {
     showPicker(false);
     modeToggle.focus();
@@ -281,6 +290,10 @@ function updateControls() {
   byId('pen').disabled = byId('eraser').disabled = !editable;
   byId('pen').setAttribute('aria-pressed', String(mode === 'pen'));
   byId('eraser').setAttribute('aria-pressed', String(mode === 'eraser'));
+  byId('redo').disabled = !editable || !future.length;
+  byId('pen-size').disabled = byId('eraser-size').disabled = !editable;
+  main.classList.toggle('connected', hostReady && !!session?.mode);
+  byId('status').dataset.error = String(Boolean(error));
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
@@ -291,8 +304,9 @@ function updateControls() {
 }
 
 function startStroke(source, id, sample) {
-  if (!boundPractice() || saving || settingMode || active) return false;
-  scroll = null;
+  if (!boundPractice() || saving || settingMode || active || grab) return false;
+  haltPan();
+  future.length = 0;
   submissionId = '';
   const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
   active = { source, id, stroke };
@@ -316,15 +330,7 @@ function finishStroke() {
   updateControls();
 }
 
-function startScroll(source, id, event) {
-  if (active || scroll) return false;
-  scroll = { source, id, startY: event.clientY, startTop: paperScroll.scrollTop };
-  return true;
-}
-
-function moveScroll(event) {
-  paperScroll.scrollTop = scroll.startTop + scroll.startY - event.clientY;
-}
+/* PALETTE_JS */
 
 paper.addEventListener('pointerdown', (event) => {
   let started;
@@ -361,7 +367,7 @@ window.addEventListener('pointermove', (event) => {
 for (const eventType of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   window.addEventListener(eventType, (event) => {
     if (active?.source === 'pointer' && active.id === event.pointerId) finishStroke();
-    if (scroll?.source === 'pointer' && scroll.id === event.pointerId) scroll = null;
+    if (scroll?.source === 'pointer' && scroll.id === event.pointerId) releaseScroll(eventType !== 'pointerup');
   });
 }
 
@@ -394,25 +400,9 @@ for (const eventType of ['touchend', 'touchcancel']) {
     const gesture = active ?? scroll;
     if (gesture?.source !== 'touch' || !Array.from(event.changedTouches).some(item => item.identifier === gesture.id)) return;
     if (active) finishStroke();
-    else scroll = null;
+    else releaseScroll(eventType !== 'touchend');
   });
 }
-
-for (const name of ['pen', 'eraser']) {
-  byId(name).addEventListener('click', () => { noteInput('toolbar'); mode = name; updateControls(); });
-  const slider = byId(`${name}-size`);
-  slider.addEventListener('input', () => {
-    sizes[name] = Number(slider.value);
-    byId(`${name}-value`).value = slider.value;
-  });
-}
-byId('undo').addEventListener('click', () => {
-  strokes.pop();
-  submissionId = '';
-  redraw();
-  saveDraft();
-  updateControls();
-});
 
 function imageForSubmission() {
   const exported = document.createElement('canvas');
@@ -479,6 +469,8 @@ byId('submit').addEventListener('click', async () => {
       session_id: sessionId, exercise_id: exerciseId, submission_id: submissionId, in_chat: inChat, ...imageForSubmission(),
     });
     if (!result.accepted) throw new Error('未确认保存，笔迹已保留。');
+    haltPan();
+    future.length = 0;
     strokes = [];
     submissionId = '';
     paperScroll.scrollTop = 0;
@@ -515,7 +507,8 @@ async function poll() {
       exercise = incoming;
       if (changed) {
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
-        scroll = null;
+        haltPan();
+        future.length = 0;
         paperScroll.scrollTop = 0;
         error = '';
         feedback = '';
@@ -552,6 +545,8 @@ async function poll() {
 
 window.addEventListener('storage', (event) => {
   if (active || saving || !session || event.key !== draftStorageKey(exercise?.id ?? scratchId, session.id)) return;
+  haltPan();
+  future.length = 0;
   ({ strokes, submissionId } = restoreDraft(exercise?.id, session.id));
   redraw();
   fitPaper();

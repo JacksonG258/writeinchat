@@ -95,10 +95,12 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.equal(card.mimeType, prod.mimeType);
       assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
       assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
-      for (const prior of ['b-v1', 'b-v2', 'b-v3']) {
-        assert.equal((await read(uri.replace('b-v4', prior))).text, prod.text);
+      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4']) {
+        assert.equal((await read(uri.replace('b-v5', prior))).text, prod.text);
       }
-      assert.equal((await read(inlineBoards[index].replace('a-v2', 'a-v1'))).text, card.text);
+      for (const prior of ['a-v1','a-v2']) {
+        assert.equal((await read(inlineBoards[index].replace('a-v3', prior))).text, card.text);
+      }
       assert.match(prod.text, /id="mode-toggle"[^>]*>使用方式/);
       assert.match(prod.text, /data-mode="solo"/);
       assert.match(prod.text, /data-mode="split"/);
@@ -159,6 +161,17 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.match(fullscreenResource.text, /id="mode-toggle"[^>]*>使用方式/);
   const fullscreenLegacy = (await rpc('resources/read', { uri: fullscreenTool._meta['openai/outputTemplate'] })).result.contents[0];
   assert.equal(fullscreenLegacy.text, fullscreenResource.text);
+  for (const uri of [...live,...inlineBoards,fullscreenTool._meta.ui.resourceUri]) {
+    const {text} = (await rpc('resources/read', {uri})).result.contents[0];
+    for (const id of ['pen','eraser','undo','redo','grip','pen-size','eraser-size','mode-toggle','submit','ink']) {
+      assert.equal(text.split('id="' + id + '"').length, 2, uri + ' needs a unique ' + id);
+    }
+    for (const preference of ['reduced-motion','reduced-transparency','contrast','color-scheme']) {
+      assert.ok(text.includes('prefers-' + preference));
+    }
+    assert.doesNotMatch(text, /PALETTE_JS|<!-- PALETTE -->/);
+    assert.doesNotThrow(() => new Function(text.match(/<script>([\s\S]+)<\/script>/)[1]));
+  }
   const inlineResource = (await rpc('resources/read', { uri: 'ui://widget/ink-practice-board-inline-v20.html' })).result.contents[0];
   assert.match(inlineResource.text, /data-presentation="inline"/);
   const start = registered.tools.find(tool => tool.name === 'begin_practice');

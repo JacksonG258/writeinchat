@@ -1,0 +1,45 @@
+<div class="palette" role="group" aria-label="书写工具">
+  <button class="grip" id="grip" type="button" title="拖动工具栏，或轻点切换位置" aria-label="将工具栏移到底部"></button>
+  <div class="instruments">
+    <button type="button" id="pen" aria-label="笔" aria-pressed="true" title="笔">
+      <svg class="implement" viewBox="0 0 26 60" aria-hidden="true">
+        <defs>
+          <linearGradient id="barrel"><stop stop-color="#132951"/><stop offset=".14" stop-color="#1b4488"/><stop offset=".36" stop-color="#417add"/><stop offset=".61" stop-color="#215cc2"/><stop offset=".88" stop-color="#143776"/><stop offset="1" stop-color="#102757"/></linearGradient>
+          <linearGradient id="metal"><stop stop-color="#8692a6"/><stop offset=".24" stop-color="#f6f9ff"/><stop offset=".5" stop-color="#d9e1ec"/><stop offset=".83" stop-color="#98a5b8"/><stop offset="1" stop-color="#d0d8e2"/></linearGradient>
+        </defs>
+        <path d="M11.6 6 12 1Q13-1 14 1l.4 5" fill="#112249"/>
+        <path d="m4 25 7-20q2-2 4 0l7 20" fill="url(#metal)" stroke="#5b6c87" stroke-width=".45"/>
+        <path d="M4 24q9-2 18 0v36H4Z" fill="url(#barrel)"/>
+        <path d="M4 27h18v2H4zM4 32h18v1H4Z" fill="url(#metal)"/>
+        <path d="M9 35v25" stroke="#fff" stroke-opacity=".25"/>
+      </svg><span>笔</span>
+    </button>
+    <button type="button" id="eraser" aria-label="橡皮" aria-pressed="false" title="橡皮">
+      <svg class="implement" viewBox="0 0 26 60" aria-hidden="true">
+        <defs>
+          <linearGradient id="rubber"><stop stop-color="#e9868d"/><stop offset=".3" stop-color="#ffc3bb"/><stop offset=".8" stop-color="#ff928b"/><stop offset="1" stop-color="#d96873"/></linearGradient>
+          <linearGradient id="sleeve"><stop stop-color="#a4aebe"/><stop offset=".2" stop-color="#f6f6fa"/><stop offset=".5" stop-color="#fff"/><stop offset=".94" stop-color="#b2becb"/><stop offset="1" stop-color="#929db1"/></linearGradient>
+        </defs>
+        <path d="M2 32V16Q2 11 7 11h12q5 0 5 5v16" fill="url(#rubber)" stroke="#bf5b6c" stroke-width=".45"/>
+        <path d="M5 14q1-2 4-2h9" stroke="white" opacity=".6" fill="none"/>
+        <path d="M1.5 60V29q0-2 2-2h19q2 0 2 2v31" fill="url(#sleeve)" stroke="#8693a8" stroke-width=".5"/>
+        <path d="M2 31h22m-22 3h22" stroke="#8292a3" opacity=".65"/>
+      </svg><span>橡皮</span>
+    </button>
+  </div>
+  <div class="widths">
+    <label class="stroke-control" data-size="pen">
+      <span class="weight">粗细</span><input aria-label="笔粗细" type="range" id="pen-size" min="2" max="22" value="5">
+      <i aria-hidden="true"></i><output id="pen-value" for="pen-size">5</output>
+    </label>
+    <label class="stroke-control" data-size="eraser" hidden>
+      <span class="weight">大小</span><input aria-label="橡皮大小" type="range" id="eraser-size" min="12" max="100" value="32">
+      <i aria-hidden="true"></i><output id="eraser-value" for="eraser-size">32</output>
+    </label>
+  </div>
+  <div class="history">
+    <button title="撤销" type="button" aria-label="撤销" id="undo" disabled><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4-6 5.5L9 15M4 9.5h10c8 0 8 10.5 0 10.5H9"/></svg></button>
+    <button title="重做" type="button" aria-label="重做" id="redo" disabled><svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6 5.5L15 15m5-5.5H10c-8 0-8 10.5 0 10.5h5"/></svg></button>
+  </div>
+  <span class="sr-only" id="input-status">笔写字，手指滚动</span>
+</div>

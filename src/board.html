@@ -9,6 +9,7 @@
 <body>
   <section id="summary-wrap">
   <div id="summary">
+    <!-- SMALL_MARK -->
     <span id="summary-text" role="status">手写练习</span>
     <button type="button" id="direct-solo" hidden>仅 iPad 直开</button>
     <button type="button" id="expand" hidden>打开全屏答题板</button>
@@ -23,17 +24,22 @@
   <main hidden>
     <header>
       <div class="bar">
-        <h1>手写答题板</h1>
+        <h1><!-- MARK -->手写答题板</h1>
         <div class="bar-actions">
+          <span id="connection" role="status">正在连接</span>
           <button type="button" id="question-toggle" aria-controls="question" aria-expanded="false" hidden>显示题目</button>
           <button type="button" id="direct-again" hidden>仅 iPad 直开</button>
           <button type="button" id="mode-toggle" aria-controls="mode-picker" aria-expanded="false" hidden>使用方式</button>
-          <span id="connection" role="status">正在连接</span>
+          <button type="button" id="submit" disabled>交卷</button>
         </div>
       </div>
-      <p id="question" aria-live="polite">正在连接这条对话的练习。</p>
+      <div class="question-row">
+        <span class="question-label"><svg class="symbol" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6q-4-3-10-1v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>题目</span>
+        <p id="question" aria-live="polite">正在加载题目…</p>
+      </div>
+      <div class="feedback"><p id="status" role="status"></p><button type="button" id="review-retry" hidden>请求点评</button></div>
     </header>
-    <section id="mode-picker" aria-label="选择使用方式" hidden>
+    <section class="device-page" id="mode-picker" aria-label="选择使用方式" hidden>
       <h2>选择使用方式</h2>
       <div class="mode-options">
         <button type="button" data-mode="split" aria-pressed="false"><strong>iPad＋显示屏</strong><span>iPad 全屏手写，电脑看题和点评</span></button>
@@ -42,24 +48,10 @@
       <p id="mode-status" role="status"></p>
     </section>
     <section id="workspace" aria-label="答题区" hidden>
-      <div class="tools" aria-label="书写工具">
-        <button type="button" id="pen" aria-pressed="true">笔</button>
-        <button type="button" id="eraser" aria-pressed="false">橡皮</button>
-        <button type="button" id="undo" disabled>撤销</button>
-        <span id="input-status" role="status">笔写字，手指滚动</span>
-      </div>
-      <div class="sizes">
-        <label>笔粗细 <output id="pen-value" for="pen-size">5</output><input type="range" id="pen-size" min="2" max="22" value="5"></label>
-        <label>橡皮大小 <output id="eraser-value" for="eraser-size">32</output><input type="range" id="eraser-size" min="12" max="100" value="32"></label>
-      </div>
+      <!-- PALETTE -->
       <div class="paper" id="paper-scroll" aria-label="可上下滚动的方格纸">
         <canvas id="ink" width="1200" height="1500" aria-label="用 Apple Pencil 在这里写下解题过程"></canvas>
       </div>
-      <footer>
-        <p id="status" role="status"></p>
-        <button type="button" id="review-retry" hidden>请求点评</button>
-        <button type="button" id="submit" disabled>交卷</button>
-      </footer>
     </section>
   </main>
   <script>/* BRIDGE_JS */

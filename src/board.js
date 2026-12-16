@@ -140,6 +140,10 @@ function updateControls() {
   byId('pen').disabled = byId('eraser').disabled = !editable;
   byId('pen').setAttribute('aria-pressed', String(mode === 'pen'));
   byId('eraser').setAttribute('aria-pressed', String(mode === 'eraser'));
+  byId('redo').disabled = !editable || !future.length;
+  byId('pen-size').disabled = byId('eraser-size').disabled = !editable;
+  main.classList.toggle('connected', hostReady && !!session?.mode);
+  byId('status').dataset.error = String(Boolean(error));
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
@@ -173,8 +177,9 @@ byId('question-toggle').addEventListener('click', () => {
 });
 
 function startStroke(source, id, sample) {
-  if (!session?.mode || saving || settingMode || active) return false;
-  scroll = null;
+  if (!session?.mode || saving || settingMode || active || grab) return false;
+  haltPan();
+  future.length = 0;
   submissionId = '';
   const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
   active = { source, id, stroke };
@@ -196,15 +201,7 @@ function finishStroke() {
   updateControls();
 }
 
-function startScroll(source, id, event) {
-  if (active || scroll) return false;
-  scroll = { source, id, startY: event.clientY, startTop: paperScroll.scrollTop };
-  return true;
-}
-
-function moveScroll(event) {
-  paperScroll.scrollTop = scroll.startTop + scroll.startY - event.clientY;
-}
+/* PALETTE_JS */
 
 paper.addEventListener('pointerdown', (event) => {
   let started;
@@ -241,7 +238,7 @@ window.addEventListener('pointermove', (event) => {
 for (const eventType of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   window.addEventListener(eventType, (event) => {
     if (active?.source === 'pointer' && active.id === event.pointerId) finishStroke();
-    if (scroll?.source === 'pointer' && scroll.id === event.pointerId) scroll = null;
+    if (scroll?.source === 'pointer' && scroll.id === event.pointerId) releaseScroll(eventType !== 'pointerup');
   });
 }
 
@@ -274,23 +271,16 @@ for (const eventType of ['touchend', 'touchcancel']) {
     const gesture = active ?? scroll;
     if (gesture?.source !== 'touch' || !Array.from(event.changedTouches).some(item => item.identifier === gesture.id)) return;
     if (active) finishStroke();
-    else scroll = null;
+    else releaseScroll(eventType !== 'touchend');
   });
 }
 
-for (const name of ['pen', 'eraser']) {
-  byId(name).addEventListener('click', () => { noteInput('toolbar'); mode = name; updateControls(); });
-  const slider = byId(`${name}-size`);
-  slider.addEventListener('input', () => {
-    sizes[name] = Number(slider.value);
-    byId(`${name}-value`).value = slider.value;
-  });
-}
 byId('mode-toggle').addEventListener('click', () => {
   if (active || byId('mode-toggle').disabled) return;
   modePickerOpen = !modePickerOpen;
   byId('mode-status').textContent = '';
   updateControls();
+  if (modePickerOpen) revealPanel(byId('mode-picker'));
   if (modePickerOpen) byId('mode-picker').querySelector('[aria-pressed="true"]')?.focus();
 });
 
@@ -320,14 +310,6 @@ for (const button of document.querySelectorAll('[data-mode]')) {
     }
   });
 }
-byId('undo').addEventListener('click', () => {
-  strokes.pop();
-  submissionId = '';
-  redraw();
-  saveDraft();
-  updateControls();
-});
-
 function imageForSubmission() {
   const exported = document.createElement('canvas');
   exported.width = paper.width;
@@ -412,6 +394,8 @@ byId('submit').addEventListener('click', async () => {
       session_id: sessionId, exercise_id: exerciseId, submission_id: submissionId, in_chat: inChat, ...imageForSubmission(),
     });
     if (!result.accepted) throw new Error('未确认保存，笔迹已保留。');
+    haltPan();
+    future.length = 0;
     strokes = [];
     submissionId = '';
     paperScroll.scrollTop = 0;
@@ -462,7 +446,8 @@ async function poll() {
       if (changedSession) modePickerOpen = false;
       if (changed) {
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
-        scroll = null;
+        haltPan();
+        future.length = 0;
         paperScroll.scrollTop = 0;
         error = '';
         feedback = '';
@@ -539,6 +524,7 @@ function previewDirect() {
     : directHelp;
   directSend.hidden = !canSend;
   directPrompt.hidden = false;
+  revealPanel(directPrompt);
 }
 byId('direct-solo').addEventListener('click', previewDirect);
 byId('direct-again').addEventListener('click', previewDirect);
