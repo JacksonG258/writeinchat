@@ -1,12 +1,14 @@
 const questionUri = 'ui://widget/ink-question-v22-sync2.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const soloFullUri = 'ui://widget/ink-practice-solo-b-v2.html';
-const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v2-legacy.html';
+const soloFullUri = 'ui://widget/ink-practice-solo-b-v3.html';
+const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v3-legacy.html';
 const soloFullResources = new Set([soloFullUri, soloFullLegacy,
+  'ui://widget/ink-practice-solo-b-v2.html', 'ui://widget/ink-practice-solo-b-v2-legacy.html',
   'ui://widget/ink-practice-solo-b-v1.html', 'ui://widget/ink-practice-solo-b-v1-legacy.html']);
-const soloInlineUri = 'ui://widget/ink-practice-solo-a-v1.html';
-const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v1-legacy.html';
-const soloInlineResources = new Set([soloInlineUri, soloInlineLegacy]);
+const soloInlineUri = 'ui://widget/ink-practice-solo-a-v2.html';
+const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v2-legacy.html';
+const soloInlineResources = new Set([soloInlineUri, soloInlineLegacy,
+  'ui://widget/ink-practice-solo-a-v1.html', 'ui://widget/ink-practice-solo-a-v1-legacy.html']);
 // Preserve old messages and the sync.6 comparison card.
 const soloUri = 'ui://widget/ink-practice-solo-v22-sync6.html';
 const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';

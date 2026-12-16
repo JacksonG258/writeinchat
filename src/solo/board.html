@@ -8,6 +8,7 @@
 </head>
 <body>
   <main>
+    <p id="desktop-status" role="status" hidden>手写练习 · 在 iPad 上作答</p>
     <header>
       <div class="bar">
         <h1>手写答题板</h1>
@@ -20,6 +21,19 @@
           </div>
         </details>
         <span id="connection" role="status">连接中</span>
+        <button type="button" id="question-toggle" hidden>显示题目</button>
+        <div class="device">
+          <button type="button" id="mode-toggle" aria-expanded="false" aria-controls="mode-picker">使用方式</button>
+          <div class="switcher" id="mode-picker" role="group" aria-label="选择使用方式" hidden>
+            <button type="button" data-mode="solo" aria-pressed="false">
+              <strong>仅 iPad</strong><span>在 iPad 上看题、手写和查看点评</span>
+            </button>
+            <button type="button" data-mode="split" aria-pressed="false">
+              <strong>iPad＋显示屏</strong><span>iPad 手写，电脑打开同一对话看题和点评</span>
+            </button>
+            <p id="mode-status" role="status"></p>
+          </div>
+        </div>
         <button type="button" id="submit" disabled>交卷</button>
       </div>
       <p id="question" aria-live="polite">正在加载题目…</p>

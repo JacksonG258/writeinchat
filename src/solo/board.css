@@ -51,7 +51,20 @@ svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width:
 #connection, #input-status, label, #status, .switcher p { font-size: 13px; color: #485f77; }
 #connection { margin-left: auto; }
 #submit, #switch-view { color: white; border: 0; background: var(--blue); min-width: 86px; }
-details { position: relative; }
+details, .device { position: relative; }
+#mode-toggle, #question-toggle { white-space: nowrap; }
+#mode-toggle { color: #124b88; border-color: #99b8da; }
+#mode-toggle[aria-expanded="true"] { background: #e0eeff; }
+#mode-picker { left: auto; right: 0; padding: 8px; }
+#mode-picker button { width: 100%; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; }
+#mode-picker button + button { margin-top: 6px; }
+#mode-picker span { font-weight: 400; font-size: 13px; line-height: 1.45; }
+#mode-picker [aria-pressed="true"] strong::after { content: "  ✓"; }
+#mode-status:empty { display: none; }
+#mode-picker #mode-status { margin: 6px; color: #943510; }
+:root[data-presentation="inline"] main.receiver { height: auto; }
+#desktop-status { font-size: 14px; color: #485f77; }
+
 summary { min-height: 38px; font-size: 14px; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ""; width: 6px; height: 6px; margin-top: -3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
@@ -104,8 +117,15 @@ canvas {
   label { max-width: none; }
   .tools button { flex: 1; padding: 6px; }
   #connection { display: none; }
-  #submit { margin-left: auto; min-width: 66px; }
+  #views { margin-right: auto; }
+  #question-toggle { margin-left: auto; }
+  #submit { min-width: 66px; }
+  #mode-picker { left: 50%; right: auto; }
   .switcher { position: fixed; left: 50%; transform: translateX(-50%); top: calc(55px + var(--top, 0px)); }
+}
+@media (max-width: 430px) {
+  h1 { display: none; }
+  #question-toggle { margin-left: 0; margin-right: auto; }
 }
 @media (max-width: 390px) {
   .bar { gap: 5px; }

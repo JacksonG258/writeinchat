@@ -15,6 +15,10 @@ let active = null;
 let scroll = null;
 let mode = 'pen';
 let saving = false;
+let settingMode = false;
+let questionVisible = false;
+let reviewId = null;
+let reviewDeadline = 0;
 let submissionId = '';
 let error = '';
 let hostReady = false;
@@ -127,7 +131,58 @@ byId('switch-view').addEventListener('click', async () => {
     byId('switch-info').textContent = '请在原对话发送「@手写答题板 打开仅 iPad ' + other + '答题板」。';
   } finally { byId('switch-view').disabled = false; }
 });
+const picker = byId('mode-picker');
+const modeToggle = byId('mode-toggle');
+const modeButtons = picker.querySelectorAll('[data-mode]');
+
+function showPicker(open) {
+  picker.hidden = !open;
+  modeToggle.setAttribute('aria-expanded', String(open));
+  byId('mode-status').textContent = '';
+  if (open) byId('views').open = false;
+}
+
+modeToggle.addEventListener('click', () => {
+  if (!active) showPicker(picker.hidden);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !picker.hidden) {
+    showPicker(false);
+    modeToggle.focus();
+  }
+});
+byId('question-toggle').addEventListener('click', () => {
+  questionVisible = !questionVisible;
+  updateControls();
+});
+for (const button of modeButtons) {
+  button.addEventListener('click', async () => {
+    if (button.disabled || !session || active || settingMode) return;
+    const id = session.id;
+    const next = button.dataset.mode;
+    if (next === session.mode) { showPicker(false); return; }
+    settingMode = true;
+    byId('mode-status').textContent = '';
+    updateControls();
+    try {
+      const result = await tool('set_practice_mode', { session_id: id, mode: next });
+      if (id !== boundSession || result.session?.id !== id || result.session.mode !== next) {
+        throw new Error('切换未确认，请重试。');
+      }
+      session = result.session;
+      questionVisible = false;
+      showPicker(false);
+    } catch (failure) {
+      byId('mode-status').textContent = failure.message;
+    } finally {
+      settingMode = false;
+      updateControls();
+    }
+  });
+}
+
 document.addEventListener('pointerdown', event => {
+  if (!picker.hidden && !modeToggle.contains(event.target) && !picker.contains(event.target)) showPicker(false);
   if (!byId('views').contains(event.target)) byId('views').open = false;
 });
 
@@ -194,24 +249,44 @@ function pointFrom(event) {
   };
 }
 
+function boundPractice() {
+  return session?.id === boundSession && ['solo', 'split'].includes(session?.mode);
+}
+
 function updateControls() {
-  const ready = session?.mode === 'solo' && session.id === boundSession;
-  const editable = ready && !saving;
-  byId('workspace').hidden = !ready;
+  const ready = boundPractice();
+  const split = session?.mode === 'split';
+  const receiver = split && inline && !mobile;
+  const editable = ready && !receiver && !saving && !settingMode;
+  main.classList.toggle('receiver', receiver);
+  byId('desktop-status').hidden = !receiver;
+  main.querySelector('header').hidden = receiver;
+  byId('workspace').hidden = !ready || receiver;
+  modeToggle.disabled = !ready || saving || settingMode || reviewing;
+  for (const button of modeButtons) {
+    button.disabled = modeToggle.disabled;
+    button.setAttribute('aria-pressed', String(button.dataset.mode === session?.mode));
+  }
+  byId('views').hidden = split;
+  if (split) byId('views').open = false;
+  byId('question-toggle').hidden = !split;
+  byId('question-toggle').textContent = questionVisible ? '隐藏题目' : '显示题目';
+  byId('question-toggle').setAttribute('aria-expanded', String(questionVisible));
+  byId('question').hidden = split && !questionVisible;
   byId('pen').disabled = byId('eraser').disabled = !editable;
   byId('pen').setAttribute('aria-pressed', String(mode === 'pen'));
   byId('eraser').setAttribute('aria-pressed', String(mode === 'eraser'));
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   byId('submit').textContent = saving ? '正在交卷' : '交卷';
-  byId('connection').textContent = !hostReady ? '连接中' : ready ? '仅 iPad' : '未连接';
+  byId('connection').textContent = !hostReady ? '连接中' : settingMode ? '切换中' : split ? 'iPad＋显示屏' : ready ? '仅 iPad' : '未连接';
   byId('status').textContent = error || feedback;
   byId('review-retry').hidden = !reviewRetry;
-  byId('review-retry').disabled = reviewing;
+  byId('review-retry').disabled = reviewing || settingMode || !ready;
 }
 
 function startStroke(source, id, sample) {
-  if (session?.mode !== 'solo' || session.id !== boundSession || saving || active) return false;
+  if (!boundPractice() || saving || settingMode || active) return false;
   scroll = null;
   submissionId = '';
   const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
@@ -349,13 +424,27 @@ function imageForSubmission() {
   return { image: jpeg, mime_type: 'image/jpeg' };
 }
 
-async function requestReview(id) {
+async function requestReview(id, sync = false) {
+  const sessionId = session.id;
+  reviewId = id;
+  reviewRetry = null;
+  reviewDeadline = Date.now() + 35_000;
   const prompt = `我刚交了一页手写答卷（submission_id: ${id}）。请使用手写答题板的 get_submission 工具读取这张原图，在当前对话中保留原题，逐步点评并指出第一处错误，先给提示。不要打开答题板。`;
   reviewing = true;
-  feedback = '答卷已保存，正在请求点评。';
+  feedback = sync ? '已交卷，正在同步到电脑。' : '答卷已保存，正在请求点评。';
   updateControls();
   try {
-    await sendReviewPrompt(prompt, true);
+    // Give the original desktop conversation the same first chance as the split board.
+    if (sync) {
+      await new Promise(resolve => setTimeout(resolve, 8000));
+      if (sessionId !== boundSession || reviewId !== id) return;
+      if (!await claim(sessionId, id, 'writer')) {
+        feedback = '答卷已保存，等待 ChatGPT 读取。';
+        return;
+      }
+    }
+    const solo = session.mode === 'solo';
+    await sendReviewPrompt(solo ? prompt : reviewPrompt(id), solo);
     reviewRetry = null;
     feedback = '点评请求已发送，请在本对话查看。';
   } catch {
@@ -372,7 +461,7 @@ byId('submit').addEventListener('click', async () => {
   if (byId('submit').disabled || active) return;
   const sessionId = session.id;
   const exerciseId = exercise?.id;
-  const inChat = session.mode === 'solo' && boundSession === sessionId;
+  const inChat = boundSession === sessionId;
   saving = true;
   error = '';
   feedback = '';
@@ -391,7 +480,7 @@ byId('submit').addEventListener('click', async () => {
     redraw();
     fitPaper();
     saveDraft();
-    if (result.review_channel === 'chat') void requestReview(result.submission_id);
+    if (result.review_channel === 'chat') void requestReview(result.submission_id, result.sync);
     else if (result.review_channel === 'event') feedback = '答卷已保存，已交给自动点评流程。';
     else feedback = '答卷已保存。在出题对话发送「请点评我刚交的答卷」。';
   } catch (failure) { error = failure.message; }
@@ -404,12 +493,17 @@ async function poll() {
     bindFromToolResult(window.openai?.toolOutput);
     if (!boundSession) { setTimeout(poll, 500); return; }
     const bindingAtRequest = boundSession;
+    const sessionAtRequest = session;
     const board = await tool('board_status', { session_id: boundSession, ...(!reportedReady ? { ready: true, presentation: requestedMode } : {}) });
     reportedReady = true;
     hostReady = true;
-    if (!saving && !active && bindingAtRequest === boundSession) {
+    if (!saving && !settingMode && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
       const incoming = board.exercise;
       const changed = incoming?.id !== exercise?.id || board.session?.id !== session?.id;
+      if (board.session?.id !== session?.id || board.session?.mode !== session?.mode) {
+        showPicker(false);
+        questionVisible = false;
+      }
       session = board.session;
       exercise = incoming;
       if (changed) {
@@ -419,13 +513,28 @@ async function poll() {
         error = '';
         feedback = '';
         reviewRetry = null;
+        reviewId = null;
         redraw();
       }
-      const title = session?.mode === 'solo' ? exercise?.question || '在本对话里出题，或者直接手写交卷。'
-        : '请在本对话中重新打开仅 iPad 答题板。';
+      if (reviewId && board.review?.id === reviewId) {
+        if (board.review.opened) {
+          feedback = 'ChatGPT 已读取答卷，请在原对话查看点评。';
+          reviewRetry = reviewId = null;
+        } else if (Date.now() > reviewDeadline) {
+          reviewRetry = reviewId;
+          feedback = '答卷已保存，尚未确认 ChatGPT 读取。';
+        }
+      }
+      const title = boundPractice() ? exercise?.question || '在本对话里出题，或者直接手写交卷。'
+        : '请在本对话中重新打开答题板。';
       if (byId('question').textContent !== title) byId('question').textContent = title;
       updateControls();
       if (changed) fitPaper();
+      if (!byId('desktop-status').hidden) {
+        const status = byId('desktop-status');
+        status.textContent = board.review?.opened ? 'ChatGPT 已读取答卷' : '手写练习 · 在 iPad 上作答';
+        await desktopReview(board, null, status);
+      }
     }
   } catch {
     hostReady = false;
