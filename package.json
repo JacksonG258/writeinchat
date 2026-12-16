@@ -1,11 +1,22 @@
 {
   "name": "writeinchat",
   "description": "Handwrite solutions on iPad and get step-by-step feedback in your original ChatGPT conversation.",
-  "engines": { "node": ">=22.21.0" },
+  "engines": {
+    "node": ">=22.21.0"
+  },
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "test": "npm run build && node --disable-warning=ExperimentalWarning --test test/*.test.js"
-  }
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JacksonG258/writeinchat.git"
+  },
+  "bugs": {
+    "url": "https://github.com/JacksonG258/writeinchat/issues"
+  },
+  "homepage": "https://github.com/JacksonG258/writeinchat#readme"
 }

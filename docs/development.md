@@ -10,11 +10,21 @@
 
 ## 部署到自己的 ChatGPT Site
 
-需要拥有支持 MCP 的 ChatGPT Site 和 D1 数据库。仅运行本地测试可跳过本节。
+需要支持 MCP 和 D1 的 ChatGPT Site，以及创建插件的权限。仅运行本地测试可以跳过本节。部署后使用的是当前账号自己的实例，练习数据和后续更新都独立于其他实例。
+
+### 用 ChatGPT 创建副本
+
+在电脑上的 ChatGPT 新对话中，上传 [GitHub 源码 ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip)，选择 Sites 并发送下面的请求。这个 ZIP 包含完整项目，不能直接导入「添加插件 ZIP」入口。
+
+> 请检查压缩包里的 writeinchat 项目，按 docs/development.md 在我的账号下创建一个新的私有 ChatGPT Site。使用支持 MCP 和 D1 的 Worker 托管，配置新项目的 ID 和源站，保留 DB 绑定和 drizzle 迁移，运行 npm test。测试通过后私有发布，并给我这个实例的插件安装或连接入口。不要覆盖已有项目。
+
+发布后，在同一账号的 iPad 上连接插件并发送「打开答题板」。如果没有创建或连接权限，先检查 [Sites 和插件的可用条件](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites)。跨账号安装仍受平台限制。
+
+### 手动配置
 
 1. 在自己的 Site 中启用 MCP，保留 `DB` 数据库绑定。记录 Site 的项目 ID 和 HTTPS 源站地址。
 2. 将 [hosting.example.json](../.openai/hosting.example.json) 复制为 `.openai/hosting.json`，把 `YOUR_SITE_PROJECT_ID` 替换成自己的项目 ID。
-3. 创建 `.openai/board-origin.txt`，写入一行源站地址，例如 `https://your-site.example.com`。请换成你的真实地址，不带路径、末尾斜线或 `/mcp`。两个本地配置文件都应留在自己的部署环境中。
+3. 创建 `.openai/board-origin.txt`，写入一行源站地址，例如 `https://your-site.example.com`。请换成你的真实地址，不带路径、末尾斜线或 `/mcp`。GitHub 源码仓库会忽略这两个文件。请把它们保留在你自己的 Site 构建环境中，并按托管要求在私有部署项目中保存部署清单。
 4. 运行 `npm test`，检查生成的 `dist/.openai/hosting.json`。通过 Site 的发布流程部署 Worker，并使用 [drizzle](../drizzle) 中按编号排列的迁移初始化数据库。已有数据库只应用尚未执行的迁移。
 5. 在 ChatGPT 中连接这个 Site 的 `/mcp` 服务，选择插件并发送「打开答题板」。用示例题验证交卷后能在原对话收到点评。若只想检查服务是否运行，`GET /health` 会返回 `{"ok":true}`。
 
@@ -44,6 +54,6 @@
 - 运行 `npm test` 和 `git diff --check`。修改组件时为新资源分配版本号，并保留旧消息引用的资源地址。
 - 在 iPad 的同一会话里分别验证内嵌与单平板。检查 Pencil 落笔、手指滚动、横竖屏切换、撤销重做、键盘与原生聊天层。用虚构题目测试。
 - 双屏测试时确认电脑没有弹出画布，题目在交卷后仍可查看，原对话只收到一次点评请求。再验证断网重试不会重复保存。
-- 报告问题时附客户端版本、显示模式、窗口方向和可复现步骤。截图请遮去私人信息。
+- 提交前按[贡献指南](../CONTRIBUTING.md)检查暂存文件。截图请遮去私人信息。敏感问题按[安全说明](../SECURITY.md)私下报告。
 
 需要排查旧版宿主差异时，在独立的测试对话中依次发送「测试A」「测试B」「测试C」。它们分别用于对照内嵌、直达全屏和手动展开。测试入口与正式练习分开存储。

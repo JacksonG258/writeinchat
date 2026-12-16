@@ -7,3 +7,15 @@ node_modules/
 # Per-deployment ChatGPT Site settings
 .openai/hosting.json
 .openai/board-origin.txt
+
+# Local data and packaging artifacts
+.DS_Store
+Thumbs.db
+*.log
+*.pem
+*.key
+*.db
+*.db-*
+*.tgz
+*.zip
+.wrangler/

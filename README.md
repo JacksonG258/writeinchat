@@ -6,7 +6,7 @@
 
 *Handwrite your solution on iPad. Get step-by-step feedback in the same ChatGPT conversation.*
 
-[开始练习](#开始练习) · [开发与部署](docs/development.md) · [数据与隐私](docs/development.md#数据与隐私) · [English](docs/english.md)
+[English](docs/english.md) · [开始练习](#开始练习) · [自己部署](docs/development.md#部署到自己的-chatgpt-site) · [数据与隐私](docs/development.md#数据与隐私) · [参与贡献](CONTRIBUTING.md) · [Apache-2.0](LICENSE)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/board-dark.png">
@@ -15,7 +15,9 @@
 
 ## 开始练习
 
-需要先在 ChatGPT 中连接一个已部署的 **writeinchat** 实例。仓库提供源码，自己搭建请看[部署说明](docs/development.md#部署到自己的-chatgpt-site)。
+**已经连接插件？** 在 iPad 上打开 ChatGPT，按下面三步试一道题。
+
+**第一次来？** 如果你的插件列表里没有 writeinchat，可以[下载源码](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip)，按[部署指南](docs/development.md#部署到自己的-chatgpt-site)在自己的 ChatGPT 账号中创建副本。公开 Site 的链接无法直接安装个人账号托管的插件，详见 [OpenAI 的插件分享说明](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites)。
 
 1. 在 ChatGPT 里输入 `@`，选中 **writeinchat**，试着发一句话。
 
@@ -58,13 +60,20 @@
 使用 Node.js 22.21 或更新版本。项目使用原生 JavaScript、Canvas 2D 和 Node 内置测试工具，无需安装第三方依赖。
 
 ```sh
+git clone https://github.com/JacksonG258/writeinchat.git
+cd writeinchat
 npm test
 ```
 
 这条命令会先构建组件，再用内存数据库和模拟回调测试书写、交卷、原题保留、点评同步和账号隔离。完整的手写体验需要支持 MCP 的 ChatGPT 宿主。
 
-[开发指南](docs/development.md) · [提交改动前的检查](docs/development.md#提交改动前的检查) · [SVG 图标](src/mark.svg) · [PNG 图标](docs/assets/writeinchat.png)
+## 参与测试与开发
 
-## 项目状态
+欢迎在 [Issues](https://github.com/JacksonG258/writeinchat/issues/new/choose) 反馈使用体验。请写明设备、系统、答题模式和复现步骤，用虚构的题目代替个人答卷。涉及越权、隐私泄露或密钥的问题，请按[安全说明](SECURITY.md)私下报告。
 
-当前处于发布准备阶段，尚未指定开源许可证。writeinchat 是独立项目，与 OpenAI 和 Apple 无隶属关系。
+- [贡献指南](CONTRIBUTING.md) · [开发与部署](docs/development.md)
+- [SVG 图标](src/mark.svg) · [PNG 图标](docs/assets/writeinchat.png)
+
+## 许可证
+
+writeinchat 使用 [Apache License 2.0](LICENSE) 开源。writeinchat 是独立项目，与 OpenAI 及 Apple 无隶属关系。
