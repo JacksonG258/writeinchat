@@ -73,6 +73,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const soloUris = ['native','chat','sync5'].flatMap(version => ['', '-legacy'].map(suffix =>
       `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`));
   for (const item of listedResources.resources) {
+    if (item.uri.startsWith('ui://widget/ink-test-')) {
+      assert.deepEqual(item._meta['openai/ui'].availableDisplayModes,
+        [item.uri.includes('ink-test-a-') ? 'inline' : 'fullscreen']);
+      continue;
+    }
     assert.equal(item._meta['openai/ui'].preferredDisplayMode, soloUris.includes(item.uri) ? 'fullscreen' : 'inline', item.uri);
   }
   for (const uri of [...soloCards, ...soloUris]) {
@@ -270,6 +275,51 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const beforeSwitch = (await call('board_status', { session_id })).structuredContent;
   assert.equal(beforeSwitch.exercise.question, '交卷后继续出题');
   assert.equal(beforeSwitch.session.mode, 'split');
+
+  await t.test('iPad A/B/C open isolated cards while an active split session stays intact', async () => {
+    const latest = (await call('board_status', {})).structuredContent;
+    const seen = new Set();
+    for (const key of ['a', 'b', 'c']) {
+      const name = 'ipad_test_' + key;
+      const descriptor = registered.tools.find(tool => tool.name === name);
+      assert.deepEqual(descriptor.inputSchema.properties, {});
+      assert.equal(descriptor._meta['openai/ui']?.entrypoints?.[0].type, key === 'b' ? 'global' : undefined);
+      if (key === 'c') assert.equal(descriptor._meta.ui.resourceUri, soloTool._meta.ui.resourceUri);
+      for (const uri of [descriptor._meta.ui.resourceUri, descriptor._meta['openai/outputTemplate']]) {
+        const page = (await rpc('resources/read', {uri})).result.contents[0];
+        const mode = key === 'b' ? 'fullscreen' : 'inline';
+        assert.ok(page.text.includes('data-presentation="' + mode + '"'));
+        assert.doesNotThrow(() => new Function(page.text.match(/<script>([\s\S]+)<\/script>/)[1]));
+        if (key !== 'c') {
+          assert.deepEqual(page._meta['openai/ui'].availableDisplayModes, [mode]);
+          assert.match(page.text, /version: '0\.2\.0'/);
+          assert.match(page.text, /if \(!boundSession\)/);
+          assert.doesNotMatch(page.text, /id="expand"|ui\/request-display-mode/);
+        }
+      }
+      const entry = (await call(name, {})).structuredContent;
+      const id = entry.bound_session;
+      assert.notEqual(id, session_id);
+      assert.equal(seen.has(id), false);
+      seen.add(id);
+      const board = (await call('board_status', {session_id:id})).structuredContent;
+      assert.deepEqual(board.session, {id, mode:'solo'});
+      assert.ok(board.exercise.question.startsWith('测试 ' + key.toUpperCase()));
+      assert.equal((await call('board_status', {session_id:id}, 'other')).structuredContent.session, null);
+      const saved = await call('submit_sheet', {session_id:id, exercise_id:board.exercise.id,
+        submission_id:crypto.randomUUID(), image, mime_type:'image/png', in_chat:key !== 'b'});
+      assert.equal(saved.structuredContent.review_channel, key === 'b' ? 'manual' : 'chat');
+      assert.equal(saved.structuredContent.sync, undefined);
+    }
+    const active = (await call('board_status', {session_id})).structuredContent;
+    assert.deepEqual(active.session, beforeSwitch.session);
+    assert.deepEqual(active.exercise, beforeSwitch.exercise);
+    assert.equal(active.review.id, beforeSwitch.review.id);
+    assert.deepEqual((await call('board_status', {})).structuredContent.session, latest.session);
+    await call('ipad_test_b', {}, 'tests-only');
+    assert.equal((await call('board_status', {}, 'tests-only')).structuredContent.session, null);
+  });
+
   const previous = (await call('board_status',{session_id,receiver:true,exercise_id:newest.id})).structuredContent.review;
   assert.equal(previous.question,newest.question);
   assert.equal((await call('board_status',{session_id,receiver:true,exercise_id:beforeSwitch.exercise.id})).structuredContent.review,null);

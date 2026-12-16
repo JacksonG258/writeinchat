@@ -4,6 +4,20 @@ const [server, template, css, script, bridge, receiptTemplate, receiptScript] = 
   ['src/server.js', 'src/board.html', 'src/board.css', 'src/board.js', 'src/bridge.js', 'src/receipt.html', 'src/receipt.js']
     .map((path) => readFile(path, 'utf8')),
 );
+// Keep the old renderer intact and guard its two unbound board_status calls.
+// A test card must never read the user's latest two-device session on startup.
+const [oldHtml, oldCss, oldScript] = await Promise.all(
+  ['board.html','board.css','board.js'].map(file => readFile('src/ipad-test-v020/' + file, 'utf8')),
+);
+const isolated = oldScript
+  .replace('    const bindingAtRequest = boundSession;', `    if (!boundSession) {
+      setTimeout(poll, 500);
+      return;
+    }
+    const bindingAtRequest = boundSession;`)
+  .replace('{ inputProbe: kind, presentation }', '{ inputProbe: kind, presentation, session_id: boundSession }');
+const comparisonHtml = oldHtml.replace('/* BOARD_CSS */', () => oldCss)
+  .replace('/* BOARD_JS */', () => isolated);
 const withBridge = html => html.replace('/* BRIDGE_JS */', () => bridge);
 const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript);
 const board = withBridge(template).replace('/* BOARD_CSS */', () => css)
@@ -11,5 +25,5 @@ const board = withBridge(template).replace('/* BOARD_CSS */', () => css)
 
 await mkdir('dist/server', { recursive: true });
 await mkdir('dist/.openai', { recursive: true });
-await writeFile('dist/server/index.js', `const receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
+await writeFile('dist/server/index.js', `const comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
 await cp('.openai/hosting.json', 'dist/.openai/hosting.json');

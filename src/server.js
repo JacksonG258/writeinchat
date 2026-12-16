@@ -199,6 +199,56 @@ const tools = [
   },
 ];
 
+// These tools never use the active exercise or switch its mode. C reuses
+// the production solo card unchanged. A and B use the 0.2.0 renderer.
+const comparisons = [
+  { letter: 'A', title: 'v0.2.0 内嵌', mode: 'inline' },
+  { letter: 'B', title: 'v0.2.0 独立全屏', mode: 'fullscreen' },
+  { letter: 'C', title: 'sync.6 点击展开' },
+];
+const comparisonPages = new Map();
+const comparisonTools = comparisons.map(({ letter, title, mode }) => {
+  const name = 'ipad_test_' + letter.toLowerCase();
+  const label = '测试 ' + letter + ' · ' + title;
+  const uri = mode ? 'ui://widget/ink-test-' + letter.toLowerCase() + '-020' : '';
+  if (mode) {
+    for (const legacy of [false, true]) {
+      const path = uri + (legacy ? '-legacy.html' : '.html');
+      comparisonPages.set(path, mode);
+      resources.push({
+        ...boardResource, name: label, uri: path,
+        mimeType: legacy ? 'text/html+skybridge' : boardResource.mimeType,
+        _meta: { ...boardMetadata, 'openai/ui': { availableDisplayModes: [mode] } },
+      });
+    }
+  }
+  return {
+    name, title: label, inputSchema: objectSchema(),
+    description: 'Only for an explicit iPad comparison request 测试' + letter + ' or 入口' + letter +
+      ' (' + title + '). Call this tool alone with {}. It creates a separate solo test with a sample question. ' +
+      'Do not start, change or reuse a normal practice. Do not show IDs or solve the question. ' +
+      (letter === 'C' ? 'Tell the user to tap 展开全屏.' : 'The board opens directly.'),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    _meta: {
+      ui: { resourceUri: mode ? uri + '.html' : soloUri, visibility: ['model','app'] },
+      'openai/outputTemplate': mode ? uri + '-legacy.html' : soloLegacy,
+      ...(letter === 'B' ? { 'openai/ui': { entrypoints: [{ type: 'global' }] } } : {}),
+    },
+  };
+});
+tools.push(...comparisonTools);
+
+async function createComparison(db, owner, letter) {
+  const id = crypto.randomUUID();
+  const question = '测试 ' + letter + ' · 解方程 2x + 3 = 9，并写出步骤。';
+  // Normal sessions have a positive timestamp. Test cards can only be
+  // selected by their own ID, never as the latest practice or thread default.
+  await sql(db, "INSERT INTO sessions (id,owner,created,display_mode) VALUES (?,?,0,'solo')", id, owner).run();
+  await sql(db, 'INSERT INTO exercises (id,session_id,question,created) VALUES (?,?,?,?)',
+    crypto.randomUUID(), id, question, Date.now()).run();
+  return dataContent({ bound_session: id, test: letter });
+}
+
 const toolContent = (text) => ({ content: [{ type: 'text', text }] });
 const dataContent = (structuredContent) => ({ ...toolContent(JSON.stringify(structuredContent)), structuredContent });
 const validateId = (id) => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id);
@@ -362,7 +412,7 @@ async function readBoard(db, owner, ctx, sessionId = null) {
     e.next_attempt,e.delivery_attempts,b.id AS hook_id,b.url,b.secret,b.expires
     FROM sessions s LEFT JOIN exercises e ON e.session_id=s.id
     LEFT JOIN subscriptions b ON b.session_id=s.id
-    WHERE s.owner=? AND (? IS NULL OR s.id=?) ORDER BY s.created DESC, s.rowid DESC, e.created DESC, e.rowid DESC LIMIT 1`, owner, sessionId, sessionId).first();
+    WHERE s.owner=? AND ((? IS NULL AND s.created>0) OR s.id=?) ORDER BY s.created DESC, s.rowid DESC, e.created DESC, e.rowid DESC LIMIT 1`, owner, sessionId, sessionId).first();
   if (!result) return dataContent({ connected: false, exercise: null, session: null });
   const connected = result.expires > Date.now();
   const subscription = { id: result.hook_id, url: result.url, secret: result.secret, expires: result.expires };
@@ -437,6 +487,11 @@ async function submitSheet(db, owner, args, ctx) {
 }
 
 async function callTool(db, owner, name, args, ctx, meta) {
+  const comparison = comparisonTools.find(t => t.name === name);
+  if (comparison) {
+    if (Object.keys(args).length) throw new RpcError(-32602, 'Test cards take no arguments');
+    return createComparison(db, owner, name.slice(-1).toUpperCase());
+  }
   if (name === 'save_review') {
     const review = typeof args.review === 'string' ? args.review.trim() : '';
     if (!validateId(args.submission_id) || !review || review.length > 6000) throw new RpcError(-32602, 'Invalid review');
@@ -569,6 +624,11 @@ async function dispatch(env, owner, method, params, ctx) {
       if (!resource) {
         recordStage(env.DB, ctx, 'unknown_resource');
         throw new RpcError(-32002, 'Resource not found');
+      }
+      const comparisonMode = comparisonPages.get(params.uri);
+      if (comparisonMode) {
+        const text = comparisonHtml.replace('data-presentation="unknown"', 'data-presentation="' + comparisonMode + '"');
+        return { contents: [{ ...resource, text }], ...privateCache };
       }
       const diagnostic = params.uri === diagnosticUri || params.uri === legacyDiagnosticUri;
       const variant = resource.mimeType === 'text/html+skybridge' ? 'legacy' : 'standard';
