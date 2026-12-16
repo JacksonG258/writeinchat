@@ -81,8 +81,11 @@ async function sendReviewPrompt(prompt, nativeChat = false) {
   } finally { clearTimeout(timeout); }
 }
 
-function reviewPrompt(id) {
-  return `我刚交了一页手写答卷（submission_id: ${id}）。请用 get_submission 读取原图，用 save_review 同步逐步解析。对话中请先完整保留原题，再指出第一处错误并给提示。不要打开画布。`;
+async function sendSheetForReview(id, nativeChat = false) {
+  const sessionId = boundSession;
+  await prepareReview(id);
+  if (boundSession !== sessionId) throw new Error('练习已切换，请返回原对话查看。');
+  await sendReviewPrompt(reviewMessage, nativeChat);
 }
 
 async function claim(sessionId, id, device) {
@@ -99,12 +102,12 @@ async function desktopReview(board, expectedExercise, message) {
   // Give the component attached to the actual question precedence over an older practice launcher.
   if (!expectedExercise && review.exercise_id && review.age < 3800) return;
   if (!await claim(boundSession, review.id, 'desktop')) return;
-  message.textContent = '已交卷，正在请求点评…';
+  message.textContent = '已交卷';
   try {
-    await sendReviewPrompt(reviewPrompt(review.id));
-    message.textContent = '已交卷，等待点评';
+    await sendSheetForReview(review.id);
+    message.textContent = '等待点评';
   } catch {
-    message.textContent = '答卷已保存，可在原对话发送「点评刚交的答卷」。';
+    message.textContent = '已交卷，可在原对话请求点评。';
   }
 }
 

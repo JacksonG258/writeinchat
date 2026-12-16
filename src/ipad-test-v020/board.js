@@ -324,11 +324,12 @@ function imageForSubmission() {
 }
 
 async function requestReview(id) {
-  const prompt = `我刚交了一页手写答卷（submission_id: ${id}）。请使用手写答题板的 get_submission 工具读取这张原图，逐步点评并指出第一处错误，先给提示。`;
+  const prompt = reviewMessage;
   reviewing = true;
   feedback = '答卷已保存，正在请求点评。';
   updateControls();
   try {
+    await prepareReview(id);
     if (typeof window.openai?.sendFollowUpMessage === 'function') {
       await window.openai.sendFollowUpMessage({ prompt });
     } else {
@@ -370,7 +371,7 @@ byId('submit').addEventListener('click', async () => {
     redraw();
     saveDraft();
     if (result.review_channel === 'chat') void requestReview(result.submission_id);
-    else if (result.review_channel === 'event') feedback = '答卷已保存，已交给自动点评流程。';
+    else if (result.review_channel === 'event') feedback = '已交卷，等待点评。';
     else feedback = '答卷已保存。在出题对话发送「请点评我刚交的答卷」。';
   } catch (failure) { error = failure.message; }
   finally { saving = false; updateControls(); }

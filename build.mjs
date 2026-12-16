@@ -1,7 +1,7 @@
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const [server, template, css, script, bridge, receiptTemplate, receiptScript] = await Promise.all(
-  ['src/server.js', 'src/board.html', 'src/board.css', 'src/board.js', 'src/bridge.js', 'src/receipt.html', 'src/receipt.js']
+const [server, template, css, script, bridge, receiptTemplate, receiptScript, review] = await Promise.all(
+  ['src/server.js', 'src/board.html', 'src/board.css', 'src/board.js', 'src/bridge.js', 'src/receipt.html', 'src/receipt.js', 'src/review.js']
     .map((path) => readFile(path, 'utf8')),
 );
 // Keep the old renderer intact and guard its two unbound board_status calls.
@@ -17,11 +17,11 @@ const isolated = oldScript
     const bindingAtRequest = boundSession;`)
   .replace('{ inputProbe: kind, presentation }', '{ inputProbe: kind, presentation, session_id: boundSession }');
 const comparisonHtml = oldHtml.replace('/* BOARD_CSS */', () => oldCss)
-  .replace('/* BOARD_JS */', () => isolated);
+  .replace('/* BOARD_JS */', () => review + '\n' + isolated);
 const [mark, style, palette, controls, drawing, header, headerJs] = await Promise.all(
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
-const withBridge = html => html.replace('/* BRIDGE_JS */', () => bridge);
+const withBridge = html => html.replace('/* BRIDGE_JS */', () => review + '\n' + bridge);
 const [soloTemplate, soloCss, soloJs] = await Promise.all(
   ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
 );

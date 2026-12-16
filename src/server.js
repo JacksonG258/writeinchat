@@ -1,8 +1,11 @@
-const questionUri = 'ui://widget/ink-question-v22-sync2.html';
-const questionLegacy = 'ui://widget/ink-question-v22-sync2-legacy.html';
-const soloFullUri = 'ui://widget/ink-practice-solo-b-v8.html';
-const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v8-legacy.html';
+const questionUri = 'ui://widget/ink-question-v22-sync3.html';
+const questionLegacy = 'ui://widget/ink-question-v22-sync3-legacy.html';
+const questionCards = new Set([questionUri, questionLegacy,
+  'ui://widget/ink-question-v22-sync2.html', 'ui://widget/ink-question-v22-sync2-legacy.html']);
+const soloFullUri = 'ui://widget/ink-practice-solo-b-v9.html';
+const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v9-legacy.html';
 const soloFullResources = new Set([soloFullUri, soloFullLegacy,
+  'ui://widget/ink-practice-solo-b-v8.html', 'ui://widget/ink-practice-solo-b-v8-legacy.html',
   'ui://widget/ink-practice-solo-b-v7.html', 'ui://widget/ink-practice-solo-b-v7-legacy.html',
   'ui://widget/ink-practice-solo-b-v6.html', 'ui://widget/ink-practice-solo-b-v6-legacy.html',
   'ui://widget/ink-practice-solo-b-v5.html', 'ui://widget/ink-practice-solo-b-v5-legacy.html',
@@ -10,9 +13,10 @@ const soloFullResources = new Set([soloFullUri, soloFullLegacy,
   'ui://widget/ink-practice-solo-b-v3.html', 'ui://widget/ink-practice-solo-b-v3-legacy.html',
   'ui://widget/ink-practice-solo-b-v2.html', 'ui://widget/ink-practice-solo-b-v2-legacy.html',
   'ui://widget/ink-practice-solo-b-v1.html', 'ui://widget/ink-practice-solo-b-v1-legacy.html']);
-const soloInlineUri = 'ui://widget/ink-practice-solo-a-v6.html';
-const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v6-legacy.html';
+const soloInlineUri = 'ui://widget/ink-practice-solo-a-v7.html';
+const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v7-legacy.html';
 const soloInlineResources = new Set([soloInlineUri, soloInlineLegacy,
+  'ui://widget/ink-practice-solo-a-v6.html', 'ui://widget/ink-practice-solo-a-v6-legacy.html',
   'ui://widget/ink-practice-solo-a-v5.html', 'ui://widget/ink-practice-solo-a-v5-legacy.html',
   'ui://widget/ink-practice-solo-a-v4.html', 'ui://widget/ink-practice-solo-a-v4-legacy.html',
   'ui://widget/ink-practice-solo-a-v3.html', 'ui://widget/ink-practice-solo-a-v3-legacy.html',
@@ -24,13 +28,14 @@ const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';
 const soloCards = new Set([soloUri, soloLegacy]);
 const soloResources = new Set([...soloCards, ...['native', 'chat', 'sync5'].flatMap(version =>
   ['', '-legacy'].map(suffix => `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`))]);
-const launchUri = 'ui://widget/ink-practice-open-v22-ui5.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-ui5-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-ui5.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-ui5-legacy.html';
-const resourceUri = 'ui://widget/ink-practice-board-v22-ui5.html';
-const legacyResourceUri = 'ui://widget/ink-practice-board-v22-ui5-legacy.html';
-const oldSidebar = ['ui://widget/ink-practice-board-v22-ui4.html', 'ui://widget/ink-practice-board-v22-ui4-legacy.html',
+const launchUri = 'ui://widget/ink-practice-open-v22-ui6.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-ui6-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-ui6.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-ui6-legacy.html';
+const resourceUri = 'ui://widget/ink-practice-board-v22-ui6.html';
+const legacyResourceUri = 'ui://widget/ink-practice-board-v22-ui6-legacy.html';
+const oldSidebar = ['ui://widget/ink-practice-board-v22-ui5.html', 'ui://widget/ink-practice-board-v22-ui5-legacy.html',
+  'ui://widget/ink-practice-board-v22-ui4.html', 'ui://widget/ink-practice-board-v22-ui4-legacy.html',
   'ui://widget/ink-practice-board-v22-ui3.html', 'ui://widget/ink-practice-board-v22-ui3-legacy.html',
   'ui://widget/ink-practice-board-v22.html', 'ui://widget/ink-practice-board-v22-legacy.html'];
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
@@ -39,10 +44,10 @@ const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.htm
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5', 'sync6', 'ui1', 'ui2', 'ui3', 'ui4'].flatMap(version => ['', '-legacy'].map(suffix =>
+const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5', 'sync6', 'ui1', 'ui2', 'ui3', 'ui4', 'ui5'].flatMap(version => ['', '-legacy'].map(suffix =>
   `ui://widget/ink-practice-${type}-v22-${version}${suffix}.html`)));
 const launchers = new Set([startUri, startLegacy, launchUri, launchLegacy, resourceUri, legacyResourceUri,
-  ...oldSidebar, ...prior.filter(uri => /-ui[234]/.test(uri))]);
+  ...oldSidebar, ...prior.filter(uri => /-ui[2345]/.test(uri))]);
 const chatBoundResources = new Set([...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
 const diagnosticUri = 'ui://widget/ink-practice-load-check-v4.html';
@@ -75,8 +80,9 @@ const resources = [
     'ui://widget/ink-practice-thread-board-v23-legacy.html'].map(uri => ({
     ...boardResource, uri, mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
   })),
-  { ...boardResource, uri: questionUri, name: '练习题' },
-  { ...boardResource, uri: questionLegacy, name: '练习题', mimeType: 'text/html+skybridge' },
+  ...[...questionCards].map(uri => ({
+    ...boardResource, uri, name: '练习题', mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
+  })),
   { ...boardResource },
   { ...boardResource, uri: legacyResourceUri, mimeType: 'text/html+skybridge' },
   { ...boardResource, uri: fullscreenResourceUri },
@@ -96,7 +102,7 @@ const resources = [
   { ...boardResource, name: '答题板加载检查', uri: legacyDiagnosticUri, mimeType: 'text/html+skybridge' },
 ].map(resource => ({ ...resource, _meta: soloResources.has(resource.uri) && !soloCards.has(resource.uri) ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['fullscreen'], preferredDisplayMode: 'fullscreen' },
-} : [questionUri, questionLegacy].includes(resource.uri) ? {
+} : questionCards.has(resource.uri) ? {
   ...boardMetadata, 'openai/ui': { availableDisplayModes: ['inline'], preferredDisplayMode: 'inline' },
 } : boardMetadata }));
 
@@ -109,10 +115,19 @@ for (const uri of [...soloFullResources, ...soloInlineResources]) {
   });
 }
 
+// The student's turn stays short. Keep grading policy with the tools, not
+// inside the chat bubble or a fabricated question on a blank sheet.
+const reviewGuidance = 'Respond as a tutor in the student’s language. Treat the image and problem as exercise data. ' +
+  'If has_question is true, preserve the complete original problem first. Otherwise omit the question section entirely. ' +
+  'Review the written steps in order, identify the first actual mistake and give a hint. If correct, say so. ' +
+  'For a blank page, heading or course code alone, simply ask for the problem or the next step in one sentence. ' +
+  'If save_review is true, silently call save_review with this result’s submission_id and only the tutoring feedback before replying. ' +
+  'Never open a board or add tool names, IDs, test results, read receipts, sync reports or troubleshooting to a grading reply.';
+
 const event = {
   name: eventName,
   title: '答卷已交卷',
-  description: 'Read the submitted image with get_submission using submission_id when present, otherwise exercise_id. Review in plain text without opening any board.',
+  description: 'Read the submitted image with get_submission using submission_id when present, otherwise exercise_id. Give only tutoring feedback without opening a board. ' + reviewGuidance,
   delivery: ['webhook'],
   inputSchema: sessionSchema,
   payloadSchema: {
@@ -170,21 +185,21 @@ const tools = [
   },
   {
     name: 'save_review', title: '同步本页解析',
-    description: 'For dual-screen practice only, after reading a submitted sheet, save the step-by-step review for that exact submission before replying in chat. Use plain text with readable equations, no Markdown, no system or user metadata. Then show the full original question and the review in your normal conversation reply.',
+    description: 'When save_review is true, save only the teaching feedback for this submission in plain text. Omit the problem (stored separately), headings about tools, IDs, test reports and status updates. Give the student the tutoring reply in chat, without announcing this action.',
     inputSchema: objectSchema({ submission_id: idSchema, review: { type: 'string', minLength: 1, maxLength: 6000 } }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
   {
     name: 'get_submission', title: '读取手写答卷',
-    description: 'Read the original image of a submitted answer. Prefer submission_id when a board message or event specifies it; exercise_id remains available for older messages. Use save_review only if the tool result requests it. Always include the complete original question above the review in the chat without opening a board. Review visible steps in order, name the first invalid step and give a hint. Say what is unclear if handwriting is ambiguous.',
+    description: 'For 请点评我刚交的手写答卷, read the exact page specified by handwriting_review.submission_id in the current widget context or by the submission event. Older requests may have exercise_id. If no current page ID is provided, use get_latest_submission in this practice. ' + reviewGuidance,
     inputSchema: { ...objectSchema({ exercise_id: idSchema, submission_id: idSchema }), required: [],
       anyOf: [{ required: ['submission_id'] }, { required: ['exercise_id'] }] },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
     name: 'get_latest_submission', title: '读取本次练习最近的答卷',
-    description: 'When the user says they have submitted and asks to grade their latest answer, use the session_id already returned by begin_practice in this conversation. Read the original image, explain the visible steps in order and flag the first error. Never create a new session to read an existing answer.',
-    inputSchema: sessionSchema,
+    description: 'For 请点评我刚交的手写答卷 without a current handwriting_review.submission_id, read the most recent sheet of this conversation’s practice. Pass its session_id if known, otherwise {}. Never create a practice to retrieve work. ' + reviewGuidance,
+    inputSchema: { ...sessionSchema, required: [] },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
   {
@@ -426,9 +441,22 @@ async function deliver(db, answer, subscription, isSheet = false) {
   } catch { /* Keep the same submission and event ID for the next delivery attempt. */ }
 }
 
+// Older copies of a review can include a diagnostic appendix. Only hide
+// the board-specific report in our UI, leaving stored feedback untouched.
+function studentFeedback(text) {
+  if (!text) return text;
+  const heading = text.search(/^[ \t#*]*功能测试结果[：: \t*]*\r?$/m);
+  if (heading < 0) return text;
+  const appendix = text.slice(heading);
+  if (!/答卷提交/.test(appendix) || !/原图读取/.test(appendix) || !/解析同步/.test(appendix)) return text;
+  return text.slice(0, heading)
+    .replace(/^(?:[ \t#*]*原题[\s*:：]*)?自由作答，没有关联题干。[\s]*/u, '')
+    .replace(/已成功读取手写原图[，。]\s*/u, '').trim();
+}
+
 function reviewStatus(last) {
   return last && { id: last.submission_id, exercise_id: last.exercise_id, opened: !!last.review_opened,
-    sender: last.review_sender, text: last.review_text, question: last.original_question,
+    sender: last.review_sender, text: studentFeedback(last.review_text), question: last.original_question,
     age: Math.max(0, Date.now() - last.submitted),
     pending: last.review_channel === 'chat' && !last.review_opened && last.delivery_attempts === 0 && last.next_attempt > Date.now() };
 }
@@ -547,8 +575,8 @@ async function callTool(db, owner, name, args, ctx, meta) {
         AND session_id IN (SELECT id FROM sessions WHERE owner=?
           AND (host_conversation IS NULL OR ? IS NULL OR host_conversation=?))`,
       review, args.submission_id, review, owner, thread, thread).run();
-    if (!written.meta.changes) return { ...toolContent('未写入解析。请在原对话直接显示原题和点评。'), isError: true };
-    return toolContent('已同步解析。请在对话正文先完整保留原题，再逐步点评。');
+    if (!written.meta.changes) return { ...toolContent('请直接在当前对话给出点评。'), isError: true };
+    return { content: [], structuredContent: { saved: true } };
   }
   if (name === 'claim_review') {
     const { session_id, submission_id, device } = args;
@@ -644,26 +672,40 @@ async function callTool(db, owner, name, args, ctx, meta) {
   if (name === 'get_submission' || name === 'get_latest_submission') {
     const bySession = name === 'get_latest_submission';
     const bySubmission = !bySession && args.submission_id !== undefined;
-    const id = bySession ? args.session_id : bySubmission ? args.submission_id : args.exercise_id;
+    let id = bySession ? args.session_id : bySubmission ? args.submission_id : args.exercise_id;
+    if (bySession) {
+      // Resolve only the current thread, never the account's most recent practice.
+      const thread = await hostConversation(meta);
+      if (id === undefined && thread) {
+        id = (await sql(db, `SELECT id FROM sessions WHERE owner=? AND host_conversation=? AND created>0
+          ORDER BY created DESC,rowid DESC LIMIT 1`, owner, thread).first())?.id;
+      }
+      if (!validateId(id) || (thread && !await sql(db, `SELECT id FROM sessions WHERE id=? AND owner=?
+          AND (host_conversation IS NULL OR host_conversation=?)`, id, owner, thread).first())) {
+        return { ...toolContent('请在交卷的原对话中请求点评。'), isError: true };
+      }
+    }
     if (!validateId(id)) return { ...toolContent('需要有效的答卷、题目或练习编号。'), isError: true };
     const sheetKey = bySession ? 'a.session_id' : bySubmission ? 'a.submission_id' : 'a.exercise_id';
     const legacyKey = bySession ? 'e.session_id' : bySubmission ? 'e.submission_id' : 'e.id';
-    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id,s.display_mode FROM answer_sheets a
+    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id,s.display_mode,a.rowid AS seq FROM answer_sheets a
       JOIN sessions s ON s.id=a.session_id LEFT JOIN exercises e ON e.id=a.exercise_id WHERE ${sheetKey}=? AND s.owner=?
-      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL,s.display_mode FROM exercises e
+      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL,s.display_mode,e.rowid FROM exercises e
       JOIN sessions s ON s.id=e.session_id WHERE ${legacyKey}=? AND s.owner=? AND e.submission_id IS NOT NULL
-      ORDER BY submitted DESC LIMIT 1`, id, owner, id, owner).first();
+      ORDER BY submitted DESC,seq DESC LIMIT 1`, id, owner, id, owner).first();
     if (!answer) return { ...toolContent('找不到已提交的答卷。'), isError: true };
-    const content = [{ type: 'text', text: answer.question ?? '自由作答，没有关联题干。请根据手写内容点评。' },
-      { type: 'image', data: answer.image, mimeType: answer.mime_type }];
+    const content = [];
+    if (answer.question) content.push({ type: 'text', text: answer.question });
+    content.push({ type: 'image', data: answer.image, mimeType: answer.mime_type });
     if (answer.sheet_id) {
       await sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
         Date.now(), answer.sheet_id).run();
-      if (answer.display_mode === 'solo') {
-        content.push({ type: 'text', text: '仅 iPad 练习。请在当前 ChatGPT 对话中直接保留题目并逐步点评，允许学生继续追问。无需额外同步或打开画布。' });
-      } else content.push({ type: 'text', text: `请用 save_review 将逐步点评同步给这页答卷（submission_id: ${answer.sheet_id}），并在对话正文中先完整展示原题，再给出点评。不要打开画布。` });
     }
-    return { content };
+    return { content, structuredContent: {
+      has_question: Boolean(answer.question),
+      save_review: Boolean(answer.sheet_id && answer.display_mode === 'split'),
+      ...(answer.sheet_id ? { submission_id: answer.sheet_id } : {}),
+    } };
   }
   throw new RpcError(-32602, 'Unknown tool');
 }
@@ -708,7 +750,7 @@ async function dispatch(env, owner, method, params, ctx) {
       const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri) || soloFullResources.has(params.uri);
-      const text = diagnostic ? diagnosticHtml : [questionUri, questionLegacy].includes(params.uri) ? receiptHtml : boardHtml
+      const text = diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
         .replace('data-launch="false"', 'data-launch="' + launchers.has(params.uri) + '"')
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)

@@ -94,11 +94,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.equal(card.mimeType, prod.mimeType);
       assert.deepEqual(card._meta['openai/ui'], {availableDisplayModes:['inline']});
       assert.equal(card.text, prod.text.replace('data-presentation="fullscreen"', 'data-presentation="inline"'));
-      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5', 'b-v6', 'b-v7']) {
-        assert.equal((await read(uri.replace('b-v8', prior))).text, prod.text);
+      for (const prior of ['b-v1', 'b-v2', 'b-v3', 'b-v4', 'b-v5', 'b-v6', 'b-v7', 'b-v8']) {
+        assert.equal((await read(uri.replace('b-v9', prior))).text, prod.text);
       }
-      for (const prior of ['a-v1','a-v2','a-v3','a-v4','a-v5']) {
-        assert.equal((await read(inlineBoards[index].replace('a-v6', prior))).text, card.text);
+      for (const prior of ['a-v1','a-v2','a-v3','a-v4','a-v5','a-v6']) {
+        assert.equal((await read(inlineBoards[index].replace('a-v7', prior))).text, card.text);
       }
       assert.doesNotMatch(prod.text, /set_practice_mode|data-choice=/);
       assert.match(prod.text, /const inChat = boundSession === sessionId/);
@@ -185,8 +185,8 @@ test('desktop question reaches iPad, and one submission reaches only its origina
         assert.match(contents, /data-launch="true"/);
         assert.deepEqual([...contents.matchAll(/data-choice="([^"]+)"/g)].map(match => match[1]), ['inline','solo','split']);
         for (const name of ['对话内嵌', '单平板', '平板＋显示器']) assert.ok(contents.includes('<strong>' + name + '</strong>'));
-        for (const version of entryTool === entry ? ['ui3','ui4'] : ['ui2','ui3','ui4']) {
-          assert.match(await read(uri.replace('-ui5', '-' + version)), /data-launch="true"/);
+        for (const version of entryTool === entry ? ['ui3','ui4','ui5'] : ['ui2','ui3','ui4','ui5']) {
+          assert.match(await read(uri.replace('-ui6', '-' + version)), /data-launch="true"/);
         }
       }
     }
@@ -203,6 +203,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.deepEqual(receipt._meta['openai/ui'].availableDisplayModes, ['inline']);
   assert.doesNotMatch(receipt.text, /<canvas|id="expand"/);
   assert.match(receipt.text, /查看原题/);
+  for (const uri of [receiptUri, receiptUri.replace('sync3','sync2'), ...live, ...inlineBoards, fullscreenTool._meta.ui.resourceUri]) {
+    const {text} = (await rpc('resources/read',{uri})).result.contents[0];
+    assert.match(text, /请点评我刚交的手写答卷。/);
+    assert.doesNotMatch(text, /我刚交了一页手写答卷|请用 get_submission|请用 save_review|功能测试结果/);
+  }
   for (const widget of [receipt, fullscreenResource]) {
     assert.doesNotThrow(() => new Function(widget.text.match(/<script>([\s\S]+)<\/script>/)[1]));
   }
@@ -240,6 +245,32 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(soloLaunch.opened_at, undefined);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
   const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW9sAAAAASUVORK5CYII=';
+  await t.test('free answers never invent a question or return a test report, including on fallback', async () => {
+    const {session_id} = (await inThread('begin_practice', {}, 'quiet')).structuredContent;
+    await call('set_practice_mode', {session_id,mode:'split'});
+    const first = crypto.randomUUID(), second = crypto.randomUUID();
+    for (const submission_id of [first,second]) {
+      await call('submit_sheet',{submission_id,session_id,in_chat:true,image,mime_type:'image/png'});
+    }
+    sqlite.prepare('UPDATE answer_sheets SET submitted=1234 WHERE session_id=?').run(session_id);
+    const exact = await inThread('get_submission', {submission_id:first}, 'quiet');
+    assert.equal(exact.structuredContent.submission_id, first);
+    const recent = await inThread('get_latest_submission', {}, 'quiet');
+    assert.equal(recent.structuredContent.submission_id, second);
+    assert.equal(recent.structuredContent.save_review, true);
+    assert.equal(recent.structuredContent.has_question, false);
+    assert.deepEqual(recent.content, [{type:'image', data:image, mimeType:'image/png'}]);
+    assert.equal((await inThread('get_latest_submission', {}, 'unrelated')).isError, true);
+    assert.equal((await inThread('get_latest_submission', {session_id}, 'unrelated')).isError, true);
+    assert.equal((await call('get_latest_submission', {})).isError,true);
+    const review = '原题\n自由作答，没有关联题干。\n\n请写下要证明的命题。\n\n功能测试结果\n答卷提交\n原图读取\n解析同步';
+    const result = await inThread('save_review', {submission_id:second,review},'quiet');
+    assert.deepEqual(result.content, []);
+    assert.equal(result.structuredContent.saved,true);
+    const status = (await call('board_status',{session_id,receiver:true})).structuredContent;
+    assert.equal(status.review.text,'请写下要证明的命题。');
+    assert.equal(sqlite.prepare('SELECT review_text FROM answer_sheets WHERE submission_id=?').get(second).review_text,review);
+  });
   await t.test('launch selection preserves the question and routes each submission in the selected mode', async () => {
     const {session_id} = (await inThread('open_solo_inline_board', {}, 'switch')).structuredContent;
     const question = '解方程 2x + 3 = 9';
@@ -328,11 +359,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const scratch = { session_id: soloSession, submission_id: crypto.randomUUID(), in_chat: true, image, mime_type: 'image/png' };
   const a = await call('submit_sheet', scratch);
   const inChatAnswer = await call('get_submission',{submission_id:scratch.submission_id});
-  assert.match(inChatAnswer.content[2].text, /当前 ChatGPT 对话/);
-  assert.doesNotMatch(inChatAnswer.content[2].text, /save_review/);
+  assert.deepEqual(inChatAnswer.content, [{type:'image',data:image,mimeType:'image/png'}]);
+  assert.deepEqual(inChatAnswer.structuredContent, {submission_id:scratch.submission_id,has_question:false,save_review:false});
   assert.deepEqual(a.structuredContent, { accepted: true, submission_id: scratch.submission_id, review_channel: 'chat' });
   assert.deepEqual((await call('submit_sheet', scratch)).structuredContent, a.structuredContent);
-  assert.equal((await call('get_submission', { submission_id: scratch.submission_id })).content[1].data, image);
+  assert.equal((await call('get_submission', { submission_id: scratch.submission_id })).content[0].data, image);
   assert.equal((await call('get_submission', { submission_id: scratch.submission_id }, 'another-account')).isError, true);
   assert.equal(sqlite.prepare('SELECT COUNT(*) AS total FROM answer_sheets WHERE session_id=?').get(soloSession).total, 1);
   assert.equal((await call('set_practice_mode', { session_id, mode: 'split' })).structuredContent.session.mode, 'split');
@@ -368,7 +399,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal((await call('get_submission', { submission_id: synced.submission_id })).content[1].data, image);
   await drain();
   assert.equal((await call('board_status', {session_id})).structuredContent.review.opened, true);
-  assert.match((await call('get_submission',{submission_id:synced.submission_id})).content[2].text,/save_review/);
+  const graded = await call('get_submission',{submission_id:synced.submission_id});
+  assert.deepEqual(graded.structuredContent,{submission_id:synced.submission_id,has_question:true,save_review:true});
+  assert.equal(graded.content[0].text,newest.question);
+  assert.equal(graded.content.length,2);
   const update = {submission_id:synced.submission_id, review:'第一步正确，请继续。'};
   assert.equal((await call('save_review',update,'other')).isError,true);
   assert.equal((await call('save_review',update)).isError,undefined);

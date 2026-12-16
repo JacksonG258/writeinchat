@@ -35,7 +35,7 @@ async function watch() {
         if (text !== answer.textContent) answer.textContent = text;
         // The desktop may not receive the native chat turn when the tablet sent it.
         answer.hidden = !text || (review.sender === 'desktop' && !byId('original').open);
-        label.textContent = text ? '解析已同步' : review.opened ? 'ChatGPT 已读取答卷' : '已交卷，等待点评';
+        label.textContent = text ? '已有点评' : review.opened ? '已交卷' : '等待点评';
         await desktopReview(board, exerciseId, label);
       }
       const slow = !!(review && review.age > 150000 && review.text);

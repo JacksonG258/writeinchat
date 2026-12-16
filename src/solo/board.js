@@ -269,27 +269,21 @@ async function requestReview(id, sync = false) {
   reviewId = id;
   reviewRetry = null;
   reviewDeadline = Date.now() + 35_000;
-  const prompt = `我刚交了一页手写答卷（submission_id: ${id}）。请使用手写答题板的 get_submission 工具读取这张原图，在当前对话中保留原题，逐步点评并指出第一处错误，先给提示。不要打开答题板。`;
   reviewing = true;
-  feedback = sync ? '已交卷，正在同步到电脑。' : '答卷已保存，正在请求点评。';
+  feedback = '已交卷，等待点评。';
   updateControls();
   try {
     // Give the original desktop conversation the same first chance as the split board.
     if (sync) {
       await new Promise(resolve => setTimeout(resolve, 8000));
       if (sessionId !== boundSession || reviewId !== id) return;
-      if (!await claim(sessionId, id, 'writer')) {
-        feedback = '答卷已保存，等待 ChatGPT 读取。';
-        return;
-      }
+      if (!await claim(sessionId, id, 'writer')) return;
     }
-    const solo = session.mode === 'solo';
-    await sendReviewPrompt(solo ? prompt : reviewPrompt(id), solo);
+    await sendSheetForReview(id, session.mode === 'solo');
     reviewRetry = null;
-    feedback = '点评请求已发送，请在本对话查看。';
   } catch {
     reviewRetry = id;
-    feedback = '答卷已保存。若对话没有出现点评，可以点「请求点评」。';
+    feedback = '已交卷，未能请求点评，请重试。';
   } finally { reviewing = false; updateControls(); }
 }
 
@@ -323,7 +317,7 @@ byId('submit').addEventListener('click', async () => {
     fitPaper();
     saveDraft();
     if (result.review_channel === 'chat') void requestReview(result.submission_id, result.sync);
-    else if (result.review_channel === 'event') feedback = '答卷已保存，已交给自动点评流程。';
+    else if (result.review_channel === 'event') feedback = '已交卷，等待点评。';
     else feedback = '答卷已保存。在出题对话发送「请点评我刚交的答卷」。';
   } catch (failure) { error = failure.message; }
   finally { saving = false; updateControls(); }
@@ -362,11 +356,11 @@ async function poll() {
       }
       if (reviewId && board.review?.id === reviewId) {
         if (board.review.opened) {
-          feedback = 'ChatGPT 已读取答卷，请在原对话查看点评。';
+          feedback = '已交卷，请在原对话查看点评。';
           reviewRetry = reviewId = null;
         } else if (Date.now() > reviewDeadline) {
           reviewRetry = reviewId;
-          feedback = '答卷已保存，尚未确认 ChatGPT 读取。';
+          feedback = '暂未收到点评，可以重试。';
         }
       }
       const title = boundPractice() ? exercise?.question || '直接手写，或请 ChatGPT 出题'
@@ -376,7 +370,7 @@ async function poll() {
       if (changed) fitPaper();
       if (!byId('desktop-status').hidden) {
         const status = byId('desktop-status');
-        status.textContent = board.review?.opened ? 'ChatGPT 已读取答卷' : '手写练习 · 在 iPad 上作答';
+        status.textContent = board.review?.opened ? '已交卷' : '手写练习 · 在 iPad 上作答';
         await desktopReview(board, null, status);
       }
     }
