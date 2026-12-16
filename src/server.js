@@ -20,20 +20,23 @@ const soloLegacy = 'ui://widget/ink-practice-solo-v22-sync6-legacy.html';
 const soloCards = new Set([soloUri, soloLegacy]);
 const soloResources = new Set([...soloCards, ...['native', 'chat', 'sync5'].flatMap(version =>
   ['', '-legacy'].map(suffix => `ui://widget/ink-practice-solo-v22-${version}${suffix}.html`))]);
-const launchUri = 'ui://widget/ink-practice-open-v22-ui2.html';
-const launchLegacy = 'ui://widget/ink-practice-open-v22-ui2-legacy.html';
-const startUri = 'ui://widget/ink-practice-start-v22-ui2.html';
-const startLegacy = 'ui://widget/ink-practice-start-v22-ui2-legacy.html';
-const resourceUri = 'ui://widget/ink-practice-board-v22.html';
-const legacyResourceUri = 'ui://widget/ink-practice-board-v22-legacy.html';
+const launchUri = 'ui://widget/ink-practice-open-v22-ui3.html';
+const launchLegacy = 'ui://widget/ink-practice-open-v22-ui3-legacy.html';
+const startUri = 'ui://widget/ink-practice-start-v22-ui3.html';
+const startLegacy = 'ui://widget/ink-practice-start-v22-ui3-legacy.html';
+const resourceUri = 'ui://widget/ink-practice-board-v22-ui3.html';
+const legacyResourceUri = 'ui://widget/ink-practice-board-v22-ui3-legacy.html';
+const oldSidebar = ['ui://widget/ink-practice-board-v22.html', 'ui://widget/ink-practice-board-v22-legacy.html'];
 const inlineResourceUri = 'ui://widget/ink-practice-board-inline-v20.html';
 const inlineLegacyUri = 'ui://widget/ink-practice-board-inline-v20-legacy.html';
 const fullscreenResourceUri = 'ui://widget/ink-practice-board-fullscreen-v22.html';
 const fullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v22-legacy.html';
 const previousFullscreenUri = 'ui://widget/ink-practice-board-fullscreen-v21.html';
 const previousFullscreenLegacyUri = 'ui://widget/ink-practice-board-fullscreen-v21-legacy.html';
-const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5', 'sync6', 'ui1'].flatMap(version => ['', '-legacy'].map(suffix =>
+const prior = ['start','open'].flatMap(type => ['sync', 'sync2', 'sync3', 'sync4', 'sync5', 'sync6', 'ui1', 'ui2'].flatMap(version => ['', '-legacy'].map(suffix =>
   `ui://widget/ink-practice-${type}-v22-${version}${suffix}.html`)));
+const launchers = new Set([startUri, startLegacy, launchUri, launchLegacy, resourceUri, legacyResourceUri,
+  ...oldSidebar, ...prior.filter(uri => uri.includes('-ui2'))]);
 const chatBoundResources = new Set([...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, fullscreenResourceUri, fullscreenLegacyUri, previousFullscreenUri, previousFullscreenLegacyUri]);
 const previousResourceUri = 'ui://ink-practice/board.html';
 const diagnosticUri = 'ui://widget/ink-practice-load-check-v4.html';
@@ -62,7 +65,7 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const resources = [
-  ...[...prior, ...soloResources, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
+  ...[...prior, ...soloResources, ...oldSidebar, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
     'ui://widget/ink-practice-thread-board-v23-legacy.html'].map(uri => ({
     ...boardResource, uri, mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
   })),
@@ -118,12 +121,12 @@ const tools = [
   {
     name: 'begin_practice', title: '启用手写练习', inputSchema: objectSchema(),
     _meta: { ui: { resourceUri: startUri }, 'openai/outputTemplate': startLegacy },
-    description: 'Start a practice session in the current ChatGPT conversation and return its internal session_id with a compact practice status. Never show internal IDs or ask for codes. If the user has explicitly requested 仅 iPad, call open_solo_board (or open_solo_inline_board for 内嵌) with the returned session_id. Otherwise the student can open the board directly from this message on iPad. For iPad＋显示屏, tell the user once to open this same conversation on iPad and ask to open the fullscreen handwriting board there. In either mode, only attach the board when explicitly asked on the writing device. Reuse this session_id for questions and answers. If this conversation already has a session, use it instead of starting another unless the user requests a new practice.',
+    description: 'Start practice in this conversation. For 打开答题板 or 开始练习 with no existing session, use this once. Its iPad launch screen already offers 对话内嵌, 单平板 and 平板＋显示器. Do not attach another board, ask about settings or show IDs. For an existing session use open_fullscreen_board to show the chooser. Explicit 单平板 or 仅 iPad and 对话内嵌 requests go straight to open_solo_board or open_solo_inline_board instead. Reuse this session for publish_question.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'For 仅 iPad 直开 or 直接打开仅 iPad 全屏答题板, call this tool directly in the original conversation, without begin_practice or an expandable card. For 内嵌 or inline use open_solo_inline_board instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
+    description: 'For 单平板, 仅 iPad 直开 or 直接打开仅 iPad 全屏答题板, call this tool directly in the original conversation, without begin_practice or an expandable card. For 内嵌 or inline use open_solo_inline_board instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloFullUri, visibility: ['model','app'] },
@@ -133,7 +136,7 @@ const tools = [
   },
   {
     name: 'open_solo_inline_board', title: '打开仅 iPad 内嵌答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'When asked for an inline handwriting board, 内嵌画布 or 仅 iPad 内嵌答题板, open the real solo board directly inside this chat. Reuse this conversation’s practice session_id if available, otherwise pass {}. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
+    description: 'When asked for 对话内嵌, an inline handwriting board, 内嵌画布 or 仅 iPad 内嵌答题板, open the real solo board directly inside this chat. Reuse this conversation’s practice session_id if available, otherwise pass {}. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloInlineUri, visibility: ['model','app'] },
@@ -141,14 +144,14 @@ const tools = [
     },
   },
   {
-    name: 'open_fullscreen_board', title: '打开全屏答题板', inputSchema: sessionSchema,
-    description: 'Never use this expandable surface for 仅 iPad, 直开 or 原生聊天 requests. Use open_solo_board directly for them. Open the full-screen handwriting board on the writing device when the user explicitly requests it. Never ask the student to enter or copy a code. Keep session IDs internal. Use the session_id from this conversation; if this is the first practice, call begin_practice first. The 使用方式 button inside the board lets the student choose or switch between 仅 iPad and iPad＋显示屏. Never call this to show a new question, acknowledge a submission, or provide feedback. Both modes keep using the same board while questions update.',
+    name: 'open_fullscreen_board', title: '选择答题方式', inputSchema: sessionSchema,
+    description: 'For 打开答题板, 选择模式, or 平板＋显示器 with an existing session, show the three launch choices in this conversation using its session_id. The iPad user taps 对话内嵌, 单平板 or 平板＋显示器 directly. Desktop stays compact. With no session use begin_practice alone. Explicit solo fullscreen or inline requests use open_solo_board or open_solo_inline_board instead. Never show IDs, ask for codes, or call for questions or feedback alone.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },
   {
     name: 'open_inline_board', title: '打开答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'Compatibility alias for fullscreen. For 内嵌 use open_solo_inline_board. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call this during question or feedback turns.',
+    description: 'Compatibility alias for the three-way launcher. For 内嵌 use open_solo_inline_board. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call this during question or feedback turns.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },
@@ -180,7 +183,7 @@ const tools = [
   },
   {
     name: 'open_board', title: '手写答题板', inputSchema: objectSchema(),
-    description: 'Legacy standalone board from the ChatGPT sidebar. Use only if explicitly requested. To open in the current conversation, prefer open_fullscreen_board with this conversation’s session_id.',
+    description: 'Standalone three-way launcher from the ChatGPT sidebar. Use only if explicitly requested. To open in the current conversation, prefer open_fullscreen_board with this conversation’s session_id.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: {
       ui: { resourceUri, visibility: ['model', 'app'] },
@@ -700,6 +703,7 @@ async function dispatch(env, owner, method, params, ctx) {
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri) || soloFullResources.has(params.uri);
       const text = diagnostic ? diagnosticHtml : [questionUri, questionLegacy].includes(params.uri) ? receiptHtml : boardHtml
+        .replace('data-launch="false"', 'data-launch="' + launchers.has(params.uri) + '"')
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)
         .replace('data-presentation="unknown"', `data-presentation="${presentation}"`)

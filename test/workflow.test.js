@@ -179,6 +179,19 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.match(inlineResource.text, /data-presentation="inline"/);
   const start = registered.tools.find(tool => tool.name === 'begin_practice');
   const startWidget = (await rpc('resources/read', { uri: start._meta.ui.resourceUri })).result.contents[0];
+  await t.test('current and previous iPad launchers offer three choices without changing direct solo or test cards', async () => {
+    const read = async uri => (await rpc('resources/read', {uri})).result.contents[0].text;
+    for (const entryTool of [entry, start, fullscreenTool, registered.tools.find(tool => tool.name === 'open_inline_board')]) {
+      for (const uri of [entryTool._meta.ui.resourceUri, entryTool._meta['openai/outputTemplate']]) {
+        const contents = await read(uri);
+        assert.match(contents, /data-launch="true"/);
+        assert.deepEqual([...contents.matchAll(/data-choice="([^"]+)"/g)].map(match => match[1]), ['inline','solo','split']);
+        for (const name of ['对话内嵌', '单平板', '平板＋显示器']) assert.ok(contents.includes('<strong>' + name + '</strong>'));
+        if (uri.includes('-ui3') && entryTool !== entry) assert.match(await read(uri.replace('-ui3','-ui2')), /data-launch="true"/);
+      }
+    }
+    for (const uri of [...live, ...inlineBoards, ...soloCards]) assert.doesNotMatch(await read(uri), /data-launch="true"/);
+  });
   for (const card of [startWidget, fullscreenResource]) {
     assert.match(card.text, /id="direct-solo" hidden>仅 iPad 直开/);
     assert.match(card.text, /id="direct-send">发送并打开/);

@@ -272,11 +272,16 @@ for (const button of document.querySelectorAll('[data-mode]')) {
     byId('mode-status').textContent = '';
     updateControls();
     try {
+      if (button.dataset.mode === 'split' && inCard()) {
+        await changeDisplay('fullscreen');
+        if (presentation !== 'fullscreen') throw new Error('请再点一次，进入全屏书写。');
+      }
       if (session.mode !== button.dataset.mode) {
         const selected = await tool('set_practice_mode', { session_id: session.id, mode: button.dataset.mode });
         session = selected.session;
         questionVisible = false;
       }
+      if (selectedView && session.mode === 'split') selectedView = 'split';
       modePickerOpen = false;
     } catch (failure) { byId('mode-status').textContent = failure.message; }
     finally {
@@ -378,7 +383,15 @@ async function poll() {
     if (requiresBinding) setTimeout(poll, document.hidden ? 4000 : 1800);
     return;
   }
-  if (presentation !== 'fullscreen') {
+  if (atStart()) {
+    if (requiresBinding && !boundSession) {
+      bindingPolls++;
+      setTimeout(() => { if (atStart()) void poll(); }, bindingPolls < 6 ? 500 : 2200);
+    }
+    showSurface();
+    return;
+  }
+  if (presentation !== 'fullscreen' && !inCard()) {
     if (!autoExpanded && !startCard && !soloCard && (!requiresBinding || (openedAt && Math.abs(Date.now() - openedAt) < 60000))) {
       autoExpanded = true;
       await changeDisplay('fullscreen');
@@ -464,6 +477,79 @@ const directMessage = byId('direct-message');
 const directSend = byId('direct-send');
 const directText = '请用手写答题板直接打开仅 iPad 全屏答题板，沿用本对话当前练习和题目。';
 const directHelp = '请在原对话发送「@手写答题板 打开仅 iPad 全屏答题板」。';
+const launch = byId('launch');
+const note = byId('launch-note');
+const choices = launch.querySelectorAll('[data-choice]');
+let selectedView = '';
+let choosing = false;
+let launchFeedback = '';
+function atStart() {
+  return mobile && document.documentElement.dataset.launch === 'true' && !selectedView;
+}
+function inCard() {
+  return selectedView === 'inline' && presentation === 'inline';
+}
+function showSurface() {
+  launch.hidden = !atStart();
+  main.classList.toggle('embedded', inCard());
+  main.hidden = !mobile || atStart() || (presentation !== 'fullscreen' && !inCard());
+  byId('summary-wrap').hidden = !main.hidden || atStart();
+  if (launch.hidden) return;
+  const waiting = !initialized || (requiresBinding && !boundSession);
+  for (const button of choices) button.disabled = choosing || waiting;
+  const message = launchFeedback || (waiting ? (bindingPolls >= 6
+    ? '未连接到练习，请在原对话重新打开答题板。' : '正在连接练习…')
+    : requiresBinding ? '单平板会在原对话发送一次全屏打开请求。'
+    : '对话内嵌和单平板会向 ChatGPT 发送打开请求。');
+  if (note.textContent !== message) note.textContent = message;
+}
+
+// Use the dedicated fullscreen-only turn for native chat. Expanding this
+// mixed-mode card would instead give some iPads a centered composer.
+for (const button of choices) {
+  button.addEventListener('click', async () => {
+    if (!atStart() || choosing || button.disabled) return;
+    const view = button.dataset.choice;
+    choosing = true;
+    note.dataset.error = 'false';
+    launchFeedback = '正在打开' + button.querySelector('strong').textContent + '…';
+    showSurface();
+    try {
+      if (view === 'solo' || (view === 'inline' && !requiresBinding)) {
+        // The standalone sidebar has no conversation card to write inside.
+        const embedded = view === 'inline';
+        const help = embedded ? '请在原对话发送「@手写答题板 打开对话内嵌答题板」。' : directHelp;
+        if (!canSend) throw new Error(help);
+        try {
+          await sendReviewPrompt(embedded ? '请用手写答题板打开仅 iPad 内嵌答题板，沿用本对话当前练习和题目。' : directText, true);
+        } catch { throw new Error(help); }
+        launchFeedback = '已发送打开请求，请在原对话查看答题板。';
+        return;
+      }
+      const target = view === 'inline' ? 'inline' : 'fullscreen';
+      if (presentation !== target) await changeDisplay(target);
+      if (presentation !== target) throw new Error('未能切换显示方式，请再点一次。');
+      const id = requiresBinding ? boundSession : (await tool('board_status')).session?.id;
+      if (!id) throw new Error('请先在 ChatGPT 对话发送「@手写答题板 打开答题板」。');
+      const next = view === 'split' ? 'split' : 'solo';
+      const result = await tool('set_practice_mode', {session_id: id, mode: next});
+      if ((requiresBinding && boundSession !== id) || result.session?.id !== id || result.session.mode !== next) {
+        throw new Error('未能确认练习，请重新选择。');
+      }
+      selectedView = view;
+      launchFeedback = '';
+      showSurface();
+      await poll();
+    } catch (failure) {
+      launchFeedback = failure.message;
+      note.dataset.error = 'true';
+    } finally {
+      choosing = false;
+      showSurface();
+    }
+  });
+}
+
 function canLaunchDirect() {
   return mobile && requiresBinding && !comparison && !directFullscreen;
 }
@@ -472,7 +558,7 @@ function renderLaunchers() {
   const direct = canLaunchDirect();
   byId('direct-solo').hidden = !direct;
   expand.hidden = !mobile || (direct && soloCard);
-  byId('direct-again').hidden = !direct || session?.mode !== 'solo' || modePickerOpen;
+  byId('direct-again').hidden = inCard() || !direct || session?.mode !== 'solo' || modePickerOpen;
   byId('direct-again').disabled = saving || reviewing || settingMode;
   byId('solo-hint').textContent = direct ? '从原对话直开，使用底部原生聊天栏' : '全屏书写，使用原生 Ask ChatGPT';
   if (!direct) directPrompt.hidden = true;
@@ -480,7 +566,7 @@ function renderLaunchers() {
 
 function previewDirect() {
   if (!canLaunchDirect() || active || saving || reviewing || settingMode) return;
-  if (presentation === 'fullscreen') main.querySelector('header').after(directPrompt);
+  if (!main.hidden) main.querySelector('header').after(directPrompt);
   else byId('summary').after(directPrompt);
   directMessage.textContent = canSend
     ? '将向原对话发送「' + directText + '」' + (strokes.length ? '切换前建议先交卷。' : '')
@@ -509,11 +595,16 @@ expand.addEventListener('click', () => void changeDisplay('fullscreen'));
 
 function reportInlineSize() {
   if (typeof ResizeObserver !== 'function') return;
-  new ResizeObserver(() => {
-    if (presentation === 'inline') notify('ui/notifications/size-changed', {
-      height: Math.ceil(byId('summary-wrap').getBoundingClientRect().height),
-    });
-  }).observe(byId('summary-wrap'));
+  let last = 0;
+  const observer = new ResizeObserver(() => {
+    if (presentation !== 'inline') { last = 0; return; }
+    const visible = !launch.hidden ? launch : !main.hidden ? main : byId('summary-wrap');
+    const height = Math.ceil(visible.getBoundingClientRect().height);
+    if (!height || height === last) return;
+    last = height;
+    notify('ui/notifications/size-changed', { height });
+  });
+  for (const surface of [launch, main, byId('summary-wrap')]) observer.observe(surface);
 }
 
 // The native sheet and keyboard live outside this frame. Give the paper
@@ -564,8 +655,9 @@ function applyHostContext(context) {
   if (presentation !== 'fullscreen') composerRects = [];
   else if (Array.isArray(rects)) composerRects = rects;
   updateViewport();
-  main.hidden = !mobile || presentation !== 'fullscreen';
-  byId('summary-wrap').hidden = !main.hidden;
+  const limit = context?.containerDimensions?.maxHeight;
+  if (Number.isFinite(limit) && limit > 0) main.style.setProperty('--inline-limit', limit + 'px');
+  showSurface();
   if (previous !== presentation) directPrompt.hidden = true;
   renderLaunchers();
   if (!mobile && presentation === 'fullscreen' && initialized && !changingDisplay) void changeDisplay('inline');
@@ -598,6 +690,7 @@ async function connect() {
       return;
     }
     summaryText.textContent = '正在重新连接练习…';
+    if (atStart()) note.textContent = '正在重新连接练习…';
     setTimeout(connect, 3000);
   }
 }
