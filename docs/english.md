@@ -1,6 +1,6 @@
 # writeinchat setup and user guide
 
-[Overview](../README.md) · [中文首页](../README.md#中文介绍) · [Deploy your own copy](#deploy-your-own-copy) · [Board controls](#using-the-board) · [Development](#development)
+[Overview](../README.md) · [中文首页](../README.zh-CN.md) · [Deploy your own copy](#deploy-your-own-copy) · [Board controls](#using-the-board) · [Development](#development)
 
 Write with Apple Pencil directly in a ChatGPT conversation. Keep the explanation on your computer while you work on iPad, or write right inside the chat on iPad alone. Tap **Submit** to send the current page without taking a screenshot or uploading a file by hand.
 

@@ -1,6 +1,6 @@
 # writeinchat 开发指南
 
-[返回首页](../README.md) · [English](english.md)
+[返回首页](../README.zh-CN.md) · [English](english.md)
 
 ## 先验证一次完整练习
 

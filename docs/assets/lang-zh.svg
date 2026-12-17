@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="30" viewBox="0 0 112 30">
+  <rect width="112" height="30" rx="7" fill="#ad401d"/>
+  <g fill="none" stroke="white" stroke-width="1.3">
+    <circle cx="17" cy="15" r="8"/>
+    <ellipse cx="17" cy="15" rx="3.6" ry="8"/>
+    <path d="M9 15h16"/>
+  </g>
+  <text x="34" y="20" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="white">简体中文</text>
+</svg>
