@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [中文首页](../README.md#中文介绍) · [Deploy your own copy](#deploy-your-own-copy) · [Board controls](#using-the-board) · [Development](#development)
 
-Write with Apple Pencil directly in a ChatGPT conversation. Keep the explanation on your computer while you work on iPad, or write right inside the chat on iPad alone. Tap **交卷** to submit the current page without taking a screenshot or uploading a file by hand.
+Write with Apple Pencil directly in a ChatGPT conversation. Keep the explanation on your computer while you work on iPad, or write right inside the chat on iPad alone. Tap **Submit** to send the current page without taking a screenshot or uploading a file by hand.
 
 ## Try a problem
 
@@ -14,7 +14,7 @@ If you already see **writeinchat** in ChatGPT’s `@` menu, select it and ask fo
 
 1. On your computer, leave the conversation with the problem open in the foreground.
 2. On iPad, use the **same account** and open **that conversation** from your history. Choose **平板＋显示器** (Two screens) on the board. If you only see the question, select writeinchat and ask it to open the board in this chat. There is no pairing code.
-3. Write until you want feedback, then tap **交卷** (Submit). The app sends the page for review only when you submit it. Once the page is saved, the iPad clears the writing area.
+3. Write until you want feedback, then tap **Submit**. The app sends the page for review only when you submit it. Once the page is saved, the iPad clears the writing area.
 4. Read the feedback in the original chat on your computer. Keep it in view while you try the next step on iPad.
 
 ### iPad alone
@@ -50,15 +50,15 @@ The server relies on the host to authenticate each user and set `oai-authenticat
 Suppose you submit `2x = 9 + 3` as your second line. The example below marks the sign error and shows a hint you could read in the chat.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.png">
-  <img width="100%" src="assets/demo-light.png" alt="Illustrative hint next to simulated handwriting. If you subtract 3 on the left, what should you do on the right?">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-en-dark.png">
+  <img width="100%" src="assets/demo-en-light.png" alt="Illustrative hint next to simulated handwriting. If you subtract 3 on the left, what should you do on the right?">
 </picture>
 
 With the hint still visible on your computer, you can correct the calculation on iPad. Subtracting 3 from both sides gives `2x = 6`, then dividing both sides by 2 gives `x = 3`.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/board-dark.png">
-  <img width="100%" src="assets/board-light.png" alt="The handwritten solution shows 2x + 3 = 9, then 2x = 9 − 3, then 2x = 6 and finally x = 3. The movable toolbar sits below the work.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/board-en-dark.png">
+  <img width="100%" src="assets/board-en-light.png" alt="The handwritten solution shows 2x + 3 = 9, then 2x = 9 − 3, then 2x = 6 and finally x = 3. The movable toolbar sits below the work.">
 </picture>
 
 | On screen | What it does |
@@ -66,7 +66,7 @@ With the hint still visible on your computer, you can correct the calculation on
 | Six-dot handle | Tap to collapse or expand the toolbar. Drag to move it away from your work. |
 | 笔 / 橡皮 | Select the pen or eraser. Adjust **粗细** to set the width for each tool separately. |
 | 显示题目 | Show the problem on iPad in two-screen mode. Scroll inside the question area to read longer prompts. |
-| 交卷 | Save the current page and request feedback. The board clears once the save succeeds. |
+| Submit | Save the current page and request feedback. The board clears once the save succeeds. |
 | 查看原题 | Expand the original problem in the question message and read any synced feedback. |
 | 请求点评 | Retry a review request for a saved page when this button appears. |
 

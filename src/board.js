@@ -101,7 +101,7 @@ function updateControls() {
   byId('status').dataset.error = String(Boolean(error));
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
-  byId('submit').textContent = saving ? '正在交卷' : '交卷';
+  updateSubmitLabel(saving);
   byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? '平板＋显示器'
     : session?.mode === 'solo' ? (inCard() ? '对话内嵌' : '单平板') : '等待练习';
   byId('status').textContent = error || feedback;
@@ -532,6 +532,7 @@ window.visualViewport?.addEventListener('resize', updateViewport);
 window.visualViewport?.addEventListener('scroll', updateViewport);
 
 function applyHostContext(context) {
+  updateSubmitLabel(saving, context?.locale);
   const previous = presentation;
   if (['inline', 'fullscreen'].includes(context?.displayMode)) presentation = context.displayMode;
   if (previous === 'fullscreen' && presentation === 'inline' && mobile && !changingDisplay) {

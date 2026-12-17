@@ -59,6 +59,7 @@ function fitPaper() {
 }
 
 function applyHostContext(context) {
+  updateSubmitLabel(saving, context?.locale);
   // A fullscreen request doesn't tell us how the host actually presented it.
   const display = context?.displayMode ?? window.openai?.displayMode;
   if (display === 'inline' || display === 'fullscreen') hostMode = display;
@@ -153,7 +154,7 @@ function updateControls() {
   byId('status').dataset.error = String(Boolean(error));
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
-  byId('submit').textContent = saving ? '正在交卷' : '交卷';
+  updateSubmitLabel(saving);
   byId('connection').textContent = !hostReady ? '连接中' : split ? '平板＋显示器' : ready ? (inline ? '对话内嵌' : '单平板') : '未连接';
   byId('status').textContent = error || feedback;
   byId('review-retry').hidden = !reviewRetry;

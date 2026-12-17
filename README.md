@@ -3,7 +3,7 @@
 **English** · [简体中文](#中文介绍) · [Setup guide](docs/english.md) · [部署指南](docs/development.md#部署到自己的-chatgpt-site) · [Apache-2.0](LICENSE)
 
 **Handwrite directly in ChatGPT. Keep the explanation in view.**<br>
-Write on iPad while you read on your computer. Just open the same chat on both devices. Tap **交卷** to send your work, with no screenshots or manual uploads.
+Write on iPad while you read on your computer. Just open the same chat on both devices. Tap **Submit** to send your work, with no screenshots or manual uploads.
 
 **直接在 ChatGPT 对话里手写解题，边写边看解析。**<br>
 电脑和 iPad 打开同一条对话，电脑看题和解析，平板手写。点一下**交卷**就能把解题过程发给 ChatGPT，省去截图和手动上传。
@@ -27,13 +27,13 @@ writeinchat adds a handwriting board to a ChatGPT conversation. Use it to work t
    > Open the writing board and give me a linear equation. I’ll write on my iPad. Keep the problem here, and when I submit, walk me through my steps in English. Give me a hint at the first mistake so I can try again.
 
 2. **On iPad**, sign in with the same account and open that exact conversation. Open the board and choose **平板＋显示器** (Two screens). No pairing code is needed.
-3. **Write with Apple Pencil and tap 交卷** (Submit). ChatGPT reviews the page in the original chat. Read the explanation on your computer while you work through the next step on iPad.
+3. Write with Apple Pencil and tap **Submit**. ChatGPT reviews the page in the original chat. Read the explanation on your computer while you work through the next step on iPad.
 
 The board sends a page when you submit. It doesn't stream each pen stroke to your computer. After the page is saved, the board clears so you can keep writing.
 
 ### Choose your setup
 
-**Only have your iPad?** Write directly inside a message, or use the full screen and bring up the original chat when you need a hint. The controls are in Chinese, in this order.
+**Only have your iPad?** Write directly inside a message, or use the full screen and bring up the original chat when you need a hint. The three mode names appear in Chinese, in this order.
 
 ![From left to right, inline, iPad only and two screens. 从左到右依次为对话内嵌、单平板、平板＋显示器。](docs/assets/modes.png)
 
