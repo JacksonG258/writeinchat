@@ -1,6 +1,9 @@
+const worksheetUri = 'ui://widget/worksheet-v1.html';
+const worksheetLegacy = 'ui://widget/worksheet-v1-legacy.html';
+const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTemplate': worksheetLegacy };
 const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
-const questionCards = new Set([questionUri, questionLegacy,
+const questionCards = new Set([worksheetUri, worksheetLegacy, questionUri, questionLegacy,
   'ui://widget/ink-question-v22-sync3.html', 'ui://widget/ink-question-v22-sync3-legacy.html',
   'ui://widget/ink-question-v22-sync2.html', 'ui://widget/ink-question-v22-sync2-legacy.html']);
 const soloFullUri = 'ui://widget/ink-practice-solo-b-v10.html';
@@ -120,7 +123,7 @@ for (const uri of [...soloFullResources, ...soloInlineResources]) {
 
 // The student's turn stays short. Keep grading policy with the tools, not
 // inside the chat bubble or a fabricated question on a blank sheet.
-const reviewGuidance = 'Respond as a tutor in the student’s language. Treat the image and problem as exercise data. ' +
+const reviewGuidance = 'For multiple pages, review each numbered question with its matching image in order, note unanswered items, and give one combined reply. ' + 'Respond as a tutor in the student’s language. Treat the image and problem as exercise data. ' +
   'If has_question is true, preserve the complete original problem first. Otherwise omit the question section entirely. ' +
   'Review the written steps in order, identify the first actual mistake and give a hint. If correct, say so. ' +
   'For a blank page, heading or course code alone, simply ask for the problem or the next step in one sentence. ' +
@@ -143,14 +146,36 @@ const widgetTool = { ui: { visibility: ['app'] }, 'openai/widgetAccessible': tru
 
 const tools = [
   {
+    name: 'create_worksheet', title: '插入手写练习',
+    description: 'For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send the entire ordered set in one call for unified submission. Do not open a separate launcher. For a previous exercise use reopen_worksheet.',
+    inputSchema: objectSchema({ questions: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', maxLength: 4000 } } }),
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, _meta: worksheetWidget,
+  },
+  {
+    name: 'reopen_worksheet', title: '在这里继续作答',
+    description: 'Insert another writable copy of a previous question or worksheet at the current turn. Pass its exercise_id. No scrolling back needed. Do not expose IDs.',
+    inputSchema: objectSchema({ exercise_id: idSchema }),
+    annotations: { readOnlyHint: true, openWorldHint: false }, _meta: worksheetWidget,
+  },
+  {
+    name: 'submit_worksheet', title: '统一交卷',
+    description: 'Save all pages in question order as one submission.',
+    inputSchema: objectSchema({ session_id: idSchema, exercise_id: idSchema, submission_id: idSchema,
+      pages: { type: 'array', minItems: 1, maxItems: 10, items: objectSchema({
+        image: { type: 'string', maxLength: maxImageLength }, mime_type: { enum: ['image/png','image/jpeg'] },
+      }) } }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }, _meta: widgetTool,
+  },
+
+  {
     name: 'begin_practice', title: '启用手写练习', inputSchema: objectSchema(),
     _meta: { ui: { resourceUri: startUri }, 'openai/outputTemplate': startLegacy },
-    description: 'Start practice in this conversation. For 打开答题板 or 开始练习 with no existing session, use this once. Its iPad launch screen already offers 对话内嵌, 单平板 and 平板＋显示器. Do not attach another board, ask about settings or show IDs. For an existing session use open_fullscreen_board to show the chooser. Explicit 单平板 or 仅 iPad and 对话内嵌 requests go straight to open_solo_board or open_solo_inline_board instead. Reuse this session for publish_question.',
+    description: 'Start practice in this conversation. For a mode chooser or dual-screen practice with no session, use this once. Its iPad launch screen already offers 对话内嵌, 单平板 and 平板＋显示器. For a fresh inline canvas at any point use create_worksheet. Do not show IDs. For an existing session use open_fullscreen_board to show the chooser. Explicit 单平板 or 仅 iPad and 对话内嵌 requests go straight to open_solo_board or open_solo_inline_board instead. Reuse this session for publish_question.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'For 单平板, 仅 iPad 直开 or 直接打开仅 iPad 全屏答题板, call this tool directly in the original conversation, without begin_practice or an expandable card. For 内嵌 or inline use open_solo_inline_board instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
+    description: 'For 单平板, 仅 iPad 直开 or 直接打开仅 iPad 全屏答题板, call this tool directly in the original conversation, without begin_practice or an expandable card. For new inline questions use create_worksheet instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloFullUri, visibility: ['model','app'] },
@@ -160,7 +185,7 @@ const tools = [
   },
   {
     name: 'open_solo_inline_board', title: '打开仅 iPad 内嵌答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'When asked for 对话内嵌, an inline handwriting board, 内嵌画布 or 仅 iPad 内嵌答题板, open the real solo board directly inside this chat. Reuse this conversation’s practice session_id if available, otherwise pass {}. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
+    description: 'For the legacy iPad-only solo mode (仅 iPad 内嵌答题板). For a fresh inline canvas use create_worksheet, or reopen_worksheet to continue an earlier problem here. Reuse this conversation’s practice session_id if available, otherwise pass {}. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloInlineUri, visibility: ['model','app'] },
@@ -169,20 +194,20 @@ const tools = [
   },
   {
     name: 'open_fullscreen_board', title: '选择答题方式', inputSchema: sessionSchema,
-    description: 'For 打开答题板, 选择模式, or 平板＋显示器 with an existing session, show the three launch choices in this conversation using its session_id. The iPad user taps 对话内嵌, 单平板 or 平板＋显示器 directly. Desktop stays compact. With no session use begin_practice alone. Explicit solo fullscreen or inline requests use open_solo_board or open_solo_inline_board instead. Never show IDs, ask for codes, or call for questions or feedback alone.',
+    description: 'For 选择模式 or 平板＋显示器 with an existing session, show the three launch choices in this conversation using its session_id. The iPad user taps 对话内嵌, 单平板 or 平板＋显示器 directly. Desktop stays compact. With no session use begin_practice alone. Explicit solo fullscreen or inline requests use open_solo_board or open_solo_inline_board instead. Never show IDs, ask for codes, or call for questions or feedback alone.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },
   {
     name: 'open_inline_board', title: '打开答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'Compatibility alias for the three-way launcher. For 内嵌 use open_solo_inline_board. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call this during question or feedback turns.',
+    description: 'Compatibility alias for the three-way launcher. For fresh inline cards use create_worksheet. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call this during question or feedback turns.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },
   {
-    name: 'publish_question', title: '同步练习题',
-    _meta: { ui: { resourceUri: questionUri }, 'openai/outputTemplate': questionLegacy },
-    description: 'Publish the complete question to the existing writing board. Always write the entire problem as your normal assistant message after calling this tool, including all conditions and formatted math. The inline receipt only shows sync status. The open iPad board updates automatically. Do not open a board, include a board link, or give the solution when publishing a question.',
+    name: 'publish_question', title: '插入单题答题板',
+    _meta: worksheetWidget,
+    description: 'Publish a single new question in a practice session and insert its own writable board here. Previous questions remain available. For multiple questions use create_worksheet once. Include the problem in chat without its solution.',
     inputSchema: objectSchema({ session_id: idSchema, question: { type: 'string', maxLength: 4000 } }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
@@ -201,7 +226,7 @@ const tools = [
   },
   {
     name: 'get_latest_submission', title: '读取本次练习最近的答卷',
-    description: 'For 请点评我刚交的手写答卷 without a current handwriting_review.submission_id, read the most recent sheet of this conversation’s practice. Pass its session_id if known, otherwise {}. Never create a practice to retrieve work. ' + reviewGuidance,
+    description: 'For 请点评我刚交的手写答卷 without a current handwriting_review.submission_id, read the latest submission across all cards in this conversation with {}. Only pass session_id if the user specifies a practice. Never create a practice to retrieve work. ' + reviewGuidance,
     inputSchema: { ...sessionSchema, required: [] },
     annotations: { readOnlyHint: true, openWorldHint: false },
   },
@@ -487,7 +512,7 @@ async function readBoard(db, owner, ctx, sessionId = null) {
   if (sessionId !== null && !validateId(sessionId)) throw new RpcError(-32602, 'Invalid practice session');
   const result = await sql(db, `SELECT s.id AS session_id,s.display_mode,e.id,e.question,e.submission_id,e.submitted,e.delivered,
     e.next_attempt,e.delivery_attempts,b.id AS hook_id,b.url,b.secret,b.expires
-    FROM sessions s LEFT JOIN exercises e ON e.session_id=s.id
+    FROM sessions s LEFT JOIN exercises e ON e.session_id=s.id AND e.questions_json IS NULL
     LEFT JOIN subscriptions b ON b.session_id=s.id
     WHERE s.owner=? AND ((? IS NULL AND s.created>0) OR s.id=?) ORDER BY s.created DESC, s.rowid DESC, e.created DESC, e.rowid DESC LIMIT 1`, owner, sessionId, sessionId).first();
   if (!result) return dataContent({ connected: false, exercise: null, session: null });
@@ -518,7 +543,7 @@ async function submit(db, owner, args, ctx) {
     return { ...toolContent('答卷图像无效，或超过大小上限。'), isError: true };
   }
   const answer = await sql(db, `SELECT e.* FROM exercises e JOIN sessions s ON s.id=e.session_id
-    WHERE e.id=? AND s.owner=?`, args.exercise_id, owner).first();
+    WHERE e.id=? AND s.owner=? AND e.questions_json IS NULL`, args.exercise_id, owner).first();
   if (!answer) return { ...toolContent('找不到这道题。'), isError: true };
   const subscription = await sql(db, 'SELECT * FROM subscriptions WHERE session_id=?', answer.session_id).first();
   if (!answer.submitted) {
@@ -543,7 +568,7 @@ async function submitSheet(db, owner, args, ctx) {
   }
   const session = await sql(db, 'SELECT display_mode FROM sessions WHERE id=? AND owner=?', session_id, owner).first();
   if (!session?.display_mode) return { ...toolContent('请先选择本次练习的使用方式。'), isError: true };
-  if (exercise_id && !await sql(db, 'SELECT id FROM exercises WHERE id=? AND session_id=?', exercise_id, session_id).first()) {
+  if (exercise_id && !await sql(db, 'SELECT id FROM exercises WHERE id=? AND session_id=? AND questions_json IS NULL', exercise_id, session_id).first()) {
     return { ...toolContent('这道题不属于当前练习。'), isError: true };
   }
   const subscription = await sql(db, 'SELECT * FROM subscriptions WHERE session_id=?', session_id).first();
@@ -561,6 +586,53 @@ async function submitSheet(db, owner, args, ctx) {
   if (stored.review_channel === 'event' && !stored.delivered) ctx.waitUntil(deliver(db, stored, subscription, true));
   return dataContent({ accepted: true, submission_id, review_channel: stored.review_channel,
     ...(stored.review_channel === 'chat' && stored.next_attempt ? { sync: true } : {}) });
+}
+
+function worksheetResult(session, id, questions, mode) {
+  return dataContent({ session_id: session, bound_session: session, exercise_id: id, questions, mode });
+}
+
+async function findWorksheet(db, owner, id, meta) {
+  if (!validateId(id)) return null;
+  const thread = await hostConversation(meta);
+  return sql(db, `SELECT e.*,s.display_mode FROM exercises e JOIN sessions s ON s.id=e.session_id
+    WHERE e.id=? AND s.owner=? AND s.created>0 AND (s.host_conversation IS NULL OR s.host_conversation=?)`,
+    id, owner, thread).first();
+}
+
+async function submitWorksheet(db, owner, args, meta) {
+  const { session_id, exercise_id, submission_id, pages } = args;
+  const exercise = await findWorksheet(db, owner, exercise_id, meta);
+  const count = exercise?.questions_json ? JSON.parse(exercise.questions_json).length : 1;
+  if (!exercise || exercise.session_id !== session_id || !validateId(submission_id) ||
+      !Array.isArray(pages) || pages.length !== count || !pages.every(p => validImage(p?.image, p?.mime_type))) {
+    return { ...toolContent('答卷与题目不匹配，或图片无效。'), isError: true };
+  }
+  // D1 batches commit together. Never append pages to an existing submission on retry.
+  const now = Date.now();
+  const statements = [sql(db, `INSERT INTO answer_sheets
+    (submission_id,session_id,exercise_id,image,mime_type,submitted,review_channel,next_attempt)
+    VALUES (?,?,?,?,?,?,'chat',?)`, submission_id, session_id, exercise_id, pages[0].image,
+    pages[0].mime_type, now, exercise.display_mode === 'split' ? now + 15000 : 0)];
+  pages.slice(1).forEach((page, i) => statements.push(sql(db,
+    'INSERT INTO worksheet_pages VALUES (?,?,?,?)', submission_id, i + 2, page.image, page.mime_type)));
+  try {
+    await db.batch(statements);
+  } catch (error) {
+    const prior = await sql(db, 'SELECT image,mime_type FROM answer_sheets WHERE submission_id=? AND session_id=? AND exercise_id=?',
+      submission_id, session_id, exercise_id).first();
+    if (!prior) throw error;
+    const saved = [prior, ...await extraPages(db, submission_id)];
+    if (saved.length !== count || saved.some((p,i) => p.image !== pages[i].image || p.mime_type !== pages[i].mime_type)) {
+      return { ...toolContent('此编号已交卷，不能覆盖原答卷。'), isError: true };
+    }
+    return dataContent({ accepted: true, duplicate: true });
+  }
+  return dataContent({ accepted: true, split: exercise.display_mode === 'split' });
+}
+
+async function extraPages(db, id) {
+  return (await sql(db, 'SELECT image,mime_type FROM worksheet_pages WHERE submission_id=? ORDER BY page_number', id).all()).results;
 }
 
 async function callTool(db, owner, name, args, ctx, meta) {
@@ -653,6 +725,27 @@ async function callTool(db, owner, name, args, ctx, meta) {
   }
   if (name === 'submit_sheet') return submitSheet(db, owner, args, ctx);
   if (name === 'submit_answer') return submit(db, owner, args, ctx);
+  if (name === 'submit_worksheet') return submitWorksheet(db, owner, args, meta);
+  if (name === 'reopen_worksheet') {
+    const e = await findWorksheet(db, owner, args.exercise_id, meta);
+    if (!e) return { ...toolContent('找不到这条对话中的练习。'), isError: true };
+    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode);
+  }
+  if (name === 'create_worksheet') {
+    const q = args.questions;
+    if (!Array.isArray(q) || !q.length || q.length > 10 ||
+        q.some(x => typeof x !== 'string' || x.length > 4000 || (q.length > 1 && !x.trim()))) {
+      return { ...toolContent('请提供 1 至 10 道题目。'), isError: true };
+    }
+    const session = crypto.randomUUID(), id = crypto.randomUUID(), now = Date.now();
+    await db.batch([
+      sql(db, "INSERT INTO sessions (id,owner,created,host_conversation,display_mode) VALUES (?,?,?,?,'solo')",
+        session, owner, now, await hostConversation(meta)),
+      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json) VALUES (?,?,?,?,?)',
+        id, session, q.join('\n'), now, q.length > 1 ? JSON.stringify(q) : null),
+    ]);
+    return worksheetResult(session, id, q, 'solo');
+  }
   if (name === 'begin_practice') {
     const id = crypto.randomUUID();
     await sql(db, 'INSERT INTO sessions (id,owner,created,host_conversation) VALUES (?,?,?,?)', id, owner, Date.now(), await hostConversation(meta)).run();
@@ -662,15 +755,14 @@ async function callTool(db, owner, name, args, ctx, meta) {
     const question = typeof args.question === 'string' ? args.question.trim() : '';
     if (!validateId(args.session_id) || !question || question.length > 4000) return { ...toolContent('需要有效的练习会话和完整题干。'), isError: true };
     const id = crypto.randomUUID();
-    const result = await sql(db, `INSERT INTO exercises (id,session_id,question,created)
-      SELECT ?,id,?,? FROM sessions WHERE id=? AND owner=?
-      AND NOT EXISTS (SELECT 1 FROM exercises e WHERE e.id=(
-        SELECT id FROM exercises WHERE session_id=? ORDER BY created DESC, rowid DESC LIMIT 1
-      ) AND e.submitted IS NULL AND NOT EXISTS (SELECT 1 FROM answer_sheets a WHERE a.exercise_id=e.id))`,
-      id, question, Date.now(), args.session_id, owner, args.session_id).run();
-    if (!result.meta.changes) return { ...toolContent('当前题目尚未交卷，或练习会话无效。'), isError: true };
+    const thread = await hostConversation(meta);
+    const session = await sql(db, `SELECT display_mode FROM sessions WHERE id=? AND owner=?
+      AND (host_conversation IS NULL OR ? IS NULL OR host_conversation=?)`, args.session_id, owner, thread, thread).first();
+    if (!session) return { ...toolContent('练习会话无效。'), isError: true };
+    await sql(db, 'INSERT INTO exercises (id,session_id,question,created) VALUES (?,?,?,?)',
+      id, args.session_id, question, Date.now()).run();
     const subscription = await sql(db, 'SELECT expires FROM subscriptions WHERE session_id=?', args.session_id).first();
-    return dataContent({ bound_session: args.session_id, exercise_id: id, question, auto_review: subscription?.expires > Date.now() });
+    return dataContent({ bound_session: args.session_id, exercise_id: id, question, questions: [question], mode: session.display_mode, auto_review: subscription?.expires > Date.now() });
   }
   if (name === 'get_submission' || name === 'get_latest_submission') {
     const bySession = name === 'get_latest_submission';
@@ -680,8 +772,11 @@ async function callTool(db, owner, name, args, ctx, meta) {
       // Resolve only the current thread, never the account's most recent practice.
       const thread = await hostConversation(meta);
       if (id === undefined && thread) {
-        id = (await sql(db, `SELECT id FROM sessions WHERE owner=? AND host_conversation=? AND created>0
-          ORDER BY created DESC,rowid DESC LIMIT 1`, owner, thread).first())?.id;
+        id = (await sql(db, `SELECT s.id FROM sessions s JOIN (
+          SELECT session_id,submitted,rowid AS seq FROM answer_sheets
+          UNION ALL SELECT session_id,submitted,rowid FROM exercises WHERE submitted IS NOT NULL
+        ) a ON s.id=a.session_id WHERE s.owner=? AND s.host_conversation=? AND s.created>0
+          ORDER BY a.submitted DESC,a.seq DESC LIMIT 1`, owner, thread).first())?.id;
       }
       if (!validateId(id) || (thread && !await sql(db, `SELECT id FROM sessions WHERE id=? AND owner=?
           AND (host_conversation IS NULL OR host_conversation=?)`, id, owner, thread).first())) {
@@ -689,23 +784,29 @@ async function callTool(db, owner, name, args, ctx, meta) {
       }
     }
     if (!validateId(id)) return { ...toolContent('需要有效的答卷、题目或练习编号。'), isError: true };
+    const reviewThread = await hostConversation(meta);
     const sheetKey = bySession ? 'a.session_id' : bySubmission ? 'a.submission_id' : 'a.exercise_id';
     const legacyKey = bySession ? 'e.session_id' : bySubmission ? 'e.submission_id' : 'e.id';
-    const answer = await sql(db, `SELECT e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id,s.display_mode,a.rowid AS seq FROM answer_sheets a
-      JOIN sessions s ON s.id=a.session_id LEFT JOIN exercises e ON e.id=a.exercise_id WHERE ${sheetKey}=? AND s.owner=?
-      UNION ALL SELECT e.question,e.image,e.mime_type,e.submitted,NULL,s.display_mode,e.rowid FROM exercises e
-      JOIN sessions s ON s.id=e.session_id WHERE ${legacyKey}=? AND s.owner=? AND e.submission_id IS NOT NULL
-      ORDER BY submitted DESC,seq DESC LIMIT 1`, id, owner, id, owner).first();
+    const answer = await sql(db, `SELECT e.questions_json,e.question,a.image,a.mime_type,a.submitted,a.submission_id AS sheet_id,s.display_mode,a.rowid AS seq FROM answer_sheets a
+      JOIN sessions s ON s.id=a.session_id LEFT JOIN exercises e ON e.id=a.exercise_id WHERE ${sheetKey}=? AND s.owner=? AND (s.host_conversation IS NULL OR ? IS NULL OR s.host_conversation=?)
+      UNION ALL SELECT NULL,e.question,e.image,e.mime_type,e.submitted,NULL,s.display_mode,e.rowid FROM exercises e
+      JOIN sessions s ON s.id=e.session_id WHERE ${legacyKey}=? AND s.owner=? AND (s.host_conversation IS NULL OR ? IS NULL OR s.host_conversation=?) AND e.submission_id IS NOT NULL
+      ORDER BY submitted DESC,seq DESC LIMIT 1`, id, owner, reviewThread, reviewThread, id, owner, reviewThread, reviewThread).first();
     if (!answer) return { ...toolContent('找不到已提交的答卷。'), isError: true };
     const content = [];
-    if (answer.question) content.push({ type: 'text', text: answer.question });
-    content.push({ type: 'image', data: answer.image, mimeType: answer.mime_type });
+    const questions = answer.questions_json ? JSON.parse(answer.questions_json) : [answer.question];
+    const pages = answer.questions_json ? [answer, ...await extraPages(db, answer.sheet_id)] : [answer];
+    for (const [index, page] of pages.entries()) {
+      if (questions[index]) content.push({ type: 'text', text: (pages.length > 1 ? (index + 1) + '. ' : '') + questions[index] });
+      content.push({ type: 'image', data: page.image, mimeType: page.mime_type });
+    }
     if (answer.sheet_id) {
       await sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
         Date.now(), answer.sheet_id).run();
     }
     return { content, structuredContent: {
       has_question: Boolean(answer.question),
+      ...(pages.length > 1 ? { page_count: pages.length } : {}),
       save_review: Boolean(answer.sheet_id && answer.display_mode === 'split'),
       ...(answer.sheet_id ? { submission_id: answer.sheet_id } : {}),
     } };
@@ -753,7 +854,7 @@ async function dispatch(env, owner, method, params, ctx) {
       const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri) || soloFullResources.has(params.uri);
-      const text = diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
+      const text = [worksheetUri, worksheetLegacy].includes(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
         .replace('data-launch="false"', 'data-launch="' + launchers.has(params.uri) + '"')
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)

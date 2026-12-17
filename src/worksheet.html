@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>writeinchat · 手写练习</title>
+<style>
+:root { color-scheme: light dark; font: 15px/1.55 system-ui,sans-serif; --paper:light-dark(#fffcf6,#262421); --line:light-dark(#e9e3d9,#423e38); --accent:light-dark(#ac3811,#ffac87); color:light-dark(#302924,#fff6eb) }
+* { box-sizing:border-box }
+body { margin:0 }
+main { border:1px solid var(--line); border-radius:18px; overflow:hidden; background:var(--paper) }
+header,footer,nav { display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding:10px 14px }
+header { font-weight:650 }
+#progress, #submit, .space { margin-left:auto }
+#progress, #notice, #status { font-size:13px; font-weight:450 }
+#notice { padding:0 14px; color:var(--accent) }
+#pages { max-height:520px; overflow:auto; scroll-padding-top:8px }
+article { border-top:1px solid var(--line) }
+h2 { font-size:16px; font-weight:500; white-space:pre-wrap; overflow-wrap:anywhere; margin:14px 16px 4px }
+strong { color:var(--accent); margin-right:10px }
+button { font:inherit; border:0; border-radius:10px; background:transparent; color:inherit; padding:7px 10px; cursor:pointer; touch-action:manipulation }
+button:hover,button[aria-pressed=true] { background:light-dark(#fae6d9,#533326); color:var(--accent) }
+button:disabled { opacity:.4; cursor:default }
+input { width:72px; accent-color:var(--accent) }
+canvas { display:block; width:100%; height:auto; touch-action:none; cursor:crosshair; background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px); background-size:26px 26px }
+@media(prefers-color-scheme:dark) { canvas { filter:invert(1); --line:#bdbfc3 } }
+footer { border-top:1px solid var(--line) }
+#submit { background:#b53c12; color:white; font-weight:600; padding:9px 18px }
+#status { flex:1 }
+#analysis { white-space:pre-wrap; padding:0 14px; overflow-wrap:anywhere }
+#analysis:empty { display:none }
+</style>
+<main>
+  <header>writeinchat <span id="progress"></span></header>
+  <div id="notice" role="alert"></div>
+  <div id="pages"></div>
+  <footer>
+    <span id="status" role="status">正在加载练习…</span>
+    <button id="cancel" hidden>继续作答</button>
+    <button id="submit" disabled>统一交卷</button>
+  </footer>
+  <p id="analysis"></p>
+</main>
+<template id="page">
+  <article>
+    <h2><strong></strong><span></span></h2>
+    <nav>
+      <button data-mode="pen" aria-pressed="true">画笔</button>
+      <button data-mode="eraser" aria-pressed="false">橡皮</button>
+      <input type="range" aria-label="粗细" min="2" max="60" value="5">
+      <button class="space undo">撤销</button><button class="redo">重做</button>
+    </nav>
+    <canvas width="1200" height="660"></canvas>
+  </article>
+</template>
+<script>/* BRIDGE_JS */
+/* WORKSHEET_JS */</script>
+</html>

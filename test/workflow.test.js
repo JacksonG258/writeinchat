@@ -14,7 +14,15 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   sqlite.exec(await readFile('drizzle/0003_review_receipts.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0004_review_text.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0005_practice_chat.sql', 'utf8'));
-  const DB = { prepare: (query) => ({ bind: (...values) => ({
+  sqlite.exec(await readFile('drizzle/0006_worksheets.sql', 'utf8'));
+  const DB = { async batch(statements) {
+    sqlite.exec('BEGIN');
+    try {
+      for (const statement of statements) await statement.run();
+      sqlite.exec('COMMIT');
+    } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
+  }, prepare: (query) => ({ bind: (...values) => ({
+    all: async () => ({ results: sqlite.prepare(query).all(...values) }),
     first: async () => sqlite.prepare(query).get(...values) ?? null,
     run: async () => ({ meta: sqlite.prepare(query).run(...values) }),
   }) }) };
@@ -205,8 +213,11 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   const receiptUri = registered.tools.find(tool => tool.name === 'publish_question')._meta.ui.resourceUri;
   const receipt = (await rpc('resources/read', {uri: receiptUri})).result.contents[0];
   assert.deepEqual(receipt._meta['openai/ui'].availableDisplayModes, ['inline']);
-  assert.doesNotMatch(receipt.text, /<canvas|id="expand"/);
-  assert.match(receipt.text, /查看原题/);
+  assert.match(receipt.text, /<canvas/);
+  assert.match(receipt.text, /统一交卷/);
+  const oldReceipt = (await rpc('resources/read', {uri:'ui://widget/ink-question-v22-sync4.html'})).result.contents[0];
+  assert.match(oldReceipt.text, /查看原题/);
+  assert.doesNotMatch(oldReceipt.text, /<canvas/);
   for (const uri of [receiptUri, receiptUri.replace('sync3','sync2'), ...live, ...inlineBoards, fullscreenTool._meta.ui.resourceUri]) {
     const {text} = (await rpc('resources/read',{uri})).result.contents[0];
     assert.match(text, /请点评我刚交的手写答卷。/);
@@ -249,6 +260,42 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(soloLaunch.opened_at, undefined);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
   const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW9sAAAAASUVORK5CYII=';
+  await t.test('independent cards, atomic submission, retry and ordered worksheet review', async () => {
+    const run = (name, args) => inThread(name, args, 'worksheet');
+    const questions = ['2 + 3 = ?', '7 - 2 = ?', '9 / 3 = ?'];
+    const {session_id, exercise_id} = (await run('create_worksheet', {questions})).structuredContent;
+    const other = (await run('create_worksheet', {questions:['']})).structuredContent;
+    assert.notEqual(other.exercise_id, exercise_id);
+    assert.deepEqual((await run('reopen_worksheet', {exercise_id})).structuredContent.questions, questions);
+    assert.equal((await inThread('reopen_worksheet', {exercise_id}, 'wrong')).isError,true);
+    for (const invalid of [[], ['a',''], Array(11).fill('a')]) {
+      assert.ok((await run('create_worksheet', {questions:invalid})).isError);
+    }
+    const submission_id = crypto.randomUUID();
+    const pages = questions.map((_,i) => ({image: Buffer.concat([Buffer.from(image,'base64'), Buffer.alloc(i)]).toString('base64'),mime_type:'image/png'}));
+    const args = { session_id, exercise_id, submission_id, pages };
+    const send = edits => run('submit_worksheet', {...args,...edits});
+    assert.ok((await send({pages: pages.slice(1)})).isError);
+    assert.ok((await send({session_id: other.session_id})).isError);
+    assert.ok((await call('submit_worksheet', args, 'someone-else')).isError);
+    assert.ok((await inThread('submit_worksheet', args, 'wrong')).isError);
+    assert.ok((await run('submit_sheet', {...args,...pages[0],in_chat:true})).isError);
+    sqlite.exec("CREATE TRIGGER fail_page BEFORE INSERT ON worksheet_pages WHEN NEW.page_number=3 BEGIN SELECT RAISE(ABORT,'simulated failure'); END");
+    assert.equal(await send(), undefined);
+    sqlite.exec('DROP TRIGGER fail_page');
+    assert.ok((await run('get_submission',{submission_id})).isError);
+    assert.equal((await send()).structuredContent.accepted,true);
+    assert.equal((await send()).structuredContent.duplicate,true);
+    assert.ok((await send({pages:pages.toReversed()})).isError);
+    const answer = await run('get_submission', {submission_id});
+    assert.equal(answer.structuredContent.page_count,3);
+    assert.deepEqual(answer.content,questions.flatMap((q,i) => [
+      {type:'text',text:(i+1)+'. '+q}, {type:'image',data:pages[i].image,mimeType:'image/png'},
+    ]));
+    assert.deepEqual((await run('get_latest_submission',{})).content,answer.content);
+    assert.ok((await inThread('get_submission',{submission_id},'other')).isError);
+    assert.ok((await call('get_submission',{submission_id},'other')).isError);
+  });
   await t.test('free answers never invent a question or return a test report, including on fallback', async () => {
     const {session_id} = (await inThread('begin_practice', {}, 'quiet')).structuredContent;
     await call('set_practice_mode', {session_id,mode:'split'});
@@ -331,8 +378,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.ok((await rpc('events/subscribe', subscription)).result.id);
   assert.equal((await rpc('events/subscribe', { ...subscription, delivery: { ...subscription.delivery, url: callback + '-different-chat' } })).error.code, -32602);
 
-  assert.equal((await call('publish_question', { session_id, question: '下一题' })).isError, true);
-  assert.equal((await call('board_status')).structuredContent.exercise.question, question);
+  const second = (await call('publish_question', { session_id, question: '下一题' })).structuredContent;
+  assert.notEqual(second.exercise_id, exercise_id);
+  assert.equal((await call('board_status')).structuredContent.exercise.question, '下一题');
+  assert.deepEqual((await call('reopen_worksheet', {exercise_id})).structuredContent.questions, [question]);
   assert.equal((await call('board_status', {}, 'another-account')).structuredContent.exercise, null);
 
   const draft = { exercise_id, submission_id: crypto.randomUUID(), image, mime_type: 'image/png' };
@@ -343,7 +392,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   await drain();
   assert.equal(callbacks.length, 1);
   assert.deepEqual(callbacks[0].data, { session_id, exercise_id });
-  assert.equal((await call('board_status')).structuredContent.exercise.delivered, true);
+  assert.equal(sqlite.prepare('SELECT delivered FROM exercises WHERE id=?').get(exercise_id).delivered > 0, true);
   assert.equal((await call('get_submission', { exercise_id }, 'another-account')).isError, true);
   assert.deepEqual((await call('get_submission', { exercise_id })).content[1], { type: 'image', data: image, mimeType: 'image/png' });
   assert.equal((await call('publish_question', { session_id, question: '下一题' })).structuredContent.auto_review, true);

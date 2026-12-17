@@ -7,6 +7,7 @@
     { "idx": 2, "version": "6", "when": 1797292800002, "tag": "0002_review_sheets", "breakpoints": true },
     { "idx": 3, "version": "6", "when": 1797292800003, "tag": "0003_review_receipts", "breakpoints": true },
     { "idx": 4, "version": "6", "when": 1797313400000, "tag": "0004_review_text", "breakpoints": true },
-    { "idx": 5, "version": "6", "when": 1797314700000, "tag": "0005_practice_chat", "breakpoints": true }
+    { "idx": 5, "version": "6", "when": 1797314700000, "tag": "0005_practice_chat", "breakpoints": true },
+    { "idx": 6, "version": "6", "when": 1797314700001, "tag": "0006_worksheets", "breakpoints": true }
   ]
 }

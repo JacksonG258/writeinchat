@@ -8,6 +8,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "preview:worksheet": "node test/worksheet-demo.mjs",
     "test": "npm run build && node --disable-warning=ExperimentalWarning --test test/*.test.js"
   },
   "license": "Apache-2.0",
