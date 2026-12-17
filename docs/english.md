@@ -1,33 +1,72 @@
-![writeinchat](assets/cover.png)
+# writeinchat setup and user guide
 
-# writeinchat
-
-Write out a solution with Apple Pencil and get feedback in the ChatGPT conversation that gave you the problem. You can submit a partial solution and ask for a hint at the first mistake.
-
-[中文首页](../README.md) · [Development](#development) · [Contributing](../CONTRIBUTING.md) · [Security](../SECURITY.md) · [Apache-2.0](../LICENSE)
+[Overview](../README.md) · [中文首页](../README.md#中文介绍) · [Deploy your own copy](#deploy-your-own-copy) · [Board controls](#using-the-board) · [Development](#development)
 
 ## Try a problem
 
-You need a connected **writeinchat** instance. If you do not see it in your plugin list, [deploy a copy](#development) in your own account. A public Site link does not install a personal account’s plugin. See [OpenAI’s sharing guidance](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites).
+If you already see **writeinchat** in ChatGPT’s `@` menu, select it and ask for a problem. You can also write a problem of your own on a blank page. Try a short prompt first.
 
-Open ChatGPT on iPad. Select it from the `@` menu and ask “Give me a linear equation and open the writing board. When I submit, give me a hint at the first mistake.”
+> Open the writing board for 2x + 3 = 9. When I submit, give me a hint in English about the first incorrect step. Don’t reveal the answer yet.
 
-| Mode | Use it when |
-| --- | --- |
-| 对话内嵌 · Inline | You want to write a few lines directly in the conversation. |
-| 单平板 · iPad only | You want a full page with the native ChatGPT conversation available from the bottom bar on supported clients. |
-| 平板＋显示器 · Two screens | You want the problem and feedback on your computer and a full writing surface on iPad. Open the same conversation on both devices and keep it in the foreground on desktop. |
+On iPad, choose [one of the three modes](../README.md#choose-your-setup). Write a few steps with Apple Pencil and tap **交卷** (Submit). You can stop mid-solution. The original problem stays in the chat, so you can ask about a specific step after the review.
 
-Tap **交卷** to submit. The page clears after a successful save. The image sent for review contains the handwriting on white paper, without the grid or controls. If a review is delayed, use **请求点评** when available or ask for feedback in the same conversation.
+## Deploy your own copy
+
+You need access to ChatGPT Sites and permission to create a plugin. A public Site link alone does not install a personal account’s plugin for a friend. Check [OpenAI’s hosting and sharing instructions](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites) for account and workspace requirements.
+
+### Set up with ChatGPT Sites
+
+1. Download the [source ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip). It contains the project files and needs a host to run.
+2. On a computer, attach the ZIP to a new ChatGPT conversation, select Sites and send the request below.
+3. Review the proposed configuration and permissions. Once the Site is published privately, connect its plugin and [try a problem](#try-a-problem) on iPad using the same account.
+
+> Create a new private ChatGPT Site for writeinchat using the attached source. Follow the manual setup in docs/english.md. Use a Worker with MCP and a D1 database bound as DB. Configure the new Site ID and origin, apply the migrations in drizzle and run npm test. If the tests pass, publish privately and show me how to connect the plugin. Leave my existing Sites unchanged.
+
+### Manual setup
+
+1. Create a Site with MCP enabled and a D1 binding named `DB`. Record the project ID and the HTTPS origin.
+2. Copy [hosting.example.json](../.openai/hosting.example.json) to `.openai/hosting.json`. Replace `YOUR_SITE_PROJECT_ID` with your project ID.
+3. Put the HTTPS origin on a single line in `.openai/board-origin.txt`, for example `https://your-site.example.com`. Omit the trailing slash and any path. Keep both configuration files in your private build environment.
+4. Run `npm test` and check `dist/.openai/hosting.json`. Apply the numbered [database migrations](../drizzle) to `DB` in order, skipping any that have already run. Deploy the Worker through your Site.
+5. Check that `GET /health` returns `{"ok":true}`. Connect the Site’s `/mcp` service in ChatGPT. Submit a sample page and confirm that feedback arrives in the conversation where you started.
+
+The server relies on the host to authenticate each user and set `oai-authenticated-user-id`. If you change hosts, use a trusted authentication layer and prevent clients from supplying that header directly.
+
+## Using the board
+
+The screenshot shows the corrected solution to the [homepage example](../README.md#writeinchat). Subtracting 3 from both sides gives `2x = 6`, then dividing both sides by 2 gives `x = 3`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/board-dark.png">
-  <img width="100%" src="assets/board-light.png" alt="Solving a linear equation on the handwriting board">
+  <img width="100%" src="assets/board-light.png" alt="The handwritten solution shows 2x + 3 = 9, then 2x = 9 − 3, then 2x = 6 and finally x = 3. The movable toolbar sits below the work.">
 </picture>
+
+| On screen | What it does |
+| --- | --- |
+| Six-dot handle | Tap to collapse or expand the toolbar. Drag to move it away from your work. |
+| 笔 / 橡皮 | Select the pen or eraser. Adjust **粗细** to set the width for each tool separately. |
+| 显示题目 | Show the problem on iPad in two-screen mode. Scroll inside the question area to read longer prompts. |
+| 交卷 | Save the current page and request feedback. The board clears once the save succeeds. |
+| 查看原题 | Expand the original problem in the question message and read any synced feedback. |
+| 请求点评 | Retry a review request for a saved page when this button appears. |
+
+## Troubleshooting
+
+**The computer still shows the question.** Keep the same conversation in the foreground on both devices. The question message on the computer normally requests the review. If it doesn’t take over, the iPad can try after about eight seconds. That delay is separate from ChatGPT’s response time. Check **查看原题** for synced feedback. If needed, tap **请求点评** once or ask “Please review the handwritten page I just submitted.”
+
+**The chat bar opens differently on my iPad.** ChatGPT controls the native chat panel and keyboard. Choose **对话内嵌** (Inline) if you want the surrounding messages visible as you write.
+
+**I want to switch modes.** Submit your page first. In the original conversation, select writeinchat and ask it to open the writing board again. Unsaved handwriting may stay on the original device or board.
+
+## Data and privacy
+
+The board tries to keep drafts in local storage. Submitting exports a white-background PNG or JPEG of the page, without the grid and controls. ChatGPT reads that image during review. The deployment database stores practice sessions, questions, submitted images, account references and synced feedback. Event subscriptions also store callback URLs, signing keys and expiry times.
+
+Clearing the canvas leaves submitted records in the database. This repository has no scheduled cleanup for submitted pages. Before inviting others, restrict database access, set a retention period and provide a way to request deletion. Use fictional examples when reporting bugs.
 
 ## Development
 
-Use Node.js 22.21 or newer.
+Use Node.js 22.21 or newer. No additional packages or API keys are needed to build and test locally.
 
 ```sh
 git clone https://github.com/JacksonG258/writeinchat.git
@@ -35,15 +74,19 @@ cd writeinchat
 npm test
 ```
 
-This builds the worker and runs the tests using an in-memory database and mocked callbacks. No third-party packages or API keys are needed. The full experience requires an MCP-capable ChatGPT host.
+`npm test` builds the project and runs tests using an in-memory database and simulated callbacks. For a build alone, use `npm run build`. The interactive experience requires a ChatGPT host with MCP support.
 
-To deploy to your own ChatGPT Site, copy the [hosting template](../.openai/hosting.example.json) to `.openai/hosting.json` and fill in the project ID. Put the HTTPS origin without a trailing slash in `.openai/board-origin.txt`. Build with `npm run build`, apply the numbered [migrations](../drizzle) to the D1 binding `DB`, and deploy through your Site. The `/mcp` endpoint relies on verified user identity supplied by the host. Never trust a client-supplied identity header.
-
-Drafts may be stored locally. Submitted images, questions, account references and synced feedback persist in the deployment database. Clearing the canvas does not delete those records. Operators should define retention and deletion procedures before inviting other people.
+| Part | Source |
+| --- | --- |
+| Practice sessions, tools and account isolation | [server.js](../src/server.js) |
+| Board modes and submission | [board.js](../src/board.js) and [solo/board.js](../src/solo/board.js) |
+| Pen strokes, export and toolbar | [ink.js](../src/ink.js) and [palette.js](../src/palette.js) |
+| ChatGPT communication and feedback requests | [bridge.js](../src/bridge.js) and [review.js](../src/review.js) |
+| Original question and synced review | [receipt.js](../src/receipt.js) |
 
 ## Contribute
 
-[Report an issue](https://github.com/JacksonG258/writeinchat/issues/new/choose) with your device, app version, writing mode and steps to reproduce. Use a sample question and remove personal information from screenshots. For sensitive reports, follow the [security policy](../SECURITY.md).
+[Report an issue](https://github.com/JacksonG258/writeinchat/issues/new/choose) with your device, app version, mode and steps to reproduce. See the [contribution guide](../CONTRIBUTING.md) for code changes. Follow the [security policy](../SECURITY.md) for sensitive reports.
 
 ## License
 
