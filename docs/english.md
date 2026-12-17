@@ -2,13 +2,26 @@
 
 [Overview](../README.md) · [中文首页](../README.md#中文介绍) · [Deploy your own copy](#deploy-your-own-copy) · [Board controls](#using-the-board) · [Development](#development)
 
+Write with Apple Pencil directly in a ChatGPT conversation. Keep the explanation on your computer while you work on iPad, or write right inside the chat on iPad alone. Tap **交卷** to submit the current page without taking a screenshot or uploading a file by hand.
+
 ## Try a problem
 
 If you already see **writeinchat** in ChatGPT’s `@` menu, select it and ask for a problem. You can also write a problem of your own on a blank page. Try a short prompt first.
 
 > Open the writing board for 2x + 3 = 9. When I submit, give me a hint in English about the first incorrect step. Don’t reveal the answer yet.
 
-On iPad, choose [one of the three modes](../README.md#choose-your-setup). Write a few steps with Apple Pencil and tap **交卷** (Submit). You can stop mid-solution. The original problem stays in the chat, so you can ask about a specific step after the review.
+### Computer and iPad
+
+1. On your computer, leave the conversation with the problem open in the foreground.
+2. On iPad, use the **same account** and open **that conversation** from your history. Choose **平板＋显示器** (Two screens) on the board. If you only see the question, select writeinchat and ask it to open the board in this chat. There is no pairing code.
+3. Write until you want feedback, then tap **交卷** (Submit). The app sends the page for review only when you submit it. Once the page is saved, the iPad clears the writing area.
+4. Read the feedback in the original chat on your computer. Keep it in view while you try the next step on iPad.
+
+### iPad alone
+
+Choose **对话内嵌** (Inline) to write inside the message and scroll through the surrounding explanation. For more space, choose **单平板** (iPad only). Where the ChatGPT client supports it, pull up the native conversation panel to read a step, then slide it down to keep writing.
+
+[Compare all three modes](../README.md#choose-your-setup)
 
 ## Deploy your own copy
 
@@ -34,7 +47,14 @@ The server relies on the host to authenticate each user and set `oai-authenticat
 
 ## Using the board
 
-The screenshot shows the corrected solution to the [homepage example](../README.md#writeinchat). Subtracting 3 from both sides gives `2x = 6`, then dividing both sides by 2 gives `x = 3`.
+Suppose you submit `2x = 9 + 3` as your second line. The example below marks the sign error and shows a hint you could read in the chat.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-dark.png">
+  <img width="100%" src="assets/demo-light.png" alt="Illustrative hint next to simulated handwriting. If you subtract 3 on the left, what should you do on the right?">
+</picture>
+
+With the hint still visible on your computer, you can correct the calculation on iPad. Subtracting 3 from both sides gives `2x = 6`, then dividing both sides by 2 gives `x = 3`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/board-dark.png">

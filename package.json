@@ -1,6 +1,6 @@
 {
   "name": "writeinchat",
-  "description": "Handwrite solutions on iPad and get step-by-step feedback in your original ChatGPT conversation.",
+  "description": "Handwrite directly in ChatGPT on iPad while reading explanations in the same chat on your computer. Submit without screenshots or manual uploads.",
   "engines": {
     "node": ">=22.21.0"
   },
