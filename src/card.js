@@ -165,7 +165,7 @@ function bindCard({page, total, questions, card_key}) {
   function schedule() {
     updateMemory();
     clearTimeout(polling);
-    if (closed || disposed || syncing || busy || dirty || !foreground()) return;
+    if (closed || disposed || syncing || busy || dirty || !foreground() || navigator.onLine === false) return;
     const delay = visible === undefined && !fullscreen && board ? 30000 : !status || last ? 3500 : 12000;
     polling = setTimeout(sync, delay);
   }
@@ -302,6 +302,7 @@ function bindCard({page, total, questions, card_key}) {
     });
     observer.observe(document.querySelector('main'));
   }
+  onWindow('offline', () => clearTimeout(polling));
   onWindow('online', visibility);
   void sync();
 }

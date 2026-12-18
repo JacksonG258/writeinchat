@@ -193,6 +193,7 @@ async function receiveOnDesktop() {
     backup.hidden = !text || review.sender === 'desktop';
   }
   await desktopReview(board, null, summaryText);
+  return board;
 }
 
 byId('review-retry').addEventListener('click', () => {
@@ -231,18 +232,19 @@ byId('submit').addEventListener('click', async () => {
   finally { saving = false; updateControls(); }
 });
 
-async function poll() {
+const poll = createStatusPoll(async () => {
   bindFromToolInput(window.openai?.toolInput);
   bindFromToolResult(window.openai?.toolOutput);
   if (!mobile) {
-    try { await receiveOnDesktop(); } catch { /* A transient disconnect must not stop the receiver. */ }
-    if (requiresBinding) setTimeout(poll, document.hidden ? 4000 : 1800);
+    const board = await receiveOnDesktop();
+    if (requiresBinding) return board ? statusDelay(board.review) : 1800;
     return;
   }
   if (atStart()) {
     if (requiresBinding && !boundSession) {
       bindingPolls++;
-      setTimeout(() => { if (atStart()) void poll(); }, bindingPolls < 6 ? 500 : 2200);
+      showSurface();
+      return bindingPolls < 6 ? 500 : 2200;
     }
     showSurface();
     return;
@@ -253,20 +255,22 @@ async function poll() {
       await changeDisplay('fullscreen');
     }
     if (presentation !== 'fullscreen') {
-      setTimeout(poll, 900);
-      return;
+      return 900;
     }
   }
+  let delay;
   try {
     if (requiresBinding && !boundSession) {
       bindingPolls++;
       updateControls();
-      setTimeout(poll, bindingPolls < 6 ? 500 : 2200);
-      return;
+      return bindingPolls < 6 ? 500 : 2200;
     }
+    // The writer waits for the desktop claim here. Poll results would be discarded.
+    if (reviewing) return 1200;
     const bindingAtRequest = boundSession;
     const sessionAtRequest = session;
     const board = await tool('board_status', { session_id: boundSession ?? undefined, ...(!reportedReady ? { ready: true, presentation } : {}) });
+    delay = writingDelay(board, reviewId && Date.now() < reviewDeadline);
     reportedReady = true;
     if (!saving && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
       // Legacy cards may have been opened before a practice mode was chosen.
@@ -304,12 +308,14 @@ async function poll() {
       }
     }
     hostReady = true;
-  } catch {
+  } catch (error) {
     hostReady = false;
+    updateControls();
+    throw error;
   }
   updateControls();
-  setTimeout(poll, 2200);
-}
+  return delay;
+});
 
 async function changeDisplay(mode) {
   if (changingDisplay || (mode === 'fullscreen' && !mobile)) return;

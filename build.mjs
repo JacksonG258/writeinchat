@@ -36,8 +36,9 @@ const cssWithFonts = katexCss.replace(/src:url\((fonts\/[\w-]+\.woff2)\)[^}]+/g,
 const mathStyle = cssWithFonts + '\n' + mathCss;
 const mathScript = '/* '+license+' */\n'+katexJs+'\n;'+mathJs;
 const transport = await readFile('src/transport.js', 'utf8');
+const statusPoll = await readFile('src/status-poll.js', 'utf8');
 const withBridge = html => html.replace('</style>',()=> mathStyle + '\n</style>')
-  .replace('/* BRIDGE_JS */', () => review + '\n' + transport + '\n' + bridge + '\n;' + mathScript);
+  .replace('/* BRIDGE_JS */', () => review + '\n' + transport + '\n' + statusPoll + '\n' + bridge + '\n;' + mathScript);
 const [soloTemplate, soloCss, soloJs] = await Promise.all(
   ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
 );
@@ -69,7 +70,8 @@ export const worksheet = withBridge(sheetMarkup({
   title:'手写练习', cancel:'继续作答', submit:'交卷', loading:'正在加载练习…', area:'答题区',
 })).replace('/* CONTROLLER_JS */', () => worksheetJs);
 // Blank paper needs neither a math bundle nor the grading bridge.
-const freehandJs = await readFile('src/freehand.js', 'utf8');
+const freehandJs = (await Promise.all(['src/freehand-store.js','src/freehand.js']
+  .map(path => readFile(path,'utf8')))).join('\n');
 export const freehand = sheetMarkup({
   title:'自由书写', cancel:'取消', loading:'正在准备画布…', area:'自由书写区',
   submit:'<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-6.6 18-4.2-7.2L3 9.6 21 3ZM10.2 13.8 21 3"/></svg><span id="send-label">发送</span>',

@@ -26,6 +26,16 @@ for(const engine of ['chromium','webkit']) test(engine+' sends the drawing, prot
   await p.evaluate(({html,first,second})=>{
     const el=document.querySelector('iframe');
     window.state={attempts:0,images:0,calls:0,fail:true};
+    window.readDraft = () => new Promise((resolve,reject)=>{
+      const req=indexedDB.open('writeinchat-freehand',1);
+      req.onsuccess=()=>{
+        const db=req.result;
+        const read=db.transaction('drafts').objectStore('drafts').get('writeinchat:freehand:'+first.structuredContent.canvas_id);
+        read.onsuccess=()=>{db.close();resolve(read.result?JSON.parse(read.result).strokes:null)};
+        read.onerror=()=>reject(read.error);
+      };
+      req.onerror=()=>reject(req.error);
+    });
     window.mount=(other=false)=>{state.doc=other?second:first;el.srcdoc=html};
     window.onmessage=async e=>{
       if(e.source!==el.contentWindow)return;
@@ -90,7 +100,8 @@ for(const engine of ['chromium','webkit']) test(engine+' sends the drawing, prot
   assert.ok(await send.isEnabled());
   await f.locator('#expand').click();
   await f.getByRole('button',{name:'全屏',exact:true}).waitFor();
-  await p.waitForFunction(()=>localStorage.length===1);
+  await p.waitForFunction(async()=>!localStorage.length && (await readDraft())?.length===1);
+  const draft=await p.evaluate(()=>readDraft());
   await p.evaluate(()=>mount(true));
   await p.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('canvas') &&
     document.querySelector('iframe').contentDocument.querySelector('#submit').disabled);
@@ -105,12 +116,13 @@ for(const engine of ['chromium','webkit']) test(engine+' sends the drawing, prot
   await send.click();
   await f.getByText(/未能发送/).waitFor();
   assert.ok(await send.isEnabled());
-  assert.equal(await p.evaluate(()=>localStorage.length),1);
+  assert.deepEqual(await p.evaluate(()=>readDraft()),draft);
   await p.evaluate(()=>{state.fail=false});
   await send.evaluate(btn=>{btn.click();btn.click()});
   await f.getByText('已发送到当前对话').waitFor();
   assert.deepEqual(await p.evaluate(()=>[state.attempts,state.images,state.calls,state.valid,state.hd,localStorage.length]),
     [2,1,0,true,true,0]);
+  assert.equal(await p.evaluate(()=>readDraft()),null);
   assert.ok(await canvas.evaluate(c=>c.width<=480));
   assert.deepEqual(errors,[]);
 });

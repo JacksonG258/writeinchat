@@ -3,7 +3,6 @@
 // One read-only receipt per question. Never replace it with a newer problem.
 const label = byId('state');
 let exerciseId = null;
-let delay = 1500;
 function bindFromToolResult(result) {
   let data = result?.structuredContent ?? result;
   if (!data?.exercise_id && result?.content?.[0]?.text) {
@@ -22,31 +21,24 @@ function applyHostContext(context) {
   if (context?.platform === 'mobile') mobile = true;
 }
 
-async function watch() {
+const watch = createStatusPoll(async () => {
   if (!exerciseId) bindFromToolResult(window.openai?.toolOutput);
-  try {
-    if (exerciseId && !document.hidden && !mobile) {
-      const board = await tool('board_status', { session_id: boundSession, exercise_id: exerciseId, receiver: true });
-      if (board.session?.id !== boundSession) return;
-      const review = board.review;
-      if (review?.exercise_id === exerciseId) {
-        const answer = byId('analysis');
-        const text = review.text ?? '';
-        renderProblem(answer,text);
-        // The desktop may not receive the native chat turn when the tablet sent it.
-        answer.hidden = !text || (review.sender === 'desktop' && !byId('original').open);
-        label.textContent = text ? '已有点评' : review.opened ? '已交卷' : '等待点评';
-        await desktopReview(board, exerciseId, label);
-      }
-      const slow = !!(review && review.age > 150000 && review.text);
-      delay = slow ? 4500 : 1500;
-    }
-  } catch {
-    delay = Math.min(8000, delay * 2);
-  } finally {
-    if (!mobile) setTimeout(watch, document.hidden ? 4000 : delay);
+  if (mobile) return;
+  if (!exerciseId) return 1500;
+  const board = await tool('board_status', { session_id: boundSession, exercise_id: exerciseId, receiver: true });
+  if (board.session?.id !== boundSession) return;
+  const review = board.review;
+  if (review?.exercise_id === exerciseId) {
+    const answer = byId('analysis');
+    const text = review.text ?? '';
+    renderProblem(answer,text);
+    // The desktop may not receive the native chat turn when the tablet sent it.
+    answer.hidden = !text || (review.sender === 'desktop' && !byId('original').open);
+    label.textContent = text ? '已有点评' : review.opened ? '已交卷' : '等待点评';
+    await desktopReview(board, exerciseId, label);
   }
-}
+  return statusDelay(review, 2500);
+});
 
 byId('original').addEventListener('toggle', () => {
   if (byId('original').open && byId('analysis').textContent) byId('analysis').hidden = false;

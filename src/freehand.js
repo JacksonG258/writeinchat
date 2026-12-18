@@ -4,21 +4,17 @@ let sent = false, observer, sleepTimer, visible = true, cached = false;
 function isBound() { return !!draftKey; }
 function labelPage() { return '自由书写画布'; }
 
-function bindFromToolResult(result) {
+let draftStore, editNumber = 0;
+async function bindFromToolResult(result) {
   const data = result?.structuredContent ?? result;
   if (disposed || isBound() || data?.mode !== 'freehand' ||
       !/^[a-f0-9-]{36}$/i.test(data.canvas_id)) return;
   clearTimeout(connectTimer);
   draftKey = 'writeinchat:freehand:' + data.canvas_id;
-  let strokes = [];
-  try {
-    const draft = JSON.parse(localStorage.getItem(draftKey));
-    if (Array.isArray(draft) && draft.every(s => ['pen','eraser'].includes(s?.mode) &&
-        Array.isArray(s.points) && s.points.length && s.points.every(p => Number.isFinite(p?.x) && Number.isFinite(p.y)))) {
-      strokes = draft;
-    }
-    cached = true;
-  } catch { /* Warn on the first edit if storage is unavailable. */ }
+  draftStore = await openFreehandStore(draftKey);
+  if (disposed) { draftStore.close(); return; }
+  const {strokes} = draftStore;
+  cached = true;
   pages = [createPage(null,0,strokes)];
   message.textContent = strokes.length ? '已恢复本机草稿' : '';
   refresh();
@@ -41,14 +37,14 @@ function refresh() {
 
 function changed() {
   message.textContent = notice.textContent = '';
-  try {
-    if (pages[0].strokes.length) localStorage.setItem(draftKey, JSON.stringify(pages[0].strokes));
-    else localStorage.removeItem(draftKey);
-    cached = true;
-  } catch {
-    cached = false;
-    notice.textContent = '本机无法保存草稿，发送前请勿关闭此页。';
-  }
+  cached = false;
+  const edit = ++editNumber;
+  draftStore.save(pages[0].strokes).then(saved=>{
+    if (disposed || sent || edit !== editNumber) return;
+    cached = saved;
+    if (!saved) notice.textContent = '本机无法保存草稿，发送前请勿关闭此页。';
+    pageVisibility();
+  });
   refresh();
   pageVisibility();
 }
@@ -118,11 +114,8 @@ submit.onclick = async () => {
     return;
   } finally { clearTimeout(timeout); }
   sent = true;
+  await draftStore.clear();
   disposeSheet();
-  try {
-    // Do not delete a newer draft made in another view of this message.
-    if (localStorage.getItem(draftKey) === JSON.stringify(page.strokes)) localStorage.removeItem(draftKey);
-  } catch {}
   if (disposed) return;
   notice.textContent = '';
   message.textContent = '已发送到当前对话';
@@ -150,6 +143,7 @@ function displayChanged() {
 }
 function hideSheet() { pageVisibility(); }
 function disposeSheet() {
+  draftStore?.close();
   observer?.disconnect();
   clearTimeout(sleepTimer);
 }

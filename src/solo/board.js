@@ -247,16 +247,21 @@ byId('submit').addEventListener('click', async () => {
   finally { saving = false; updateControls(); }
 });
 
-async function poll() {
+const poll = createStatusPoll(async () => {
+  let delay;
   try {
     bindFromToolInput(window.openai?.toolInput);
     bindFromToolResult(window.openai?.toolOutput);
-    if (!boundSession) { setTimeout(poll, 500); return; }
+    if (!boundSession) return 500;
+    // The writer waits for the desktop claim here. Poll results would be discarded.
+    if (reviewing) return 1200;
     const bindingAtRequest = boundSession;
     const sessionAtRequest = session;
     const presentation = hostMode;
     const board = await tool('board_status', { session_id: boundSession,
       ...(reportedMode !== presentation ? { ready: true, presentation } : {}) });
+    delay = !mobile ? statusDelay(board.review)
+      : writingDelay(board, reviewId && Date.now() < reviewDeadline);
     reportedMode = presentation;
     hostReady = true;
     if (!saving && !reviewing && !active && bindingAtRequest === boundSession && sessionAtRequest === session) {
@@ -298,12 +303,14 @@ async function poll() {
         await desktopReview(board, null, status);
       }
     }
-  } catch {
+  } catch (error) {
     hostReady = false;
+    updateControls();
+    throw error;
   }
   updateControls();
-  setTimeout(poll, 2200);
-}
+  return delay;
+});
 
 window.addEventListener('storage', (event) => {
   if (active || saving || !session || event.key !== draftStorageKey(exercise?.id ?? scratchId, session.id)) return;

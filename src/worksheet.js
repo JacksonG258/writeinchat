@@ -1,6 +1,6 @@
 // Worksheet-specific state and submission policy.
-let exerciseId, confirming = false, cardSync, splitTimer;
-let receiver = false, checking = false;
+let exerciseId, confirming = false, cardSync;
+let receiver = false;
 const submitLabel = () => pages.length > 1 ? '统一交卷' : '交卷';
 /* CARD_JS */
 
@@ -11,10 +11,8 @@ function displayChanged() {
 }
 function pageVisibility() {
   cardSync?.visibility();
-  if (receiver) void watchSplit();
 }
 function hideSheet() {
-  clearTimeout(splitTimer);
   cardSync?.endInput();
   cardSync?.visibility();
 }
@@ -125,19 +123,12 @@ function bindFromToolResult(result) {
 }
 
 // Split receivers must keep listening outside the viewport while the chat is active.
-async function watchSplit() {
-  clearTimeout(splitTimer);
-  if (!receiver || disposed || suspended || document.hidden || checking) return;
-  checking = true;
-  try {
-    const board = await tool('board_status', { session_id: boundSession, exercise_id: exerciseId, receiver: true });
-    if (disposed || suspended) return;
-    if (board.session?.mode === 'solo') { receiver = false; return; }
-    if (board.review?.text) renderProblem(byId('analysis'),board.review.text);
-    await desktopReview(board, exerciseId, message);
-  } catch { /* A later poll can recover a lost connection. */ }
-  finally {
-    checking = false;
-    if (receiver && !disposed && !suspended && !document.hidden) splitTimer = setTimeout(watchSplit, 3000);
-  }
-}
+const watchSplit = createStatusPoll(async () => {
+  if (!receiver || disposed || suspended) return;
+  const board = await tool('board_status', { session_id: boundSession, exercise_id: exerciseId, receiver: true });
+  if (disposed || suspended || document.hidden) return;
+  if (board.session?.mode === 'solo') { receiver = false; return; }
+  if (board.review?.text) renderProblem(byId('analysis'),board.review.text);
+  await desktopReview(board, exerciseId, message);
+  return statusDelay(board.review);
+});

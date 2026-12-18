@@ -26,6 +26,7 @@ async function memory(p,cdp) {
 }
 try {
   for (const n of [1,3,10,50]) {
+    if (process.env.CARD_COUNT && n !== Number(process.env.CARD_COUNT)) continue;
     const p=await browser.newPage({viewport:{width:1024,height:780},deviceScaleFactor:2});
     const cdp=await p.context().newCDPSession(p);
     await p.setContent('<style>body{margin:0}iframe{display:block;width:720px;height:550px;border:0;margin-bottom:300px}</style>');
