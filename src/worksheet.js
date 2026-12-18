@@ -17,7 +17,7 @@ function persist() {
 function refresh() {
   if (cardSync) return cardSync.refresh();
   const done = pages.filter(p => p.answered()).length;
-  byId('progress').textContent = '已作答 ' + done + ' / ' + pages.length;
+  if (pages.length > 1) byId('progress').textContent = '已作答 ' + done + ' / ' + pages.length;
   submit.disabled = saving || penDown || !done;
   cancel.hidden = !confirming;
   submit.textContent = saving ? '正在交卷…' : confirming ? '确认交卷' : submitLabel();
@@ -35,15 +35,33 @@ function changed() {
 
 // Each instance owns its own canvas, coordinate system, pressure samples and history.
 function createPage(question, index, strokes) {
-  const card = byId('page').content.firstElementChild.cloneNode(true);
-  const find = selector => card.querySelector(selector);
-  find('strong').textContent = String(index + 1).padStart(2, '0');
-  find('span').textContent = question || '自由书写';
-  const paper = find('canvas'), ink = paper.getContext('2d');
-  const undo = find('.undo'), redo = find('.redo'), size = find('input');
-  const future = [], sizes = { pen: 5, eraser: 32 };
-  const paperScroll = byId('pages');
-  let mode = 'pen', active = null;
+  const card = document.getElementById('page').content.firstElementChild.cloneNode(true);
+  const container = document.getElementById('pages');
+  if (index === 0 || cardSync) {
+    const label = document.getElementById('question');
+    label.textContent = question;
+    label.hidden = !question;
+  } else {
+    const label = document.createElement('h2');
+    label.textContent = (index + 1) + '. ' + question;
+    card.prepend(label);
+  }
+  container.append(card);
+  // The shared palette resolves controls inside this page, even on legacy sheets.
+  const byId = id => card.querySelector('#' + id);
+  const paper = byId('ink'), ink = paper.getContext('2d');
+  const undo = byId('undo'), redo = byId('redo');
+  const sizes = { pen: 5, eraser: 32 };
+  const paperScroll = card.querySelector('.paper');
+  let mode = 'pen', active = null, scroll = null;
+  function noteInput() {}
+  function saveDraft() { measureInk(); changed(); }
+  function updateControls() {
+    byId('pen').setAttribute('aria-pressed',String(mode === 'pen'));
+    byId('eraser').setAttribute('aria-pressed',String(mode === 'eraser'));
+    update();
+  }
+  /* PALETTE_JS */
   /* INK_JS */
   logicalHeight = 660;
   paper.width = 1800;
@@ -69,27 +87,9 @@ function createPage(question, index, strokes) {
     undo.disabled = saving || penDown || !strokes.length;
     redo.disabled = saving || penDown || !future.length;
   }
-  for (const button of card.querySelectorAll('[data-mode]')) {
-    button.onclick = () => {
-      mode = button.dataset.mode;
-      size.value = sizes[mode];
-      for (const b of card.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b === button);
-    };
-  }
-  size.oninput = () => { sizes[mode] = Number(size.value); };
-  undo.onclick = () => { future.push(strokes.pop()); redraw(); measureInk(); changed(); };
-  redo.onclick = () => { strokes.push(future.pop()); redraw(); measureInk(); changed(); };
-  let pan;
   paper.onpointerdown = e => {
-    if (penDown || e.button !== 0) return;
-    if (e.pointerType === 'touch') {
-      if (cardSync) return;
-      pan = { id: e.pointerId, y: e.clientY, top: paperScroll.scrollTop };
-      paper.setPointerCapture(e.pointerId);
-      return;
-    }
+    if (penDown || e.button !== 0 || e.pointerType === 'touch') return;
     if (saving) return;
-    pan = null;
     e.preventDefault();
     paper.setPointerCapture(e.pointerId);
     const stroke = { mode, size: sizes[mode], points: [pointFrom(e)] };
@@ -101,17 +101,12 @@ function createPage(question, index, strokes) {
     refresh();
   };
   paper.onpointermove = e => {
-    if (pan?.id === e.pointerId && !penDown) {
-      paperScroll.scrollTop = pan.top + pan.y - e.clientY;
-      return;
-    }
     if (active?.id !== e.pointerId) return;
     const frame = paper.getBoundingClientRect();
     const samples = e.getCoalescedEvents?.();
     for (const sample of samples?.length ? samples : [e]) extendStroke(sample, frame);
   };
   paper.onpointerup = paper.onpointercancel = paper.onlostpointercapture = e => {
-    if (pan?.id === e.pointerId) pan = null;
     if (active?.id !== e.pointerId) return;
     if (e.type === 'pointerup') extendStroke(e);
     paintSample(ink, active.stroke, active.stroke.points.length - 1, true);
@@ -120,8 +115,15 @@ function createPage(question, index, strokes) {
     measureInk();
     changed();
   };
-  byId('pages').append(card);
-  return { strokes, update, answered: () => hasInk, export: imageForSubmission };
+  function restore(next) {
+    strokes = next;
+    future.length = 0;
+    redraw();
+    measureInk();
+    update();
+  }
+  measureTray();
+  return { get strokes() { return strokes; }, restore, update, answered: () => hasInk, export: imageForSubmission };
 }
 
 cancel.onclick = () => { confirming = false; message.textContent = ''; refresh(); };

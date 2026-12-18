@@ -57,7 +57,16 @@ test('three MCP resources remain independently writable through submission',asyn
     }
   },cards);
   const frame=i=>p.frameLocator('iframe').nth(i);
-  await frame(0).getByText('开启整组同步').click();
+  const first=frame(0);
+  await first.locator('#grip').waitFor();
+  assert.equal(await first.getByText('开启整组同步').count(),0);
+  await first.locator('#eraser').click();
+  assert.equal(await first.locator('#eraser').getAttribute('aria-pressed'),'true');
+  await first.locator('#pen').click();
+  await first.locator('#grip').click();
+  assert.equal(await first.locator('#pen').isVisible(),false);
+  await first.locator('#grip').click();
+  await first.locator('#pen').waitFor();
   const lines = [
     [[0,0],[35,48]],[[35,0],[0,48]],[[58,15],[95,15]],[[58,32],[95,32]]
   ];
@@ -80,16 +89,28 @@ test('three MCP resources remain independently writable through submission',asyn
   const pixels=()=>p.frames().slice(1).map(f=>f.evaluate(()=>document.querySelector('canvas').toDataURL()));
   const before=await Promise.all(pixels());
   assert.equal(new Set(before).size,3);
-  await frame(1).locator('.undo').click();
+  await frame(1).locator('#undo').click();
   const after=await Promise.all(pixels());
   assert.deepEqual(after.map((s,i)=>s===before[i]),[true,false,true]);
-  await frame(1).locator('.redo').click();
+  await frame(1).locator('#redo').click();
   assert.deepEqual(await Promise.all(pixels()),before);
-  await frame(1).getByText(/已同步/).first().waitFor();
+  await frame(1).getByText(/已自动保存/).first().waitFor();
   await frame(2).getByText(/已作答 3/).waitFor();
   await p.mouse.move(0,0);
   await p.screenshot({path:'dist/three-frames.png'});
   assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM board_diagnostics WHERE stage LIKE 'slot_visible_%'").get().n,3);
+  // Reload the first document with no local storage and restore from the worker.
+  await p.locator('iframe').first().evaluate(el=>{el.srcdoc=el.srcdoc;});
+  await first.getByText(/已自动保存/).waitFor();
+  assert.deepEqual(await Promise.all(pixels()),before);
+  await p.setViewportSize({width:1160,height:660});
+  for (let i=0;i<3;i++) {
+    const tray=await frame(i).locator('.palette').boundingBox();
+    const canvas=await frame(i).locator('canvas').boundingBox();
+    assert.ok(tray.x>=canvas.x && tray.x+tray.width<=canvas.x+canvas.width+1);
+    assert.ok(tray.y>canvas.y+canvas.height/2);
+    assert.ok(await frame(i).locator('#redo').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
+  }
   await frame(2).getByText('统一交卷').click();
   await frame(2).getByText('确认交卷').click();
   await frame(2).getByText(/已交卷/).first().waitFor();

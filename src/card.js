@@ -20,19 +20,16 @@ function bindCard({page, total, questions, card_key}) {
       message.textContent = failure ? '题卡加载失败' : '正在加载练习…';
       submit.textContent = '重试';
       submit.hidden = !failure;
-    } else if (!status.enabled) {
-      submit.textContent = '开启整组同步';
-      message.textContent = '开启后，每题草稿会自动保存到本插件的服务器，交卷后清除草稿。';
     } else if (dirty) {
       submit.hidden = !failure;
       submit.textContent = '重试同步';
-      message.textContent = '本题尚未同步';
+      message.textContent = failure ? '本题尚未保存' : '正在保存…';
     } else {
       submit.hidden = !last;
       submit.textContent = selection ? '确认交卷' : '统一交卷';
       message.textContent = selection ? selection.label : last
-        ? '已作答 ' + (total - status.missing.length) + ' / ' + total
-        : board.answered() ? '已同步 · 在最后一题统一交卷' : '用触控笔或鼠标书写';
+        ? '已作答 ' + (total - status.missing.length) + ' / ' + total + (board.answered() ? ' · 已自动保存' : ' · 草稿自动保存到服务器')
+        : board.answered() ? '已自动保存 · 在最后一题统一交卷' : '用触控笔或鼠标书写 · 草稿自动保存到服务器';
     }
     cancel.hidden = !selection;
     notice.textContent = failure || '';
@@ -51,7 +48,7 @@ function bindCard({page, total, questions, card_key}) {
 
   let visibilityTracked = false;
   function show(strokes) {
-    byId('pages').replaceChildren();
+    if (board) return board.restore(strokes);
     board = createPage(questions[0], page - 1, strokes);
     if (!visibilityTracked && Number(document.documentElement.dataset.slot) === page && window.IntersectionObserver) {
       visibilityTracked = true;
@@ -116,17 +113,17 @@ function bindCard({page, total, questions, card_key}) {
         let local;
         try { local = JSON.parse(localStorage.getItem(key)); } catch {}
         show(JSON.parse(status.strokes));
-        if (local && local.revision === revision && status.enabled) {
+        if (local && local.revision === revision) {
           show(local.strokes);
           cardSync.changed();
         }
       } else status = next;
-      saving = !status.enabled;
+      saving = false;
       failure = '';
     } catch (error) { failure = error.message; }
     finally {
       refresh();
-      if (!closed) polling = setTimeout(sync, !status?.enabled || last ? 3500 : 12000);
+      if (!closed) polling = setTimeout(sync, !status || last ? 3500 : 12000);
     }
   }
 
@@ -139,12 +136,6 @@ function bindCard({page, total, questions, card_key}) {
     failure = '';
     refresh();
     try {
-      if (!status.enabled) {
-        const result = await tool('enable_card_sync', ref);
-        if (result.submitted) return finish();
-        status.enabled = true;
-        return;
-      }
       if (!last) return;
       if (!selection) {
         status = await query(false);
@@ -170,7 +161,7 @@ function bindCard({page, total, questions, card_key}) {
     } catch (error) { failure = error.message; }
     finally {
       busy = false;
-      saving = closed || !status?.enabled;
+      saving = closed || !board;
       refresh();
     }
   };

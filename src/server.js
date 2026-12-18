@@ -1,5 +1,5 @@
-const cardUri = 'ui://widget/question-card-v3.html';
-const cardLegacy = 'ui://widget/question-card-v3-legacy.html';
+const cardUri = 'ui://widget/question-card-v4.html';
+const cardLegacy = 'ui://widget/question-card-v4-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
 const worksheetUri = 'ui://widget/worksheet-v1.html';
 const worksheetLegacy = 'ui://widget/worksheet-v1-legacy.html';
@@ -7,10 +7,13 @@ const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTempl
 const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
 const cardResources = new Set([cardUri, cardLegacy,
+  'ui://widget/question-card-v3.html', 'ui://widget/question-card-v3-legacy.html',
   'ui://widget/question-card-v2.html', 'ui://widget/question-card-v2-legacy.html']);
 // Three static resources let hosts distinguish render tools even with template caching.
 const slots = [1,2,3].map(page => {
-  const base = 'ui://widget/independent-v1-' + page;
+  cardResources.add('ui://widget/independent-v1-' + page + '.html');
+  cardResources.add('ui://widget/independent-v1-' + page + '-legacy.html');
+  const base = 'ui://widget/independent-v2-' + page;
   const resourceUri = base + '.html', legacy = base + '-legacy.html';
   cardResources.add(resourceUri);
   cardResources.add(legacy);
@@ -178,7 +181,7 @@ const cardTools = [
     annotations: {readOnlyHint:true, openWorldHint:false}, _meta: widgetTool,
   },
   {
-    name: 'enable_card_sync', title: '开启本组草稿同步', description: 'Start saving drafts for this worksheet after consent.',
+    name: 'enable_card_sync', title: '草稿自动保存', description: 'Compatibility action for older cards. Draft saving is automatic.',
     inputSchema: cardSchema(cardRef), annotations: appAction, _meta: widgetTool,
   },
   {
@@ -735,13 +738,13 @@ async function cardAction(db, owner, name, args, meta) {
   const completed = { submitted:true, submission_id:batch };
   if (await closed()) return dataContent({...completed, duplicate:true});
   if (name === 'enable_card_sync') {
-    await sql(db,'UPDATE exercises SET sync_enabled=1 WHERE id=?',e.id).run();
+    // Older mounted cards may still invoke this action.
     return dataContent({enabled:true});
   }
   if (name === 'save_card_draft') {
-    if (!e.sync_enabled || !Number.isInteger(args.revision) || typeof args.answered !== 'boolean' ||
+    if (!Number.isInteger(args.revision) || typeof args.answered !== 'boolean' ||
         typeof args.strokes !== 'string' || args.strokes.length > 500000 || !validImage(args.image,args.mime_type)) {
-      return cardError('草稿未同步，请检查画布大小及同步设置。');
+      return cardError('草稿保存失败，请检查笔迹数据和图片大小。');
     }
     let strokes;
     try { strokes = JSON.parse(args.strokes); } catch {}
@@ -766,9 +769,9 @@ async function cardAction(db, owner, name, args, meta) {
   if (rows.length !== count) return (await closed()) ? dataContent({...completed,duplicate:true}) : cardError('题卡未就绪。');
   const revisions = rows.map(r => r.revision);
   const missing = rows.filter(r => !r.answered).map(r => r.page);
-  if (name === 'card_status') return dataContent({ enabled:!!e.sync_enabled, revisions, missing,
+  if (name === 'card_status') return dataContent({ enabled:true, revisions, missing,
     ...(args.restore ? {strokes:rows[page-1].strokes} : {}) });
-  if (!e.sync_enabled || missing.length === count || (missing.length && args.allow_blank !== true) ||
+  if (missing.length === count || (missing.length && args.allow_blank !== true) ||
       JSON.stringify(args.revisions) !== JSON.stringify(revisions)) return cardError('请核对最新作答进度后再交卷。');
 
   // A blank page is represented by an empty image and returned to the tutor as text.
@@ -925,8 +928,8 @@ async function callTool(db, owner, name, args, ctx, meta) {
     await db.batch([
       sql(db, "INSERT INTO sessions (id,owner,created,host_conversation,display_mode) VALUES (?,?,?,?,'solo')",
         session, owner, now, await hostConversation(meta)),
-      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json,card_batch) VALUES (?,?,?,?,?,?)',
-        id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch),
+      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json,card_batch,sync_enabled) VALUES (?,?,?,?,?,?,?)',
+        id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch, batch ? 1 : 0),
       ...(batch ? q.map((_,i) => sql(db,'INSERT INTO card_drafts (exercise_id,page) VALUES (?,?)',id,i+1)) : []),
     ]);
     if (name === 'prepare_three_cards') return dataContent({exercise_id:id, render_tools:slots.map(t => t.name)});

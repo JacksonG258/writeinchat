@@ -24,11 +24,11 @@ const questions = ['解方程 3(x − 2) = 12。','求函数 f(x) = x² + 3x 在
 const drafts = questions.map(() => ({revision:0, strokes:'[]'}));
 const frames = new Map();
 const group = crypto.randomUUID();
-let enabled = false, submitted = false;
+let submitted = false;
 function add(index) {
   const frame = document.createElement('iframe');
   frame.title = '第 ' + (index + 1) + ' 题';
-  frame.srcdoc = source.replace('<html lang="zh-CN">','<html lang="zh-CN" data-slot="'+(index+1)+'">');
+  frame.srcdoc = source.replaceAll('草稿自动保存到服务器','草稿仅保存到本页').replace('<html lang="zh-CN">','<html lang="zh-CN" data-slot="'+(index+1)+'">');
   document.querySelector('#cards').append(frame);
   frames.set(frame.contentWindow, {index,frame});
 }
@@ -36,8 +36,7 @@ function handle(name,args,index) {
   if (name === 'card_visible') return {ok:true};
   if (submitted) return {submitted,duplicate:true};
   const draft = drafts[index];
-  if (name === 'enable_card_sync') return {enabled:enabled=true};
-  if (name === 'card_status') return {enabled,revisions:drafts.map(d=>d.revision),
+  if (name === 'card_status') return {enabled:true,revisions:drafts.map(d=>d.revision),
     missing:drafts.flatMap((d,i)=>d.answered?[]:[i+1]), strokes:args.restore?draft.strokes:undefined};
   if (name === 'save_card_draft') {
     if (args.revision !== draft.revision) throw Error('请重新插入题卡');

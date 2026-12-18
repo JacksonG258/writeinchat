@@ -107,7 +107,7 @@ paperScroll.addEventListener('pointerdown', () => {
 
 // A tap folds the controls into their grip. A drag leaves them exactly at
 // release, including between edges. Fractions preserve placement on resize.
-const tray = document.querySelector('.palette');
+const tray = byId('grip').closest('.palette');
 const handle = byId('grip');
 const desk = byId('workspace');
 let grab = null;

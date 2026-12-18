@@ -80,7 +80,7 @@ With the hint still visible on your computer, you can correct the calculation on
 
 ## Data and privacy
 
-Multi-question cards share one worksheet. After you enable sync, the app automatically saves strokes and images to the deployment database when you pause. Unsubmitted drafts remain until submission or cleanup. Check the synced count on the last card before confirming. Submitting removes server drafts and keeps the submitted pages.
+Multi-question cards share one worksheet. The app automatically saves strokes and images to the deployment database when you pause. Unsubmitted drafts remain until submission or cleanup. Check the synced count on the last card before confirming. Submitting removes server drafts and keeps the submitted pages.
 
 The single board tries to keep drafts in local storage. Submitting exports a white-background PNG or JPEG of the page, without the grid and controls. ChatGPT reads that image during review. The deployment database stores practice sessions, questions, submitted images, account references and synced feedback. Event subscriptions also store callback URLs, signing keys and expiry times.
 

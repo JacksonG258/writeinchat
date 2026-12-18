@@ -294,9 +294,8 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     const save = (page,revision=0) => run('save_card_draft',{exercise_id,page,revision,
       strokes:JSON.stringify([{mode:'pen',size:5,points:[{x:page,y:revision,pressure:.5}]}]),
       image,mime_type:'image/png',answered:true});
-    assert.ok((await save(1)).isError);
-    await run('enable_card_sync',ref);
-    await save(3);
+    assert.equal((await run('card_status',ref)).structuredContent.enabled,true);
+    assert.equal((await save(3)).structuredContent.revision,1);
     await save(1);
     const state = async () => (await run('card_status',{...ref,restore:true})).structuredContent;
     assert.deepEqual((await state()).missing,[2]);
@@ -323,7 +322,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     const run = (name,args) => inThread(name,args,'blank');
     const {exercise_id} = (await run('create_worksheet',{questions:['a','b','c']})).structuredContent;
     const ref = {exercise_id,page:2};
-    await run('enable_card_sync',ref);
+    sqlite.prepare('UPDATE exercises SET sync_enabled=0 WHERE id=?').run(exercise_id);
     await run('save_card_draft',{...ref,revision:0,answered:true,image,mime_type:'image/png',
       strokes:'[{"mode":"pen","size":5,"points":[{"x":1,"y":1,"pressure":0.5}]}]'});
     const {submission_id} = (await run('submit_cards',{exercise_id,page:3,revisions:[0,1,0],allow_blank:true})).structuredContent;

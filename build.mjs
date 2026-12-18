@@ -38,7 +38,11 @@ const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);
 const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript);
 const worksheetJs = await readFile('src/worksheet.js', 'utf8');
 export const worksheet = withBridge(await readFile('src/worksheet.html', 'utf8'))
-  .replace('/* WORKSHEET_JS */', () => worksheetJs.replace('/* INK_JS */', () => drawing));
+  .replace('<!-- MARK -->', () => mark.trim())
+  .replace('<!-- PALETTE -->', () => palette)
+  .replace('/* BOARD_CSS */', () => style)
+  .replace('/* WORKSHEET_JS */', () => worksheetJs.replace('/* INK_JS */', () => drawing)
+    .replace('/* PALETTE_JS */', () => controls));
 const cardJs = await readFile('src/card.js', 'utf8');
 export const card = worksheet.replace('/* CARD_JS */', () => cardJs);
 const board = renderBoard(template, css, script);
