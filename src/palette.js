@@ -99,7 +99,7 @@ function releaseScroll(cancelled) {
   }
   panFrame = requestAnimationFrame(glide);
 }
-window.addEventListener('blur', haltPan);
+onWindow('blur', haltPan);
 paperScroll.addEventListener('wheel', haltPan, { passive: true });
 paperScroll.addEventListener('pointerdown', () => {
   if (panFrame) haltPan();
@@ -152,11 +152,12 @@ function foldTray() {
     }
   }
 }
+let trayObserver;
 if (typeof ResizeObserver === 'function') {
-  const observer = new ResizeObserver(measureTray);
-  observer.observe(desk);
-  observer.observe(tray);
-} else window.addEventListener('resize', measureTray);
+  trayObserver = new ResizeObserver(measureTray);
+  trayObserver.observe(desk);
+  trayObserver.observe(tray);
+} else onWindow('resize', measureTray);
 
 handle.addEventListener('pointerdown', event => {
   if (active || grab || event.button !== 0) return;
@@ -176,9 +177,9 @@ function moveTray(event) {
   const box = desk.getBoundingClientRect();
   placeTray(event.clientX - box.left - grab.offsetX, event.clientY - box.top - grab.offsetY);
 }
-window.addEventListener('pointermove', moveTray);
+onWindow('pointermove', moveTray);
 for (const type of ['pointerup','pointercancel','lostpointercapture']) {
-  window.addEventListener(type, event => {
+  onWindow(type, event => {
     if (!grab || grab.id !== event.pointerId) return;
     if (type === 'pointerup') moveTray(event);
     const tap = type === 'pointerup' && !grab.moving;
@@ -186,7 +187,7 @@ for (const type of ['pointerup','pointercancel','lostpointercapture']) {
     if (tap) foldTray();
   });
 }
-window.addEventListener('blur', () => { grab = null; });
+onWindow('blur', () => { grab = null; });
 handle.addEventListener('click', event => {
   if (!event.detail) foldTray(); // Keyboard or an accessibility action.
 });

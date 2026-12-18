@@ -167,4 +167,20 @@ test('three MCP resources remain independently writable through submission',asyn
   await frame(2).getByText('确认交卷').click();
   await frame(2).getByText(/已交卷/).first().waitFor();
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM answer_sheets').get().n,1);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM card_drafts').get().n,0);
+  assert.ok(await frame(2).locator('canvas').evaluate(c=>c.width<=480));
+  // A fresh iframe has no draft or in-memory vectors. Only its submitted page can restore it.
+  await p.locator('iframe').first().evaluate(el=>{el.srcdoc=el.srcdoc;});
+  await first.getByText('本组已交卷').waitFor();
+  await p.waitForFunction(()=>{
+    const c=document.querySelector('iframe').contentDocument.querySelector('canvas');
+    return c && c.width<=480 && c.getContext('2d').getImageData(0,0,c.width,c.height).data
+      .some((v,i,a)=>i%4===0 && v<180 && a[i+3]===255);
+  });
+  assert.equal(await first.locator('.palette').isVisible(),false);
+  await first.locator('#expand').click();
+  await p.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('canvas').width>480);
+  await first.locator('#expand').click();
+  await p.waitForFunction(()=>document.querySelector('iframe').contentDocument.querySelector('canvas').width<=480);
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM answer_sheets').get().n,1);
 });

@@ -8,7 +8,7 @@ const prompt = '请点评我刚交的手写答卷。';
 
 function host(openai, unsupported = false) {
   const sent = [];
-  const context = vm.createContext({ navigator: {userAgent:'iPad'}, setTimeout, clearTimeout, window: {openai, addEventListener() {}} });
+  const context = vm.createContext({ AbortController, navigator: {userAgent:'iPad'}, setTimeout, clearTimeout, window: {openai, addEventListener() {}} });
   vm.runInContext(bridge, context);
   context.rpc = async (method, args) => {
     sent.push({method, args});

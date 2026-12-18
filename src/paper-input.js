@@ -27,7 +27,7 @@ paper.addEventListener('pointerdown', (event) => {
   catch { /* Window listeners still track the stroke if capture is unavailable. */ }
 });
 
-window.addEventListener('pointermove', (event) => {
+onWindow('pointermove', (event) => {
   if (scroll?.source === 'pointer' && scroll.id === event.pointerId) moveScroll(event);
   if (active?.source !== 'pointer' || active.id !== event.pointerId) return;
   const samples = event.getCoalescedEvents?.() ?? [];
@@ -36,7 +36,7 @@ window.addEventListener('pointermove', (event) => {
 });
 
 for (const eventType of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-  window.addEventListener(eventType, (event) => {
+  onWindow(eventType, (event) => {
     if (active?.source === 'pointer' && active.id === event.pointerId) {
       if (eventType === 'pointerup') extendStroke(event);
       finishStroke();

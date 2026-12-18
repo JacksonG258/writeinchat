@@ -268,6 +268,12 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.ok((await call('card_visible',ref,'other')).isError);
     }
     assert.equal(uris.size,6);
+    for (const old of ['independent-v5-1','question-card-v7','worksheet-v3']) {
+      for (const suffix of ['.html','-legacy.html']) {
+        const uri = 'ui://widget/'+old+suffix;
+        assert.match((await rpc('resources/read',{uri})).result.contents[0].text,/<canvas/);
+      }
+    }
   });
   await t.test('separate card calls share only the intended worksheet and commit one reviewed batch', async () => {
     const run = (name, args) => inThread(name,args,'group');
@@ -318,6 +324,12 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     const answer = await run('get_submission',{submission_id:result.submission_id});
     assert.deepEqual(answer.content.filter(c=>c.type==='text').map(c=>c.text),['1. one','2. two','3. three']);
     assert.equal(answer.structuredContent.page_count,3);
+    const restored = await run('card_status',{...ref,restore:true});
+    assert.equal(restored._meta.submittedPage.image,image);
+    assert.ok(!restored.content[0].text.includes(image));
+    assert.equal((await run('card_status',ref))._meta?.submittedPage,undefined);
+    assert.ok((await call('card_status',{...ref,restore:true},'other')).isError);
+    assert.ok((await inThread('card_status',{...ref,restore:true},'wrong')).isError);
   });
   await t.test('a skipped card stays in its correct position', async () => {
     const run = (name,args) => inThread(name,args,'blank');
@@ -327,6 +339,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     await run('save_card_draft',{...ref,revision:0,answered:true,image,mime_type:'image/png',
       strokes:'[{"mode":"pen","size":5,"points":[{"x":1,"y":1,"pressure":0.5}]}]'});
     const {submission_id} = (await run('submit_cards',{exercise_id,page:3,revisions:[0,1,0],allow_blank:true})).structuredContent;
+    for (const page of [1,2,3]) {
+      const restored = await run('card_status',{exercise_id,page,restore:true});
+      assert.equal(restored._meta.submittedPage.image,page===2 ? image : '');
+    }
     const answer = await run('get_submission',{submission_id});
     assert.deepEqual(answer.content.map(c=>c.text||c.type),['1. a','未作答','2. b','image','3. c','未作答']);
   });

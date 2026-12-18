@@ -1,15 +1,17 @@
-const cardUri = 'ui://widget/question-card-v7.html';
-const cardLegacy = 'ui://widget/question-card-v7-legacy.html';
+const cardUri = 'ui://widget/question-card-v8.html';
+const cardLegacy = 'ui://widget/question-card-v8-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
-const worksheetUri = 'ui://widget/worksheet-v3.html';
-const worksheetLegacy = 'ui://widget/worksheet-v3-legacy.html';
+const worksheetUri = 'ui://widget/worksheet-v4.html';
+const worksheetLegacy = 'ui://widget/worksheet-v4-legacy.html';
 const worksheets = new Set([worksheetUri, worksheetLegacy,
+  'ui://widget/worksheet-v3.html','ui://widget/worksheet-v3-legacy.html',
   'ui://widget/worksheet-v2.html','ui://widget/worksheet-v2-legacy.html',
   'ui://widget/worksheet-v1.html','ui://widget/worksheet-v1-legacy.html']);
 const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTemplate': worksheetLegacy };
 const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
 const cardResources = new Set([cardUri, cardLegacy,
+  'ui://widget/question-card-v7.html','ui://widget/question-card-v7-legacy.html',
   'ui://widget/question-card-v6.html','ui://widget/question-card-v6-legacy.html',
   'ui://widget/question-card-v5.html', 'ui://widget/question-card-v5-legacy.html',
   'ui://widget/question-card-v4.html', 'ui://widget/question-card-v4-legacy.html',
@@ -17,15 +19,12 @@ const cardResources = new Set([cardUri, cardLegacy,
   'ui://widget/question-card-v2.html', 'ui://widget/question-card-v2-legacy.html']);
 // Three static resources let hosts distinguish render tools even with template caching.
 const slots = [1,2,3].map(page => {
-  cardResources.add('ui://widget/independent-v1-' + page + '.html');
-  cardResources.add('ui://widget/independent-v1-' + page + '-legacy.html');
-  cardResources.add('ui://widget/independent-v2-' + page + '.html');
-  cardResources.add('ui://widget/independent-v2-' + page + '-legacy.html');
-  cardResources.add('ui://widget/independent-v3-' + page + '.html');
-  cardResources.add('ui://widget/independent-v3-' + page + '-legacy.html');
-  cardResources.add('ui://widget/independent-v4-' + page + '.html');
-  cardResources.add('ui://widget/independent-v4-' + page + '-legacy.html');
-  const base = 'ui://widget/independent-v5-' + page;
+  for (let version=1; version<=5; version++) {
+    const old = 'ui://widget/independent-v' + version + '-' + page;
+    cardResources.add(old + '.html');
+    cardResources.add(old + '-legacy.html');
+  }
+  const base = 'ui://widget/independent-v6-' + page;
   const resourceUri = base + '.html', legacy = base + '-legacy.html';
   cardResources.add(resourceUri);
   cardResources.add(legacy);
@@ -749,7 +748,19 @@ async function cardAction(db, owner, name, args, meta) {
   const batch = e.card_batch;
   const closed = () => sql(db, 'SELECT 1 FROM answer_sheets WHERE submission_id=?', batch).first();
   const completed = { submitted:true, submission_id:batch };
-  if (await closed()) return dataContent({...completed, duplicate:true});
+  // Drafts are deleted atomically at submission. Restore only the authorized page,
+  // and never attach images to progress polls or duplicate submission responses.
+  async function submittedStatus() {
+    const result = dataContent({...completed, duplicate:true});
+    if (name === 'card_status' && args.restore === true) {
+      const sheet = page === 1
+        ? await sql(db,'SELECT image,mime_type FROM answer_sheets WHERE submission_id=? AND exercise_id=?',batch,e.id).first()
+        : await sql(db,'SELECT image,mime_type FROM worksheet_pages WHERE submission_id=? AND page_number=?',batch,page).first();
+      if (sheet) result._meta = { submittedPage:sheet };
+    }
+    return result;
+  }
+  if (await closed()) return submittedStatus();
   if (name === 'enable_card_sync') {
     // Older mounted cards may still invoke this action.
     return dataContent({enabled:true});
@@ -779,7 +790,7 @@ async function cardAction(db, owner, name, args, meta) {
   const rows = (await sql(db,`SELECT page,revision,image IS NOT NULL AS answered,
     CASE WHEN page=? AND ? THEN strokes END AS strokes FROM card_drafts WHERE exercise_id=? ORDER BY page`,
     page, Number(args.restore === true), e.id).all()).results;
-  if (rows.length !== count) return (await closed()) ? dataContent({...completed,duplicate:true}) : cardError('题卡未就绪。');
+  if (rows.length !== count) return (await closed()) ? submittedStatus() : cardError('题卡未就绪。');
   const revisions = rows.map(r => r.revision);
   const missing = rows.filter(r => !r.answered).map(r => r.page);
   if (name === 'card_status') return dataContent({ enabled:true, revisions, missing,
