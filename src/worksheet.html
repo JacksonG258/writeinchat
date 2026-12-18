@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>writeinchat · 手写练习</title>
+<title>writeinchat · {{title}}</title>
 <style>
 /* BOARD_CSS */
 main { height:auto; }
@@ -28,6 +28,17 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
 .fullscreen #pages { flex:1; min-height:0; overflow:auto; }
 .fullscreen article:only-child, .fullscreen #workspace { height:100%; }
 .fullscreen #expand path { d:path("M9 3v6H3 M15 3v6h6 M3 15h6v6 M21 15h-6v6"); }
+.freehand .paper { background-image:none; }
+.freehand .feedback:has(#status:empty) { display:none; }
+.freehand .bar:has(#submit[hidden]) #expand { margin-left:auto; }
+.freehand #submit:enabled::before { content:none; }
+.freehand #submit { gap:.4rem; }
+.freehand #submit .symbol { width:1.08rem; height:1.08rem; }
+.freehand #workspace { box-shadow:0 0 0 1px var(--line),0 2px 6px #38291b08; }
+@media (max-width:23rem) {
+  .freehand h1 { font-size:1rem; gap:.35rem; }
+  .freehand .bar { gap:.25rem; }
+}
 </style>
 <main>
   <header>
@@ -39,11 +50,11 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
         <button id="expand" type="button" title="全屏" aria-label="全屏">
           <svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6 M15 3h6v6 M3 15v6h6 M21 15v6h-6"/></svg>
         </button>
-        <button id="cancel" hidden>继续作答</button>
-        <button id="submit" disabled>交卷</button>
+        <button id="cancel" hidden>{{cancel}}</button>
+        <button id="submit" disabled>{{submit}}</button>
       </div>
     </div>
-    <div class="feedback"><p id="status" role="status">正在加载练习…</p></div>
+    <div class="feedback"><p id="status" role="status">{{loading}}</p></div>
     <p id="display-error" role="status"></p>
     <div id="notice" role="alert"></div>
   </header>
@@ -52,7 +63,7 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
 </main>
 <template id="page">
   <article>
-    <section id="workspace" aria-label="答题区">
+    <section id="workspace" aria-label="{{area}}">
       <!-- PALETTE -->
       <div class="paper" aria-label="手指上下滑动，触控笔或鼠标书写">
         <canvas id="ink" width="1200" height="1500"></canvas>

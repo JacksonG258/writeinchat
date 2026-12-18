@@ -2,6 +2,16 @@
 
 [返回首页](../README.zh-CN.md) · [English](english.md)
 
+## 自由书写
+
+请求「给我一张白纸」「我想手写回复」时，使用无参数的 `insert_canvas`。每次调用生成独立的画布标识，不创建练习或调用点评。自由书写与题卡共用 [画布和全屏控制](../src/sheet.js) 以及 [宿主通信](../src/transport.js)，[自由书写控制器](../src/freehand.js) 负责草稿、休眠和发送。
+
+1. 在新的测试对话中让 ChatGPT 等你画好后以一个特定词开头描述图形，不要提前告诉它图形内容。
+2. 写两笔，试着折叠工具栏、撤销、重做、展开全屏。切回内嵌后断网点发送，检查页面仍能编辑。恢复网络后再次发送。
+3. 确认只有一次图片回复，内容符合上文要求。再要求出三题，检查原有的统一交卷与批改流程。
+
+可选浏览器回归使用 `npm install --no-save --package-lock=false playwright`、`npx playwright install chromium webkit`，然后在 `npm test` 之后运行 `node --test test/freehand.mjs test/three-frames.mjs test/card-lifecycle.mjs test/math-layout.mjs`。
+
 ## 先验证一次完整练习
 
 writeinchat 让学生直接在 ChatGPT 原对话里手写解题，交卷时不用截图或手动上传。修改入口、画布或点评流程后，先在支持的 ChatGPT 客户端检查下面两种场景。
@@ -63,6 +73,8 @@ writeinchat 让学生直接在 ChatGPT 原对话里手写解题，交卷时不�
 双屏模式优先由前台的出题消息发起点评。约八秒后仍未被接手时，答题端会尝试接手。服务端按答卷去重。ChatGPT 的实际回复时间、键盘和原生聊天面板由客户端控制。
 
 ## 数据与隐私
+
+- 自由书写按画布暂存未发送的笔迹，仅使用本机存储。存储被禁用时，关闭画布可能丢失草稿。发送时优先通过 `ui/message` 将图片交给当前 ChatGPT 对话，兼容路径使用 ChatGPT 文件上传、`imageIds` 和上下文追问。自由书写不向 writeinchat 数据库保存图片或建立答卷。超时后请先核对对话再重试。
 
 - 单题和旧版试卷未提交的笔迹会尝试保存到当前设备的本地存储。切换入口、账号或清理浏览数据前请先交卷。
 - 提交时将该页笔迹导出为白底 PNG 或 JPEG。服务端会保存练习、题目、答卷图像、关联账号标识和已同步的点评。ChatGPT 在点评时读取该页图像。

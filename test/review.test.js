@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const bridge = ['review','bridge'].map(file => readFileSync(new URL('../src/' + file + '.js', import.meta.url), 'utf8')).join('\n');
+const bridge = ['review','transport','bridge'].map(file => readFileSync(new URL('../src/' + file + '.js', import.meta.url), 'utf8')).join('\n');
 const prompt = '请点评我刚交的手写答卷。';
 
 function host(openai, unsupported = false) {

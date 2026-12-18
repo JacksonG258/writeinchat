@@ -35,8 +35,9 @@ const cssWithFonts = katexCss.replace(/src:url\((fonts\/[\w-]+\.woff2)\)[^}]+/g,
   (_,file)=>'src:url(data:font/woff2;base64,'+fonts.get(file)+') format("woff2")');
 const mathStyle = cssWithFonts + '\n' + mathCss;
 const mathScript = '/* '+license+' */\n'+katexJs+'\n;'+mathJs;
+const transport = await readFile('src/transport.js', 'utf8');
 const withBridge = html => html.replace('</style>',()=> mathStyle + '\n</style>')
-  .replace('/* BRIDGE_JS */', () => review + '\n' + bridge + '\n;' + mathScript);
+  .replace('/* BRIDGE_JS */', () => review + '\n' + transport + '\n' + bridge + '\n;' + mathScript);
 const [soloTemplate, soloCss, soloJs] = await Promise.all(
   ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
 );
@@ -51,13 +52,31 @@ function renderBoard(html, layout, logic) {
 }
 const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);
 const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript);
-const worksheetJs = await readFile('src/worksheet.js', 'utf8');
-export const worksheet = withBridge(await readFile('src/worksheet.html', 'utf8'))
+const sheetJs = (await readFile('src/sheet.js','utf8'))
+  .replace('/* INK_JS */', () => drawing)
+  .replace('/* PAPER_INPUT_JS */', () => paperInput)
+  .replace('/* PALETTE_JS */', () => controls);
+const sheetTemplate = (await readFile('src/worksheet.html', 'utf8'))
   .replace('<!-- MARK -->', () => mark.trim())
   .replace('<!-- PALETTE -->', () => palette)
   .replace('/* BOARD_CSS */', () => style)
-  .replace('/* WORKSHEET_JS */', () => worksheetJs.replace('/* INK_JS */', () => drawing)
-    .replace('/* PAPER_INPUT_JS */', () => paperInput).replace('/* PALETTE_JS */', () => controls));
+  .replace('/* WORKSHEET_JS */', () => sheetJs);
+function sheetMarkup(labels) {
+  return sheetTemplate.replace(/\{\{(title|cancel|submit|loading|area)\}\}/g, (_,key) => labels[key]);
+}
+const worksheetJs = await readFile('src/worksheet.js', 'utf8');
+export const worksheet = withBridge(sheetMarkup({
+  title:'手写练习', cancel:'继续作答', submit:'交卷', loading:'正在加载练习…', area:'答题区',
+})).replace('/* CONTROLLER_JS */', () => worksheetJs);
+// Blank paper needs neither a math bundle nor the grading bridge.
+const freehandJs = await readFile('src/freehand.js', 'utf8');
+export const freehand = sheetMarkup({
+  title:'自由书写', cancel:'取消', loading:'正在准备画布…', area:'自由书写区',
+  submit:'<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-6.6 18-4.2-7.2L3 9.6 21 3ZM10.2 13.8 21 3"/></svg><span id="send-label">发送</span>',
+})
+  .replace('<html lang="zh-CN">','<html lang="zh-CN" class="freehand">')
+  .replace('/* BRIDGE_JS */', () => transport)
+  .replace('/* CONTROLLER_JS */', () => freehandJs);
 const cardJs = await readFile('src/card.js', 'utf8');
 export const card = worksheet.replace('/* CARD_JS */', () => cardJs);
 const board = renderBoard(template, css, script);
@@ -80,7 +99,7 @@ const settings = `const boardOrigin = ${JSON.stringify(origin)};\nconst markUrl 
 const pack = html => JSON.stringify(html.replace(mathScript,'/*MATH_SCRIPT*/').replace(mathStyle,'/*MATH_STYLE*/'));
 const shared = 'const mathScript='+JSON.stringify(mathScript)+';\nconst mathStyle='+JSON.stringify(mathStyle)+';\n'+
   "const unpack = html => html.replace('/*MATH_SCRIPT*/',()=>mathScript).replace('/*MATH_STYLE*/',()=>mathStyle);\n";
-await writeFile('dist/server/index.js', settings + shared + `const cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
+await writeFile('dist/server/index.js', settings + shared + `const freehandHtml = ${JSON.stringify(freehand)};\nconst cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
 if (configured !== null) {
   await mkdir('dist/.openai', { recursive: true });
   await cp(hosting, 'dist/.openai/hosting.json');

@@ -33,7 +33,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   };
   const call = async (name, args, owner) => (await rpc('tools/call', { name, arguments: args }, owner)).result;
   const discovered = (await rpc('server/discover')).result;
-  assert.equal(discovered.serverInfo.version, '0.2.2+sync.6');
+  assert.equal(discovered.serverInfo.version, '0.3.0');
   assert.deepEqual(discovered.capabilities.events, {});
   assert.equal(discovered.resultType, 'complete');
   const registered = (await rpc('tools/list')).result;

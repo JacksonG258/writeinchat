@@ -4,7 +4,17 @@
 
 [Try a problem](#try-a-problem) · [Setup guide](docs/english.md) · [Data and privacy](docs/english.md#data-and-privacy)
 
-**Handwrite directly in ChatGPT. Keep the explanation in view.**<br>
+**Handwrite anything, right in ChatGPT.** Sketch a layout, write a formula or draw a diagram without switching apps or uploading screenshots.
+
+## Freehand
+
+Select writeinchat with `@` in the conversation. Try “Give me a blank page. I’ll sketch a website layout for you to turn into HTML.” Draw right in the chat, then tap **Send** (发送). ChatGPT receives the drawing in the current conversation. Ask for another page whenever you need one.
+
+Expand to fullscreen, drag or fold the palette, adjust pen and eraser sizes, and undo or redo strokes. Unsent drafts stay on the current device when storage is available. If sending fails, keep the page open and retry.
+
+## Handwriting practice
+
+**Keep the explanation in view.**
 Write on iPad while you read on your computer. Just open the same chat on both devices. Tap **Submit** to send your work, with no screenshots or manual uploads.
 
 <picture>

@@ -1,3 +1,5 @@
+const canvasUri = 'ui://widget/freehand-v1.html';
+const canvasLegacy = 'ui://widget/freehand-v1-legacy.html';
 const cardUri = 'ui://widget/question-card-v8.html';
 const cardLegacy = 'ui://widget/question-card-v8-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
@@ -110,6 +112,8 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const resources = [
+  { ...boardResource, uri: canvasUri, name: '自由书写' },
+  { ...boardResource, uri: canvasLegacy, name: '自由书写', mimeType: 'text/html+skybridge' },
   ...[...prior, ...soloResources, ...oldSidebar, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
     'ui://widget/ink-practice-thread-board-v23-legacy.html'].map(uri => ({
     ...boardResource, uri, mimeType: uri.endsWith('-legacy.html') ? 'text/html+skybridge' : boardResource.mimeType,
@@ -210,6 +214,13 @@ const cardTools = [
 
 const questionFormat = ' Use LaTeX for math with $...$ inline or $$...$$ on separate lines for display. Use real line breaks for subquestions. Preserve TeX backslashes.';
 const tools = [
+  {
+    name: 'insert_canvas', title: '插入空白画布',
+    description: 'Open a fresh inline sheet for free handwriting, a sketch, diagram, formula, wireframe or handwritten reply in this conversation. Default for 给我一张白纸, 打开手写板, 插入画布, 让我画一下, 我想手写回复 or requests for blank paper. No practice setup. Wait for the user to send the image, then respond to it using the current conversation and their original request. Do not automatically grade or open another canvas. For explicit exercises use create_worksheet or prepare_three_cards.',
+    inputSchema: objectSchema(),
+    annotations: { readOnlyHint:true, openWorldHint:false },
+    _meta: { ui:{resourceUri:canvasUri}, 'openai/outputTemplate':canvasLegacy },
+  },
   ...cardTools,
   {
     name:'prepare_three_cards', title:'准备三张独立题卡',
@@ -230,7 +241,7 @@ const tools = [
   },
   {
     name: 'create_worksheet', title: '插入手写练习',
-    description: 'For exactly three questions prefer prepare_three_cards. For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send all questions once. This renders ONLY question 1. Immediately call open_question_card separately for EACH subsequent page 2 through N in order using the returned exercise_id. Never stop at page 1 or replace cards with text. The last card submits the set. Do not open a separate launcher. For a previous exercise use reopen_worksheet.' + questionFormat,
+    description: 'For exactly three questions prefer prepare_three_cards. For practice only. For blank paper or free drawing use insert_canvas. For 打开答题板, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions or multiple problems together. Send all questions once. This renders ONLY question 1. Immediately call open_question_card separately for EACH subsequent page 2 through N in order using the returned exercise_id. Never stop at page 1 or replace cards with text. The last card submits the set. Do not open a separate launcher. For a previous exercise use reopen_worksheet.' + questionFormat,
     inputSchema: objectSchema({ questions: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', maxLength: 4000 } } }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, _meta: cardWidget,
   },
@@ -253,7 +264,7 @@ const tools = [
   {
     name: 'begin_practice', title: '启用手写练习', inputSchema: objectSchema(),
     _meta: { ui: { resourceUri: startUri }, 'openai/outputTemplate': startLegacy },
-    description: 'Start practice in this conversation. For a mode chooser or dual-screen practice with no session, use this once. Its iPad launch screen already offers 对话内嵌, 单平板 and 平板＋显示器. For a fresh inline canvas at any point use create_worksheet. Do not show IDs. For an existing session use open_fullscreen_board to show the chooser. Explicit 单平板 or 仅 iPad and 对话内嵌 requests go straight to open_solo_board or open_solo_inline_board instead. Reuse this session for publish_question.',
+    description: 'Start practice in this conversation. For a mode chooser or dual-screen practice with no session, use this once. Its iPad launch screen already offers 对话内嵌, 单平板 and 平板＋显示器. For free handwriting use insert_canvas. For new practice questions use create_worksheet. Do not show IDs. For an existing session use open_fullscreen_board to show the chooser. Explicit 单平板 or 仅 iPad and 对话内嵌 requests go straight to open_solo_board or open_solo_inline_board instead. Reuse this session for publish_question.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
@@ -268,7 +279,7 @@ const tools = [
   },
   {
     name: 'open_solo_inline_board', title: '打开仅 iPad 内嵌答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'For the legacy iPad-only solo mode (仅 iPad 内嵌答题板). For a fresh inline canvas use create_worksheet, or reopen_worksheet to continue an earlier problem here. Reuse this conversation’s practice session_id if available, otherwise pass {}. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
+    description: 'For the legacy iPad-only solo mode (仅 iPad 内嵌答题板). For free handwriting use insert_canvas. For new inline questions use create_worksheet, or reopen_worksheet to continue an earlier problem here. Reuse this conversation’s practice session_id if available, otherwise pass {}. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloInlineUri, visibility: ['model','app'] },
@@ -283,7 +294,7 @@ const tools = [
   },
   {
     name: 'open_inline_board', title: '打开答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'Compatibility alias for the three-way launcher. For fresh inline cards use create_worksheet. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call this during question or feedback turns.',
+    description: 'Compatibility alias for the three-way launcher. For free handwriting use insert_canvas. For new exercise cards use create_worksheet. Prefer open_fullscreen_board with the session_id from the current conversation. Do not call this during question or feedback turns.',
     annotations: { readOnlyHint: true, openWorldHint: false },
     _meta: fullscreenWidget,
   },
@@ -824,6 +835,11 @@ async function cardAction(db, owner, name, args, meta) {
 }
 
 async function callTool(db, owner, name, args, ctx, meta) {
+  if (name === 'insert_canvas') {
+    if (Object.keys(args).length) throw new RpcError(-32602, 'A blank canvas takes no arguments');
+    // One random key per tool result, stable across iframe remounts. No practice or D1 writes.
+    return { ...toolContent('已打开空白画布。'), structuredContent:{ mode:'freehand', canvas_id:crypto.randomUUID() } };
+  }
   const comparison = comparisonTools.find(t => t.name === name);
   if (comparison) {
     if (Object.keys(args).length) throw new RpcError(-32602, 'Test cards take no arguments');
@@ -1027,7 +1043,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.2.2+sync.6' };
+const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.3.0' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -1046,6 +1062,9 @@ async function dispatch(env, owner, method, params, ctx) {
       if (!resource) {
         recordStage(env.DB, ctx, 'unknown_resource');
         throw new RpcError(-32002, 'Resource not found');
+      }
+      if (params.uri === canvasUri || params.uri === canvasLegacy) {
+        return { contents:[{...resource, text:freehandHtml}], ...privateCache };
       }
       const comparisonMode = comparisonPages.get(params.uri);
       if (comparisonMode) {
