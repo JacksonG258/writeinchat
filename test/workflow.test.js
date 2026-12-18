@@ -259,6 +259,10 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.deepEqual(card.questions,[questions[i]]);
       assert.equal(card.page,page);
       const ref = {exercise_id,page,card_key:card.card_key};
+      await call('card_status',{...ref,restore:true});
+      await call('card_status',{...ref,restore:false});
+      await drain();
+      assert.equal(sqlite.prepare('SELECT calls FROM board_diagnostics WHERE stage=?').get('slot_restore_'+page).calls,1);
       assert.equal((await call('card_visible',ref)).structuredContent.ok,true);
       assert.ok((await call('card_visible',ref,'other')).isError);
     }

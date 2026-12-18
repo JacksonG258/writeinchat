@@ -898,7 +898,15 @@ async function callTool(db, owner, name, args, ctx, meta) {
     recordStage(db,ctx,'slot_visible_' + args.page);
     return dataContent({ok:true});
   }
-  if (cardTools.some(t => t.name === name)) return cardAction(db, owner, name, args, meta);
+  if (cardTools.some(t => t.name === name)) {
+    const result = await cardAction(db, owner, name, args, meta);
+    // Restore is requested on mount and when another view advances the revision.
+    // Ordinary progress polling never increments these counters.
+    if (name === 'card_status' && args.restore === true && result.structuredContent?.revisions?.length === 3) {
+      recordStage(db,ctx,'slot_restore_' + args.page);
+    }
+    return result;
+  }
   if (name === 'submit_worksheet') return submitWorksheet(db, owner, args, meta);
   if (name === 'reopen_worksheet') {
     const e = await findWorksheet(db, owner, args.exercise_id, meta);
