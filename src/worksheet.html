@@ -13,9 +13,8 @@ main { height:auto; }
 #notice { color:var(--danger); overflow-wrap:anywhere; }
 #notice:not(:empty) { padding-bottom:.5rem; }
 #analysis { white-space:pre-wrap; overflow-wrap:anywhere; }
-#workspace { flex:none; }
-#workspace .paper { position:relative; overflow:hidden; touch-action:pan-y; }
-#ink { touch-action:pan-y; }
+#workspace { flex:none; height:clamp(256px,55vw,520px); }
+#workspace .paper { --covered:84px; }
 #pages article + article { margin-top:1rem; }
 #pages h2 { font-size:1rem; padding:.5rem; }
 @media (max-width:36rem) {
@@ -44,8 +43,8 @@ main { height:auto; }
   <article>
     <section id="workspace" aria-label="答题区">
       <!-- PALETTE -->
-      <div class="paper">
-        <canvas id="ink" width="1200" height="660"></canvas>
+      <div class="paper" aria-label="手指上下滑动，触控笔或鼠标书写">
+        <canvas id="ink" width="1200" height="1500"></canvas>
       </div>
     </section>
   </article>

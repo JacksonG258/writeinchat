@@ -1,5 +1,5 @@
-const cardUri = 'ui://widget/question-card-v4.html';
-const cardLegacy = 'ui://widget/question-card-v4-legacy.html';
+const cardUri = 'ui://widget/question-card-v5.html';
+const cardLegacy = 'ui://widget/question-card-v5-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
 const worksheetUri = 'ui://widget/worksheet-v1.html';
 const worksheetLegacy = 'ui://widget/worksheet-v1-legacy.html';
@@ -7,13 +7,16 @@ const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTempl
 const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
 const cardResources = new Set([cardUri, cardLegacy,
+  'ui://widget/question-card-v4.html', 'ui://widget/question-card-v4-legacy.html',
   'ui://widget/question-card-v3.html', 'ui://widget/question-card-v3-legacy.html',
   'ui://widget/question-card-v2.html', 'ui://widget/question-card-v2-legacy.html']);
 // Three static resources let hosts distinguish render tools even with template caching.
 const slots = [1,2,3].map(page => {
   cardResources.add('ui://widget/independent-v1-' + page + '.html');
   cardResources.add('ui://widget/independent-v1-' + page + '-legacy.html');
-  const base = 'ui://widget/independent-v2-' + page;
+  cardResources.add('ui://widget/independent-v2-' + page + '.html');
+  cardResources.add('ui://widget/independent-v2-' + page + '-legacy.html');
+  const base = 'ui://widget/independent-v3-' + page;
   const resourceUri = base + '.html', legacy = base + '-legacy.html';
   cardResources.add(resourceUri);
   cardResources.add(legacy);

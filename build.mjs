@@ -21,6 +21,7 @@ const comparisonHtml = oldHtml.replace('/* BOARD_CSS */', () => oldCss)
 const [mark, style, palette, controls, drawing, header, headerJs] = await Promise.all(
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
+const paperInput = await readFile('src/paper-input.js', 'utf8');
 const withBridge = html => html.replace('/* BRIDGE_JS */', () => review + '\n' + bridge);
 const [soloTemplate, soloCss, soloJs] = await Promise.all(
   ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
@@ -31,7 +32,7 @@ function renderBoard(html, layout, logic) {
     .replaceAll('<!-- MARK -->', () => mark.trim())
     .replace('<!-- PALETTE -->', () => palette)
     .replace('/* BOARD_CSS */', () => style + '\n' + layout)
-    .replace('/* BOARD_JS */', () => headerJs + '\n' + logic.replace('/* PALETTE_JS */', () => controls)
+    .replace('/* BOARD_JS */', () => headerJs + '\n' + logic.replace('/* PAPER_INPUT_JS */', () => paperInput).replace('/* PALETTE_JS */', () => controls)
       .replace('/* INK_JS */', () => drawing));
 }
 const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);
@@ -42,7 +43,7 @@ export const worksheet = withBridge(await readFile('src/worksheet.html', 'utf8')
   .replace('<!-- PALETTE -->', () => palette)
   .replace('/* BOARD_CSS */', () => style)
   .replace('/* WORKSHEET_JS */', () => worksheetJs.replace('/* INK_JS */', () => drawing)
-    .replace('/* PALETTE_JS */', () => controls));
+    .replace('/* PAPER_INPUT_JS */', () => paperInput).replace('/* PALETTE_JS */', () => controls));
 const cardJs = await readFile('src/card.js', 'utf8');
 export const card = worksheet.replace('/* CARD_JS */', () => cardJs);
 const board = renderBoard(template, css, script);

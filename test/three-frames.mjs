@@ -67,6 +67,43 @@ test('three MCP resources remain independently writable through submission',asyn
   assert.equal(await first.locator('#pen').isVisible(),false);
   await first.locator('#grip').click();
   await first.locator('#pen').waitFor();
+  const sheet = first.locator('.paper');
+  const offset = () => sheet.evaluate(el=>el.scrollTop);
+  const trayBefore = await first.locator('.palette').boundingBox();
+  const box = await sheet.boundingBox();
+  const touch = await p.context().newCDPSession(p);
+  const swipe = (type,y) => touch.send('Input.dispatchTouchEvent',{
+    type,touchPoints:y===null?[]:[{x:box.x+80,y:box.y+y}]
+  });
+  await swipe('touchStart',155);
+  await swipe('touchMove',110);
+  await swipe('touchMove',45);
+  await swipe('touchEnd',null);
+  assert.ok(await offset()>60,'finger drag scrolls the paper');
+  assert.equal(await frame(1).locator('.paper').evaluate(el=>el.scrollTop),0);
+  assert.deepEqual(await first.locator('.palette').boundingBox(),trayBefore);
+  assert.ok(await first.locator('#undo').isDisabled());
+  async function backToTop() {
+    await p.mouse.move(box.x+60,box.y+90);
+    await p.mouse.wheel(0,-1200);
+    await sheet.evaluate(el=>new Promise((resolve,reject)=>{
+      let frames=120;
+      function check(){
+        if (!el.scrollTop) resolve();
+        else if (--frames) requestAnimationFrame(check);
+        else reject(Error('wheel did not scroll back to the top'));
+      }
+      check();
+    }));
+  }
+  await backToTop();
+  await p.mouse.move(box.x+80,box.y+140);
+  await p.mouse.down({button:'middle'});
+  await p.mouse.move(box.x+80,box.y+40,{steps:5});
+  await p.mouse.up({button:'middle'});
+  assert.ok(await offset()>60,'mouse pan scrolls the paper');
+  assert.ok(await first.locator('#undo').isDisabled());
+  await backToTop();
   const lines = [
     [[0,0],[35,48]],[[35,0],[0,48]],[[58,15],[95,15]],[[58,32],[95,32]]
   ];
@@ -106,7 +143,7 @@ test('three MCP resources remain independently writable through submission',asyn
   await p.setViewportSize({width:1160,height:660});
   for (let i=0;i<3;i++) {
     const tray=await frame(i).locator('.palette').boundingBox();
-    const canvas=await frame(i).locator('canvas').boundingBox();
+    const canvas=await frame(i).locator('.paper').boundingBox();
     assert.ok(tray.x>=canvas.x && tray.x+tray.width<=canvas.x+canvas.width+1);
     assert.ok(tray.y>canvas.y+canvas.height/2);
     assert.ok(await frame(i).locator('#redo').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));

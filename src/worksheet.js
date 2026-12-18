@@ -63,12 +63,16 @@ function createPage(question, index, strokes) {
   }
   /* PALETTE_JS */
   /* INK_JS */
-  logicalHeight = 660;
-  paper.width = 1800;
-  paper.height = 990;
   paper.setAttribute('aria-label', '第 ' + (index + 1) + ' 题手写区');
-  ink.scale(1.5, 1.5);
+  function fitPaper() {
+    resizeInk();
+    paperScroll.style.setProperty('--covered', (tray.offsetHeight + 28) + 'px');
+  }
+  fitPaper();
   redraw();
+  const observer = new ResizeObserver(fitPaper);
+  observer.observe(paperScroll);
+  observer.observe(tray);
   let hasInk = strokes.some(s => s.mode === 'pen');
   function measureInk() {
     // Only erasing can make a previously answered page blank.
@@ -87,34 +91,28 @@ function createPage(question, index, strokes) {
     undo.disabled = saving || penDown || !strokes.length;
     redo.disabled = saving || penDown || !future.length;
   }
-  paper.onpointerdown = e => {
-    if (penDown || e.button !== 0 || e.pointerType === 'touch') return;
-    if (saving) return;
-    e.preventDefault();
-    paper.setPointerCapture(e.pointerId);
-    const stroke = { mode, size: sizes[mode], points: [pointFrom(e)] };
-    active = { id: e.pointerId, stroke };
+  function startStroke(source, id, sample) {
+    if (saving || penDown || grab) return false;
+    haltPan();
+    const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
+    active = { source, id, stroke };
     penDown = true;
     future.length = 0;
     strokes.push(stroke);
+    recordDepth(stroke, stroke.points[0]);
     paintSample(ink, stroke, 0, true);
     refresh();
-  };
-  paper.onpointermove = e => {
-    if (active?.id !== e.pointerId) return;
-    const frame = paper.getBoundingClientRect();
-    const samples = e.getCoalescedEvents?.();
-    for (const sample of samples?.length ? samples : [e]) extendStroke(sample, frame);
-  };
-  paper.onpointerup = paper.onpointercancel = paper.onlostpointercapture = e => {
-    if (active?.id !== e.pointerId) return;
-    if (e.type === 'pointerup') extendStroke(e);
-    paintSample(ink, active.stroke, active.stroke.points.length - 1, true);
+    return true;
+  }
+  function finishStroke() {
+    const {stroke} = active;
+    if (stroke.points.length > 1) paintSample(ink, stroke, stroke.points.length - 1, true);
     active = null;
     penDown = false;
-    measureInk();
-    changed();
-  };
+    if (resizePending) fitPaper();
+    saveDraft();
+  }
+  /* PAPER_INPUT_JS */
   function restore(next) {
     strokes = next;
     future.length = 0;
