@@ -1,12 +1,14 @@
-const cardUri = 'ui://widget/question-card-v2.html';
-const cardLegacy = 'ui://widget/question-card-v2-legacy.html';
+const cardUri = 'ui://widget/question-card-v3.html';
+const cardLegacy = 'ui://widget/question-card-v3-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
 const worksheetUri = 'ui://widget/worksheet-v1.html';
 const worksheetLegacy = 'ui://widget/worksheet-v1-legacy.html';
 const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTemplate': worksheetLegacy };
 const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
-const questionCards = new Set([cardUri, cardLegacy, worksheetUri, worksheetLegacy, questionUri, questionLegacy,
+const cardResources = new Set([cardUri, cardLegacy,
+  'ui://widget/question-card-v2.html', 'ui://widget/question-card-v2-legacy.html']);
+const questionCards = new Set([...cardResources, worksheetUri, worksheetLegacy, questionUri, questionLegacy,
   'ui://widget/ink-question-v22-sync3.html', 'ui://widget/ink-question-v22-sync3-legacy.html',
   'ui://widget/ink-question-v22-sync2.html', 'ui://widget/ink-question-v22-sync2-legacy.html']);
 const soloFullUri = 'ui://widget/ink-practice-solo-b-v10.html';
@@ -148,6 +150,11 @@ const fullscreenWidget = { ui: { resourceUri: launchUri }, 'openai/outputTemplat
 const widgetTool = { ui: { visibility: ['app'] }, 'openai/widgetAccessible': true };
 
 const cardPage = { type: 'integer', minimum: 1, maximum: 10 };
+function cardSchema(fields) {
+  const schema = objectSchema(fields);
+  schema.properties = {...fields, card_key:{type:'string',pattern:'^[a-f0-9]{64}$'}};
+  return schema;
+}
 const cardRef = { exercise_id: idSchema, page: cardPage };
 const appAction = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const cardTools = [
@@ -158,22 +165,22 @@ const cardTools = [
   },
   {
     name: 'card_status', title: '读取题卡进度', description: 'Retrieve progress and optionally restore this page.',
-    inputSchema: { ...objectSchema({...cardRef, restore:{type:'boolean'}}), required: Object.keys(cardRef) },
+    inputSchema: { ...cardSchema({...cardRef, restore:{type:'boolean'}}), required: Object.keys(cardRef) },
     annotations: {readOnlyHint:true, openWorldHint:false}, _meta: widgetTool,
   },
   {
     name: 'enable_card_sync', title: '开启本组草稿同步', description: 'Start saving drafts for this worksheet after consent.',
-    inputSchema: objectSchema(cardRef), annotations: appAction, _meta: widgetTool,
+    inputSchema: cardSchema(cardRef), annotations: appAction, _meta: widgetTool,
   },
   {
     name: 'save_card_draft', title: '同步本题草稿', description: 'Update one worksheet draft at its last known revision.',
-    inputSchema: objectSchema({...cardRef, revision:{type:'integer',minimum:0}, strokes:{type:'string',maxLength:500000},
+    inputSchema: cardSchema({...cardRef, revision:{type:'integer',minimum:0}, strokes:{type:'string',maxLength:500000},
       answered:{type:'boolean'}, image:{type:'string',maxLength:maxImageLength}, mime_type:{enum:['image/png','image/jpeg']}}),
     annotations: appAction, _meta:widgetTool,
   },
   {
     name: 'submit_cards', title: '统一交卷', description: 'Commit exactly the confirmed worksheet revisions together.',
-    inputSchema: objectSchema({...cardRef, revisions:{type:'array',items:{type:'integer',minimum:0},minItems:2,maxItems:10},
+    inputSchema: cardSchema({...cardRef, revisions:{type:'array',items:{type:'integer',minimum:0},minItems:2,maxItems:10},
       allow_blank:{type:'boolean'}}), annotations: {...appAction,idempotentHint:true}, _meta:widgetTool,
   },
 ];
@@ -394,6 +401,10 @@ async function hostConversation(meta) {
   const value = meta?.['openai/session'];
   const id = typeof value === 'string' ? value : value?.id ?? value?.sessionId;
   if (typeof id !== 'string' || !id || id.length > 256) return null;
+  return sha256(id);
+}
+
+async function sha256(id) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
   return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -623,21 +634,28 @@ async function submitSheet(db, owner, args, ctx) {
     ...(stored.review_channel === 'chat' && stored.next_attempt ? { sync: true } : {}) });
 }
 
-function worksheetResult(session, id, questions, mode, page) {
+// Widget callbacks may carry a different host session. Bind proof to this page only.
+const cardKey = (batch,id,page) => sha256(JSON.stringify(['card-v1',batch,id,page]));
+
+async function worksheetResult(session, id, questions, mode, page, batch) {
   if (page) return dataContent({session_id:session, bound_session:session, exercise_id:id,
-    questions:[questions[page - 1]], page, total:questions.length,
+    card_key:await cardKey(batch,id,page), questions:[questions[page - 1]], page, total:questions.length,
     ...(page === 1 ? { remaining_pages:questions.slice(1).map((_, i) => i + 2),
       next_action:'Call open_question_card separately for each remaining page, in order.' } : {})});
 
   return dataContent({ session_id: session, bound_session: session, exercise_id: id, questions, mode });
 }
 
-async function findWorksheet(db, owner, id, meta) {
+async function findWorksheet(db, owner, id, meta, widget) {
   if (!validateId(id)) return null;
   const thread = await hostConversation(meta);
-  return sql(db, `SELECT e.*,s.display_mode FROM exercises e JOIN sessions s ON s.id=e.session_id
-    WHERE e.id=? AND s.owner=? AND s.created>0 AND (s.host_conversation IS NULL OR s.host_conversation=?)`,
-    id, owner, thread).first();
+  const row = await sql(db, `SELECT e.*,s.display_mode,s.host_conversation FROM exercises e JOIN sessions s ON s.id=e.session_id
+    WHERE e.id=? AND s.owner=? AND s.created>0`,
+    id, owner).first();
+  if (!row || !row.host_conversation || row.host_conversation === thread) return row;
+  if (widget?.card_key && row.card_batch &&
+      widget.card_key === await cardKey(row.card_batch,id,widget.page)) return row;
+  return null;
 }
 
 async function submitWorksheet(db, owner, args, meta) {
@@ -678,13 +696,14 @@ async function extraPages(db, id) {
 const cardError = text => ({ ...toolContent(text), isError: true });
 
 async function cardAction(db, owner, name, args, meta) {
-  const e = await findWorksheet(db, owner, args.exercise_id, meta);
+  const e = await findWorksheet(db, owner, args.exercise_id, meta,
+    name === 'open_question_card' ? null : args);
   const page = args.page;
   if (!e?.card_batch) return cardError('未找到本对话的独立题卡。');
   const questions = JSON.parse(e.questions_json);
   const count = questions.length;
   if (!Number.isInteger(page) || page < 1 || page > count) return cardError('题号无效。');
-  if (name === 'open_question_card') return worksheetResult(e.session_id, e.id, questions, e.display_mode, page);
+  if (name === 'open_question_card') return worksheetResult(e.session_id, e.id, questions, e.display_mode, page, e.card_batch);
   const batch = e.card_batch;
   const closed = () => sql(db, 'SELECT 1 FROM answer_sheets WHERE submission_id=?', batch).first();
   const completed = { submitted:true, submission_id:batch };
@@ -846,7 +865,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
   if (name === 'reopen_worksheet') {
     const e = await findWorksheet(db, owner, args.exercise_id, meta);
     if (!e) return { ...toolContent('找不到这条对话中的练习。'), isError: true };
-    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined);
+    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined, e.card_batch);
   }
   if (name === 'create_worksheet') {
     const q = args.questions;
@@ -863,7 +882,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
         id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch),
       ...(batch ? q.map((_,i) => sql(db,'INSERT INTO card_drafts (exercise_id,page) VALUES (?,?)',id,i+1)) : []),
     ]);
-    return worksheetResult(session, id, q, 'solo', batch ? 1 : undefined);
+    return worksheetResult(session, id, q, 'solo', batch ? 1 : undefined, batch);
   }
   if (name === 'begin_practice') {
     const id = crypto.randomUUID();
@@ -973,7 +992,7 @@ async function dispatch(env, owner, method, params, ctx) {
       const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri) || soloFullResources.has(params.uri);
-      const text = [cardUri, cardLegacy].includes(params.uri) ? cardHtml : [worksheetUri, worksheetLegacy].includes(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
+      const text = cardResources.has(params.uri) ? cardHtml : [worksheetUri, worksheetLegacy].includes(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
         .replace('data-launch="false"', 'data-launch="' + launchers.has(params.uri) + '"')
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)

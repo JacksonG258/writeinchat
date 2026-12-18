@@ -274,6 +274,12 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     for (const page of [3,2,1]) {
       const card = (await run('open_question_card',{exercise_id,page})).structuredContent;
       assert.deepEqual(card.questions,[questions[page-1]]);
+      const widget = {exercise_id,page,card_key:card.card_key};
+      assert.ok((await call('card_status',widget)).structuredContent?.missing);
+      assert.ok((await inThread('card_status',widget,'widget')).structuredContent?.missing);
+      assert.ok((await call('card_status',widget,'other')).isError);
+      assert.ok((await call('card_status',{...widget,page:page%3+1})).isError);
+      assert.ok((await inThread('open_question_card',widget,'wrong')).isError);
       assert.equal(card.total,3);
       assert.equal(card.page,page);
     }

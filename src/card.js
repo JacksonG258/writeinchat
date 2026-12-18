@@ -1,6 +1,6 @@
 // One MCP tool result = one iframe. All coordination goes through the bound exercise.
-function bindCard({page, total, questions}) {
-  const ref = { exercise_id: exerciseId, page };
+function bindCard({page, total, questions, card_key}) {
+  const ref = { exercise_id: exerciseId, page, ...(card_key ? {card_key} : {}) };
   const key = 'writeinchat:card:' + boundSession + ':' + exerciseId + ':' + page;
   const last = page === total;
   const notice = byId('notice'), progress = byId('progress');
@@ -17,6 +17,7 @@ function bindCard({page, total, questions}) {
     submit.hidden = false;
     submit.disabled = busy || penDown || uploading;
     if (!board) {
+      message.textContent = failure ? '题卡加载失败' : '正在加载练习…';
       submit.textContent = '重试';
       submit.hidden = !failure;
     } else if (!status.enabled) {
