@@ -12,11 +12,11 @@ function bindFromToolResult(result) {
   if (!data?.exercise_id || !data.bound_session || !data.question || exerciseId) return;
   boundSession = data.bound_session;
   exerciseId = data.exercise_id;
-  byId('problem').textContent = data.question;
+  renderProblem(byId('problem'),data.question);
 }
 function bindFromToolInput(input) {
   const args = input?.arguments ?? input;
-  if (!exerciseId && args?.question) byId('problem').textContent = args.question;
+  if (!exerciseId && args?.question) renderProblem(byId('problem'),args.question);
 }
 function applyHostContext(context) {
   if (context?.platform === 'mobile') mobile = true;
@@ -32,7 +32,7 @@ async function watch() {
       if (review?.exercise_id === exerciseId) {
         const answer = byId('analysis');
         const text = review.text ?? '';
-        if (text !== answer.textContent) answer.textContent = text;
+        renderProblem(answer,text);
         // The desktop may not receive the native chat turn when the tablet sent it.
         answer.hidden = !text || (review.sender === 'desktop' && !byId('original').open);
         label.textContent = text ? '已有点评' : review.opened ? '已交卷' : '等待点评';

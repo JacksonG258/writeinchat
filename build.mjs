@@ -22,7 +22,21 @@ const [mark, style, palette, controls, drawing, header, headerJs] = await Promis
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
 const paperInput = await readFile('src/paper-input.js', 'utf8');
-const withBridge = html => html.replace('/* BRIDGE_JS */', () => review + '\n' + bridge);
+// Self-contained math in sandboxed frames, without requests to a CDN.
+const katexRoot = 'node_modules/katex/';
+const [katexJs,katexCss,license,mathJs,mathCss] = await Promise.all([
+  katexRoot+'dist/katex.min.js',katexRoot+'dist/katex.min.css',katexRoot+'LICENSE','src/math.js','src/math.css'
+].map(file=>readFile(file,'utf8')));
+const fonts = new Map();
+for (const [,file] of katexCss.matchAll(/url\((fonts\/[\w-]+\.woff2)\)/g)) {
+  fonts.set(file,(await readFile(katexRoot+'dist/'+file)).toString('base64'));
+}
+const cssWithFonts = katexCss.replace(/src:url\((fonts\/[\w-]+\.woff2)\)[^}]+/g,
+  (_,file)=>'src:url(data:font/woff2;base64,'+fonts.get(file)+') format("woff2")');
+const mathStyle = cssWithFonts + '\n' + mathCss;
+const mathScript = '/* '+license+' */\n'+katexJs+'\n;'+mathJs;
+const withBridge = html => html.replace('</style>',()=> mathStyle + '\n</style>')
+  .replace('/* BRIDGE_JS */', () => review + '\n' + bridge + '\n;' + mathScript);
 const [soloTemplate, soloCss, soloJs] = await Promise.all(
   ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
 );
@@ -62,7 +76,11 @@ if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) 
 const markUrl = 'data:image/svg+xml;base64,' + Buffer.from(mark).toString('base64');
 await mkdir('dist/server', { recursive: true });
 const settings = `const boardOrigin = ${JSON.stringify(origin)};\nconst markUrl = ${JSON.stringify(markUrl)};\n`;
-await writeFile('dist/server/index.js', settings + `const cardHtml = ${JSON.stringify(card)};\nconst worksheetHtml = ${JSON.stringify(worksheet)};\nconst soloHtml = ${JSON.stringify(soloHtml)};\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
+// Store the shared renderer once in the worker even though every iframe is standalone.
+const pack = html => JSON.stringify(html.replace(mathScript,'/*MATH_SCRIPT*/').replace(mathStyle,'/*MATH_STYLE*/'));
+const shared = 'const mathScript='+JSON.stringify(mathScript)+';\nconst mathStyle='+JSON.stringify(mathStyle)+';\n'+
+  "const unpack = html => html.replace('/*MATH_SCRIPT*/',()=>mathScript).replace('/*MATH_STYLE*/',()=>mathStyle);\n";
+await writeFile('dist/server/index.js', settings + shared + `const cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
 if (configured !== null) {
   await mkdir('dist/.openai', { recursive: true });
   await cp(hosting, 'dist/.openai/hosting.json');

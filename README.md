@@ -47,11 +47,12 @@ Single boards send a page when you submit. For separate question cards, strokes 
 
 ## Development
 
-Use Node.js 22.21 or newer. No third-party dependencies or API keys are needed for the tests.
+Use Node.js 22.21 or newer. The build bundles KaTeX and its fonts locally. Tests require no API keys.
 
 ```sh
 git clone https://github.com/JacksonG258/writeinchat.git
 cd writeinchat
+npm ci
 npm test
 ```
 

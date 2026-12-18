@@ -1,0 +1,17 @@
+.typeset { white-space:normal; overflow-wrap:anywhere; }
+.problem-line { display:block; white-space:pre-wrap; }
+.problem-line:empty { height:.65em; }
+.problem-title { font-weight:700; margin-bottom:.25em; }
+.typeset code,.formula-source { font: .92em ui-monospace,monospace; white-space:pre-wrap; }
+.typeset .katex { font-size:1.08em; white-space:nowrap; overflow-wrap:normal; }
+.typeset .katex * { box-sizing:content-box; }
+.typeset .katex-display { margin:0; }
+.display-formula { display:block; max-width:100%; overflow-x:auto; padding:.45em .1em; }
+.display-formula .katex-display { min-width:max-content; }
+.inline-formula { display:inline-block; max-width:100%; vertical-align:middle; overflow-x:auto; padding:.1em 0; }
+#question.typeset.multiline { max-height:15rem; scrollbar-width:thin; padding:.25rem; }
+#question.typeset.multiline::-webkit-scrollbar { display:block; width:5px; }
+.bar:has(#question.multiline) { flex-wrap:wrap; }
+.bar:has(#question.multiline) .problem { order:3; flex-basis:100%; }
+.fullscreen #question.typeset.multiline { max-height:min(36dvh,22rem); }
+@media(max-height:420px) { .fullscreen #question.typeset.multiline { max-height:28dvh; } }

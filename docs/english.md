@@ -40,7 +40,7 @@ You need access to ChatGPT Sites and permission to create a plugin. A public Sit
 1. Create a Site with MCP enabled and a D1 binding named `DB`. Record the project ID and the HTTPS origin.
 2. Copy [hosting.example.json](../.openai/hosting.example.json) to `.openai/hosting.json`. Replace `YOUR_SITE_PROJECT_ID` with your project ID.
 3. Put the HTTPS origin on a single line in `.openai/board-origin.txt`, for example `https://your-site.example.com`. Omit the trailing slash and any path. Keep both configuration files in your private build environment.
-4. Run `npm test` and check `dist/.openai/hosting.json`. Apply the numbered [database migrations](../drizzle) to `DB` in order, skipping any that have already run. Deploy the Worker through your Site.
+4. Run `npm ci` and `npm test` and check `dist/.openai/hosting.json`. Apply the numbered [database migrations](../drizzle) to `DB` in order, skipping any that have already run. Deploy the Worker through your Site.
 5. Check that `GET /health` returns `{"ok":true}`. Connect the Site’s `/mcp` service in ChatGPT. Submit a sample page and confirm that feedback arrives in the conversation where you started.
 
 The server relies on the host to authenticate each user and set `oai-authenticated-user-id`. If you change hosts, use a trusted authentication layer and prevent clients from supplying that header directly.
@@ -93,6 +93,7 @@ Use Node.js 22.21 or newer. No additional packages or API keys are needed to bui
 ```sh
 git clone https://github.com/JacksonG258/writeinchat.git
 cd writeinchat
+npm ci
 npm test
 ```
 

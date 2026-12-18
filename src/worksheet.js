@@ -39,11 +39,11 @@ function createPage(question, index, strokes) {
   const container = document.getElementById('pages');
   if (index === 0 || cardSync) {
     const label = document.getElementById('question');
-    label.textContent = question;
+    renderProblem(label,question);
     label.hidden = !question;
   } else {
     const label = document.createElement('h2');
-    label.textContent = (index + 1) + '. ' + question;
+    renderProblem(label,(index + 1) + '. ' + question);
     card.prepend(label);
   }
   container.append(card);
@@ -236,7 +236,7 @@ async function watchSplit() {
     if (document.hidden) return setTimeout(watchSplit, 6000);
     const board = await tool('board_status', { session_id: boundSession, exercise_id: exerciseId, receiver: true });
     if (board.session?.mode === 'solo') return;
-    if (board.review?.text) byId('analysis').textContent = board.review.text;
+    if (board.review?.text) renderProblem(byId('analysis'),board.review.text);
     await desktopReview(board, exerciseId, message);
   } catch { /* A later poll can recover a lost connection. */ }
   setTimeout(watchSplit, 3000);

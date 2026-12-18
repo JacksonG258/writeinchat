@@ -77,11 +77,12 @@
 
 ## 本地开发
 
-使用 Node.js 22.21 或更新版本。运行测试无需安装第三方依赖或配置 API 密钥。
+使用 Node.js 22.21 或更新版本。构建时会将 KaTeX 和字体打包到组件中，运行测试无需配置 API 密钥。
 
 ```sh
 git clone https://github.com/JacksonG258/writeinchat.git
 cd writeinchat
+npm ci
 npm test
 ```
 

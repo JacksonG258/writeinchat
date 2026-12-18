@@ -1,14 +1,16 @@
-const cardUri = 'ui://widget/question-card-v6.html';
-const cardLegacy = 'ui://widget/question-card-v6-legacy.html';
+const cardUri = 'ui://widget/question-card-v7.html';
+const cardLegacy = 'ui://widget/question-card-v7-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
-const worksheetUri = 'ui://widget/worksheet-v2.html';
-const worksheetLegacy = 'ui://widget/worksheet-v2-legacy.html';
+const worksheetUri = 'ui://widget/worksheet-v3.html';
+const worksheetLegacy = 'ui://widget/worksheet-v3-legacy.html';
 const worksheets = new Set([worksheetUri, worksheetLegacy,
+  'ui://widget/worksheet-v2.html','ui://widget/worksheet-v2-legacy.html',
   'ui://widget/worksheet-v1.html','ui://widget/worksheet-v1-legacy.html']);
 const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTemplate': worksheetLegacy };
 const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
 const cardResources = new Set([cardUri, cardLegacy,
+  'ui://widget/question-card-v6.html','ui://widget/question-card-v6-legacy.html',
   'ui://widget/question-card-v5.html', 'ui://widget/question-card-v5-legacy.html',
   'ui://widget/question-card-v4.html', 'ui://widget/question-card-v4-legacy.html',
   'ui://widget/question-card-v3.html', 'ui://widget/question-card-v3-legacy.html',
@@ -21,7 +23,9 @@ const slots = [1,2,3].map(page => {
   cardResources.add('ui://widget/independent-v2-' + page + '-legacy.html');
   cardResources.add('ui://widget/independent-v3-' + page + '.html');
   cardResources.add('ui://widget/independent-v3-' + page + '-legacy.html');
-  const base = 'ui://widget/independent-v4-' + page;
+  cardResources.add('ui://widget/independent-v4-' + page + '.html');
+  cardResources.add('ui://widget/independent-v4-' + page + '-legacy.html');
+  const base = 'ui://widget/independent-v5-' + page;
   const resourceUri = base + '.html', legacy = base + '-legacy.html';
   cardResources.add(resourceUri);
   cardResources.add(legacy);
@@ -205,11 +209,12 @@ const cardTools = [
   },
 ];
 
+const questionFormat = ' Use LaTeX for math with $...$ inline or $$...$$ on separate lines for display. Use real line breaks for subquestions. Preserve TeX backslashes.';
 const tools = [
   ...cardTools,
   {
     name:'prepare_three_cards', title:'准备三张独立题卡',
-    description:'For three independent questions, prepare once without opening UI. Then call render_question_1, render_question_2 and render_question_3 in order with the same exercise_id.',
+    description:'For three independent questions, prepare once without opening UI. Then call render_question_1, render_question_2 and render_question_3 in order with the same exercise_id.' + questionFormat,
     inputSchema:objectSchema({questions:{type:'array',minItems:3,maxItems:3,items:{type:'string',maxLength:4000}}}),
     annotations:appAction,
   },
@@ -226,7 +231,7 @@ const tools = [
   },
   {
     name: 'create_worksheet', title: '插入手写练习',
-    description: 'For exactly three questions prefer prepare_three_cards. For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send all questions once. This renders ONLY question 1. Immediately call open_question_card separately for EACH subsequent page 2 through N in order using the returned exercise_id. Never stop at page 1 or replace cards with text. The last card submits the set. Do not open a separate launcher. For a previous exercise use reopen_worksheet.',
+    description: 'For exactly three questions prefer prepare_three_cards. For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send all questions once. This renders ONLY question 1. Immediately call open_question_card separately for EACH subsequent page 2 through N in order using the returned exercise_id. Never stop at page 1 or replace cards with text. The last card submits the set. Do not open a separate launcher. For a previous exercise use reopen_worksheet.' + questionFormat,
     inputSchema: objectSchema({ questions: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', maxLength: 4000 } } }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, _meta: cardWidget,
   },
@@ -286,7 +291,7 @@ const tools = [
   {
     name: 'publish_question', title: '插入单题答题板',
     _meta: worksheetWidget,
-    description: 'Publish a single new question in a practice session and insert its own writable board here. Previous questions remain available. For multiple questions use create_worksheet once. Include the problem in chat without its solution.',
+    description: 'Publish a single new question in a practice session and insert its own writable board here. Previous questions remain available. For multiple questions use create_worksheet once. Include the problem in chat without its solution.' + questionFormat,
     inputSchema: objectSchema({ session_id: idSchema, question: { type: 'string', maxLength: 4000 } }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },

@@ -1,3 +1,4 @@
+import { examples } from './math-examples.mjs';
 // Three separate MCP hosts. This offline example simulates draft persistence in memory.
 import { writeFile } from 'node:fs/promises';
 import { card } from '../build.mjs';
@@ -22,7 +23,7 @@ body:has(iframe.full) { overflow:hidden }
 <div id="result"></div>
 <script>
 const source = ${JSON.stringify(card).replaceAll('<', '\\u003c')};
-const questions = ['解方程 3(x − 2) = 12。','求函数 f(x) = x² + 3x 在 x = 2 处的导数。','计算 1 + 2 + … + 100。'];
+const questions = ${JSON.stringify(examples.slice(0,3))};
 const drafts = questions.map(() => ({revision:0, strokes:'[]'}));
 const frames = new Map();
 const group = crypto.randomUUID();

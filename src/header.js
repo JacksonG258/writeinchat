@@ -30,8 +30,7 @@ function updateProblemScroll() {
   panel.style.setProperty('--thumb-y', (clientHeight - size) * position + 'px');
 }
 function showProblem(text) {
-  if (problemText.textContent === text) return;
-  problemText.textContent = text;
+  if (!renderProblem(problemText,text)) return;
   problemText.scrollTop = 0;
   updateProblemScroll();
 }

@@ -9,6 +9,10 @@ writeinchat 让学生直接在 ChatGPT 原对话里手写解题，交卷时不�
 - **电脑看解析，iPad 手写。** 同一账号在两端打开同一条对话。电脑保持前台，iPad 选择「平板＋显示器」。写几行后点「交卷」，确认电脑保留原题并收到点评，平板可以接着写下一页。全程无需配对码，电脑也无需展开画布。
 - **只用 iPad。** 用「对话内嵌」在消息里写题，滚动查看前面的解析。再用「单平板」测试全屏书写，在支持底部聊天面板的客户端拉起原对话，收起后检查未提交的笔迹是否保留。
 
+## 题目排版
+
+行内公式使用 `$x^2$` 或 `\(x^2\)`，独立公式使用 `$$...$$` 或 `\[...\]`。题目中可使用换行、加粗、行内代码和列表。构建时打包 KaTeX 与字体，题目不会发送到第三方排版服务。遇到不支持的语法时保留原文。
+
 ## 多题独立卡片与统一交卷
 
 试着发送「出三道方程，每题单独插入一个答题卡，最后统一交卷」。三题练习优先使用 `prepare_three_cards` 创建试卷，再依次调用 `render_question_1`、`render_question_2`、`render_question_3`。通用工具 `create_worksheet` 一次接收全部 1～10 道题，先显示第一题。宿主需按顺序为余下每题调用一次 `open_question_card`，传同一个 `exercise_id` 和从 2 开始的 `page`。每次调用对应一个独立组件，卡片之间可以插入普通消息。若缺题，可直接说「在这里重新插入这组的第 2 题」。单题或空白纸仅在本机暂存草稿。
@@ -20,7 +24,7 @@ writeinchat 让学生直接在 ChatGPT 原对话里手写解题，交卷时不�
 
 ## 在本地检查
 
-准备 Node.js 22.21 或更新版本。在仓库根目录执行 `npm test`。不需要登录 ChatGPT、访问生产数据库或配置 API 密钥。只需打包时运行 `npm run build`。
+准备 Node.js 22.21 或更新版本。在仓库根目录先执行 `npm ci`，再执行 `npm test`。不需要登录 ChatGPT、访问生产数据库或配置 API 密钥。只需打包时运行 `npm run build`。
 
 构建脚本将 HTML、样式、脚本和图标内联到 `dist/server/index.js`。没有部署配置时，构建使用保留的 `.invalid` 示例域名，不生成部署清单。测试通过 Node 内置 SQLite 在内存中运行迁移，并模拟 ChatGPT 的请求与回调。直接打开 HTML 模板或访问 Worker 根路径无法启动答题板。
 
@@ -41,7 +45,7 @@ writeinchat 让学生直接在 ChatGPT 原对话里手写解题，交卷时不�
 1. 在自己的 Site 中启用 MCP，保留 `DB` 数据库绑定。记录 Site 的项目 ID 和 HTTPS 源站地址。
 2. 将 [hosting.example.json](../.openai/hosting.example.json) 复制为 `.openai/hosting.json`，把 `YOUR_SITE_PROJECT_ID` 替换成自己的项目 ID。
 3. 创建 `.openai/board-origin.txt`，写入一行源站地址，例如 `https://your-site.example.com`。请换成你的真实地址，不带路径、末尾斜线或 `/mcp`。GitHub 源码仓库会忽略这两个文件。请把它们保留在你自己的 Site 构建环境中，并按托管要求在私有部署项目中保存部署清单。
-4. 运行 `npm test`，检查生成的 `dist/.openai/hosting.json`。通过 Site 的发布流程部署 Worker，并使用 [drizzle](../drizzle) 中按编号排列的迁移初始化数据库。已有数据库只应用尚未执行的迁移。
+4. 运行 `npm ci` 和 `npm test`，检查生成的 `dist/.openai/hosting.json`。通过 Site 的发布流程部署 Worker，并使用 [drizzle](../drizzle) 中按编号排列的迁移初始化数据库。已有数据库只应用尚未执行的迁移。
 5. 在 ChatGPT 中连接这个 Site 的 `/mcp` 服务，选择插件并发送「打开答题板」。用示例题验证交卷后能在原对话收到点评。若只想检查服务是否运行，`GET /health` 会返回 `{"ok":true}`。
 
 **身份验证** 依赖受信任的托管层验证用户并写入 `oai-authenticated-user-id`。不要直接把接受客户端自填身份头的 Worker 暴露到公网。部署到其他平台时，需自行实现可信认证、数据库绑定与宿主消息桥接。

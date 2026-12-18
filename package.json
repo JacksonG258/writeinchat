@@ -19,5 +19,8 @@
   "bugs": {
     "url": "https://github.com/JacksonG258/writeinchat/issues"
   },
-  "homepage": "https://github.com/JacksonG258/writeinchat#readme"
+  "homepage": "https://github.com/JacksonG258/writeinchat#readme",
+  "dependencies": {
+    "katex": "0.16.47"
+  }
 }
