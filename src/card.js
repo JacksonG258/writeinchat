@@ -49,9 +49,19 @@ function bindCard({page, total, questions, card_key}) {
     for (const el of document.querySelectorAll('article button, article input')) el.disabled = true;
   }
 
+  let visibilityTracked = false;
   function show(strokes) {
     byId('pages').replaceChildren();
     board = createPage(questions[0], page - 1, strokes);
+    if (!visibilityTracked && Number(document.documentElement.dataset.slot) === page && window.IntersectionObserver) {
+      visibilityTracked = true;
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        void tool('card_visible',ref).catch(() => {});
+      });
+      observer.observe(byId('pages').querySelector('canvas'));
+    }
   }
 
   function cache() {

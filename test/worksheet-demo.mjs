@@ -7,7 +7,8 @@ const demo = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>writeinchat · 独立题卡</title>
 <style>
-body { max-width:700px; margin:20px auto; padding:0 12px; font:15px system-ui; color-scheme:light dark; background:Canvas; color:CanvasText }
+body { max-width:1550px; margin:20px auto; padding:0 12px; font:15px system-ui; color-scheme:light dark; background:Canvas; color:CanvasText }
+#cards {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}
 iframe { display:block; border:0; width:100%; height:600px; margin:20px 0 }
 img { max-width:100% }
 button { padding:8px 14px; cursor:pointer }
@@ -27,11 +28,12 @@ let enabled = false, submitted = false;
 function add(index) {
   const frame = document.createElement('iframe');
   frame.title = '第 ' + (index + 1) + ' 题';
-  frame.srcdoc = source;
+  frame.srcdoc = source.replace('<html lang="zh-CN">','<html lang="zh-CN" data-slot="'+(index+1)+'">');
   document.querySelector('#cards').append(frame);
   frames.set(frame.contentWindow, {index,frame});
 }
 function handle(name,args,index) {
+  if (name === 'card_visible') return {ok:true};
   if (submitted) return {submitted,duplicate:true};
   const draft = drafts[index];
   if (name === 'enable_card_sync') return {enabled:enabled=true};

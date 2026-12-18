@@ -1,36 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { DatabaseSync } from 'node:sqlite';
+import { localWorker } from './local-worker.mjs';
 import test from 'node:test';
 import worker from '../dist/server/index.js';
 
 test('desktop question reaches iPad, and one submission reaches only its original conversation', async (t) => {
-  const sqlite = new DatabaseSync(':memory:');
-  t.after(() => sqlite.close());
-  sqlite.exec(await readFile('drizzle/0000_practice.sql', 'utf8'));
-  sqlite.exec(await readFile('drizzle/0001_board_diagnostics.sql', 'utf8'));
-  sqlite.exec(await readFile('drizzle/0002_review_sheets.sql', 'utf8'));
-  sqlite.exec(await readFile('drizzle/0003_review_receipts.sql', 'utf8'));
-  sqlite.exec(await readFile('drizzle/0004_review_text.sql', 'utf8'));
-  sqlite.exec(await readFile('drizzle/0005_practice_chat.sql', 'utf8'));
-  sqlite.exec(await readFile('drizzle/0006_worksheets.sql', 'utf8'));
-  sqlite.exec(await readFile('drizzle/0007_question_cards.sql', 'utf8'));
-  const DB = { async batch(statements) {
-    sqlite.exec('BEGIN');
-    try {
-      const results = [];
-      for (const statement of statements) results.push(await statement.run());
-      sqlite.exec('COMMIT');
-      return results;
-    } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
-  }, prepare: (query) => ({ bind: (...values) => ({
-    all: async () => ({ results: sqlite.prepare(query).all(...values) }),
-    first: async () => sqlite.prepare(query).get(...values) ?? null,
-    run: async () => ({ meta: sqlite.prepare(query).run(...values) }),
-  }) }) };
-  const background = [];
-  const ctx = { waitUntil: (promise) => background.push(promise) };
+  const {sqlite, DB, ctx, background} = await localWorker(t);
   const callbacks = [];
   const secret = `whsec_${Buffer.alloc(32, 17).toString('base64')}`;
   const callback = 'https://chatgpt.com/mcp-events/desktop-original-chat';
@@ -263,6 +238,32 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(soloLaunch.opened_at, undefined);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
   const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW9sAAAAASUVORK5CYII=';
+  await t.test('three distinct render tools serve three independent resources in one worksheet', async () => {
+    const questions = ['解方程 2x + 5 = 13','解方程 3(x − 2) = 15','解方程 5x − 4 = 2x + 11'];
+    const run = (name,args) => inThread(name,args,'slots');
+    assert.ok((await run('prepare_three_cards',{questions:questions.slice(1)})).isError);
+    const {exercise_id,render_tools} = (await run('prepare_three_cards',{questions})).structuredContent;
+    assert.deepEqual(render_tools,['render_question_1','render_question_2','render_question_3']);
+    const uris = new Set();
+    for (const [i,name] of render_tools.entries()) {
+      const page = i+1;
+      const {_meta} = registered.tools.find(t => t.name === name);
+      for (const uri of [_meta.ui.resourceUri,_meta['openai/outputTemplate']]) {
+        uris.add(uri);
+        const html = (await rpc('resources/read',{uri})).result.contents[0].text;
+        assert.ok(html.includes('data-slot="'+page+'"'));
+        assert.match(html,/<canvas/);
+      }
+      assert.ok((await inThread(name,{exercise_id},'elsewhere')).isError);
+      const card = (await run(name,{exercise_id})).structuredContent;
+      assert.deepEqual(card.questions,[questions[i]]);
+      assert.equal(card.page,page);
+      const ref = {exercise_id,page,card_key:card.card_key};
+      assert.equal((await call('card_visible',ref)).structuredContent.ok,true);
+      assert.ok((await call('card_visible',ref,'other')).isError);
+    }
+    assert.equal(uris.size,6);
+  });
   await t.test('separate card calls share only the intended worksheet and commit one reviewed batch', async () => {
     const run = (name, args) => inThread(name,args,'group');
     const questions = ['one','two','three'];

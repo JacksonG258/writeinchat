@@ -1,0 +1,97 @@
+// Run after npm run build with Playwright installed. The parent simulates only
+// the host UI bridge. Tool requests and resources use the built worker + SQLite.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { localWorker } from './local-worker.mjs';
+import worker from '../dist/server/index.js';
+const {chromium} = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
+
+test('three MCP resources remain independently writable through submission',async t => {
+  const {DB,ctx,sqlite} = await localWorker(t);
+  async function rpc(method,params={}) {
+    const r = await worker.fetch(new Request('https://example.org/mcp',{
+      method:'POST',headers:{'content-type':'application/json','oai-authenticated-user-id':'test-user'},
+      body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})
+    }),{DB},ctx);
+    const {result,error} = await r.json();
+    assert.ifError(error);
+    return result;
+  }
+  const invoke = (name,args) => rpc('tools/call',{name,arguments:args,_meta:{'openai/session':'test-thread'}});
+  const {tools} = await rpc('tools/list');
+  const questions = ['解方程 2x + 5 = 13','解方程 3(x − 2) = 15','解方程 5x − 4 = 2x + 11'];
+  const {exercise_id,render_tools} = (await invoke('prepare_three_cards',{questions})).structuredContent;
+  const cards = [];
+  for (const name of render_tools) {
+    const uri = tools.find(tool=>tool.name===name)._meta.ui.resourceUri;
+    const result = await invoke(name,{exercise_id});
+    const html = (await rpc('resources/read',{uri})).contents[0].text;
+    cards.push({html,result});
+  }
+  const browser = await chromium.launch();
+  t.after(()=>browser.close());
+  const p = await browser.newPage({viewport:{width:1536,height:610}});
+  p.setDefaultTimeout(10000);
+  p.on('pageerror',e=>console.error(e.message));
+  await p.exposeFunction('callWorker',params=>rpc('tools/call',params));
+  await p.setContent(`<meta charset="utf-8"><style>
+    body{margin:32px;background:#f2f1ed;color:#302924;font:16px system-ui}
+    header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:24px}
+    b{font-size:25px}main{display:flex;gap:16px}iframe{border:none;width:100%;height:476px}
+    </style><header><b>writeinchat　独立手写题卡</b>本地 MCP 测试 · 三个 iframe · 共用一份试卷</header><main></main>`);
+  await p.evaluate(cards=>{
+    const frames = new Map();
+    window.onmessage = async e=>{
+      if(!frames.has(e.source)) return;
+      const {id,method,params}=e.data;
+      const send = obj=>e.source.postMessage({jsonrpc:'2.0',...obj},'*');
+      if(method==='ui/notifications/initialized')
+        send({method:'ui/notifications/tool-result',params:frames.get(e.source)});
+      if(id) send({id,result:method==='tools/call'?await window.callWorker(params):{}});
+    };
+    for(const card of cards){
+      const frame=document.createElement('iframe');
+      frame.srcdoc=card.html;
+      document.querySelector('main').append(frame);
+      frames.set(frame.contentWindow,card.result);
+    }
+  },cards);
+  const frame=i=>p.frameLocator('iframe').nth(i);
+  await frame(0).getByText('开启整组同步').click();
+  const lines = [
+    [[0,0],[35,48]],[[35,0],[0,48]],[[58,15],[95,15]],[[58,32],[95,32]]
+  ];
+  const digits=[[[[143,54],[143,-8],[109,32],[159,32]]],
+    [[[108,0],[155,0],[124,55]]],
+    [[[155,0],[115,0],[111,23],[133,18],[149,22],[157,34],[152,48],[137,55],[111,52]]]];
+  for(let i=0;i<3;i++){
+    const f=frame(i);
+    await f.getByText(/用触控笔|已作答|已同步/).first().waitFor();
+    const box=await f.locator('canvas').boundingBox();
+    for(const stroke of [...lines,...digits[i]]){
+      for(const [j,[x,y]] of stroke.entries()){
+        await p.mouse.move(box.x+135+x,box.y+88+y,{steps:j?6:1});
+        if(!j) await p.mouse.down();
+      }
+      await p.mouse.up();
+    }
+  }
+  await frame(2).getByText(/已作答 3/).waitFor();
+  const pixels=()=>p.frames().slice(1).map(f=>f.evaluate(()=>document.querySelector('canvas').toDataURL()));
+  const before=await Promise.all(pixels());
+  assert.equal(new Set(before).size,3);
+  await frame(1).locator('.undo').click();
+  const after=await Promise.all(pixels());
+  assert.deepEqual(after.map((s,i)=>s===before[i]),[true,false,true]);
+  await frame(1).locator('.redo').click();
+  assert.deepEqual(await Promise.all(pixels()),before);
+  await frame(1).getByText(/已同步/).first().waitFor();
+  await frame(2).getByText(/已作答 3/).waitFor();
+  await p.mouse.move(0,0);
+  await p.screenshot({path:'dist/three-frames.png'});
+  assert.equal(sqlite.prepare("SELECT COUNT(*) n FROM board_diagnostics WHERE stage LIKE 'slot_visible_%'").get().n,3);
+  await frame(2).getByText('统一交卷').click();
+  await frame(2).getByText('确认交卷').click();
+  await frame(2).getByText(/已交卷/).first().waitFor();
+  assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM answer_sheets').get().n,1);
+});

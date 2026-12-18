@@ -8,6 +8,15 @@ const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
 const cardResources = new Set([cardUri, cardLegacy,
   'ui://widget/question-card-v2.html', 'ui://widget/question-card-v2-legacy.html']);
+// Three static resources let hosts distinguish render tools even with template caching.
+const slots = [1,2,3].map(page => {
+  const base = 'ui://widget/independent-v1-' + page;
+  const resourceUri = base + '.html', legacy = base + '-legacy.html';
+  cardResources.add(resourceUri);
+  cardResources.add(legacy);
+  return {page, name:'render_question_' + page,
+    widget:{ui:{resourceUri}, 'openai/outputTemplate':legacy}};
+});
 const questionCards = new Set([...cardResources, worksheetUri, worksheetLegacy, questionUri, questionLegacy,
   'ui://widget/ink-question-v22-sync3.html', 'ui://widget/ink-question-v22-sync3-legacy.html',
   'ui://widget/ink-question-v22-sync2.html', 'ui://widget/ink-question-v22-sync2-legacy.html']);
@@ -188,8 +197,25 @@ const cardTools = [
 const tools = [
   ...cardTools,
   {
+    name:'prepare_three_cards', title:'准备三张独立题卡',
+    description:'For three independent questions, prepare once without opening UI. Then call render_question_1, render_question_2 and render_question_3 in order with the same exercise_id.',
+    inputSchema:objectSchema({questions:{type:'array',minItems:3,maxItems:3,items:{type:'string',maxLength:4000}}}),
+    annotations:appAction,
+  },
+  ...slots.map(({name,page,widget}) => ({
+    name, title:'独立手写卡 · 第 ' + page + ' 题',
+    description:'Show question ' + page + ' of the three-card worksheet prepared by prepare_three_cards. Keep IDs private.',
+    inputSchema:objectSchema({exercise_id:idSchema}),
+    annotations:{readOnlyHint:true,openWorldHint:false}, _meta:widget,
+  })),
+  {
+    name:'card_visible', title:'记录题卡首次可见',
+    description:'Count first visibility of an independent test canvas without recording content.',
+    inputSchema:cardSchema(cardRef), annotations:appAction, _meta:widgetTool,
+  },
+  {
     name: 'create_worksheet', title: '插入手写练习',
-    description: 'For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send all questions once. This renders ONLY question 1. Immediately call open_question_card separately for EACH subsequent page 2 through N in order using the returned exercise_id. Never stop at page 1 or replace cards with text. The last card submits the set. Do not open a separate launcher. For a previous exercise use reopen_worksheet.',
+    description: 'For exactly three questions prefer prepare_three_cards. For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send all questions once. This renders ONLY question 1. Immediately call open_question_card separately for EACH subsequent page 2 through N in order using the returned exercise_id. Never stop at page 1 or replace cards with text. The last card submits the set. Do not open a separate launcher. For a previous exercise use reopen_worksheet.',
     inputSchema: objectSchema({ questions: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', maxLength: 4000 } } }),
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, _meta: cardWidget,
   },
@@ -860,6 +886,18 @@ async function callTool(db, owner, name, args, ctx, meta) {
   }
   if (name === 'submit_sheet') return submitSheet(db, owner, args, ctx);
   if (name === 'submit_answer') return submit(db, owner, args, ctx);
+  const slot = slots.find(t => t.name === name);
+  if (slot) {
+    const result = await cardAction(db,owner,'open_question_card',{exercise_id:args.exercise_id,page:slot.page},meta);
+    if (!result.isError) recordStage(db,ctx,'slot_render_' + slot.page);
+    return result;
+  }
+  if (name === 'card_visible') {
+    const row = await findWorksheet(db,owner,args.exercise_id,meta,args);
+    if (!row?.card_batch || !slots.some(t => t.page === args.page)) return cardError('题卡无效');
+    recordStage(db,ctx,'slot_visible_' + args.page);
+    return dataContent({ok:true});
+  }
   if (cardTools.some(t => t.name === name)) return cardAction(db, owner, name, args, meta);
   if (name === 'submit_worksheet') return submitWorksheet(db, owner, args, meta);
   if (name === 'reopen_worksheet') {
@@ -867,8 +905,9 @@ async function callTool(db, owner, name, args, ctx, meta) {
     if (!e) return { ...toolContent('找不到这条对话中的练习。'), isError: true };
     return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined, e.card_batch);
   }
-  if (name === 'create_worksheet') {
+  if (name === 'create_worksheet' || name === 'prepare_three_cards') {
     const q = args.questions;
+    if (name === 'prepare_three_cards' && q?.length !== 3) return cardError('请输入三道题。');
     if (!Array.isArray(q) || !q.length || q.length > 10 ||
         q.some(x => typeof x !== 'string' || x.length > 4000 || (q.length > 1 && !x.trim()))) {
       return { ...toolContent('请提供 1 至 10 道题目。'), isError: true };
@@ -882,6 +921,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
         id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch),
       ...(batch ? q.map((_,i) => sql(db,'INSERT INTO card_drafts (exercise_id,page) VALUES (?,?)',id,i+1)) : []),
     ]);
+    if (name === 'prepare_three_cards') return dataContent({exercise_id:id, render_tools:slots.map(t => t.name)});
     return worksheetResult(session, id, q, 'solo', batch ? 1 : undefined, batch);
   }
   if (name === 'begin_practice') {
@@ -992,6 +1032,12 @@ async function dispatch(env, owner, method, params, ctx) {
       const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri) || soloFullResources.has(params.uri);
+      const slot = slots.find(t => [t.widget.ui.resourceUri,t.widget['openai/outputTemplate']].includes(params.uri));
+      if (slot) {
+        recordStage(env.DB,ctx,'slot_resource_' + slot.page);
+        const text = cardHtml.replace('<html lang="zh-CN">','<html lang="zh-CN" data-slot="' + slot.page + '">');
+        return {contents:[{...resource,text}],...privateCache};
+      }
       const text = cardResources.has(params.uri) ? cardHtml : [worksheetUri, worksheetLegacy].includes(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
         .replace('data-launch="false"', 'data-launch="' + launchers.has(params.uri) + '"')
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
