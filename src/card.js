@@ -9,10 +9,12 @@ function bindCard({page, total, questions, card_key}) {
   document.body.classList.add('separate');
   progress.textContent = '第 ' + page + ' / ' + total + ' 题';
   saving = true;
+  let visible, observer, reported = false, syncing = false, queued = false, generation = 0;
+  const foreground = () => !suspended && !document.hidden && (fullscreen || visible !== false);
   const query = restore => tool('card_status', {...ref, restore});
 
   function refresh() {
-    if (closed) return;
+    if (closed || disposed) return;
     board?.update();
     submit.hidden = false;
     submit.disabled = busy || penDown || uploading;
@@ -37,6 +39,7 @@ function bindCard({page, total, questions, card_key}) {
 
   function finish() {
     closed = saving = true;
+    observer?.disconnect();
     clearTimeout(timer);
     clearTimeout(polling);
     if (!dirty) try { localStorage.removeItem(key); } catch {}
@@ -46,19 +49,9 @@ function bindCard({page, total, questions, card_key}) {
     for (const el of document.querySelectorAll('article button, article input')) el.disabled = true;
   }
 
-  let visibilityTracked = false;
   function show(strokes) {
-    if (board) return board.restore(strokes);
-    board = createPage(questions[0], page - 1, strokes);
-    if (!visibilityTracked && Number(document.documentElement.dataset.slot) === page && window.IntersectionObserver) {
-      visibilityTracked = true;
-      const observer = new IntersectionObserver(entries => {
-        if (!entries.some(entry => entry.isIntersecting)) return;
-        observer.disconnect();
-        void tool('card_visible',ref).catch(() => {});
-      });
-      observer.observe(byId('pages').querySelector('canvas'));
-    }
+    if (board) board.restore(strokes);
+    else board = createPage(questions[0], page - 1, strokes);
   }
 
   function cache() {
@@ -66,13 +59,15 @@ function bindCard({page, total, questions, card_key}) {
   }
 
   async function flush() {
-    if (!dirty || uploading || closed || penDown) return;
+    if (!dirty || uploading || closed || disposed || penDown) return;
+    clearTimeout(timer);
     uploading = true;
     failure = '';
     const strokes = JSON.stringify(board.strokes);
     try {
       const result = await tool('save_card_draft', {...ref, revision, strokes,
         answered:board.answered(), ...board.export()});
+      if (disposed) return;
       if (result.submitted) return finish();
       revision = result.revision;
       dirty = penDown || strokes !== JSON.stringify(board.strokes);
@@ -82,11 +77,17 @@ function bindCard({page, total, questions, card_key}) {
     finally {
       uploading = false;
       refresh();
-      if (dirty && !failure && !closed && !penDown) timer = setTimeout(flush, 250);
+      if (!disposed && !closed && dirty && !failure && !penDown) {
+        clearTimeout(timer);
+        timer = setTimeout(flush, 250);
+      }
+      schedule();
     }
   }
 
-  cardSync = { refresh, changed() {
+  cardSync = { refresh, visibility, dispose, endInput: () => board?.endInput(), changed() {
+    generation++;
+    clearTimeout(polling);
     selection = null;
     dirty = true;
     failure = '';
@@ -96,35 +97,79 @@ function bindCard({page, total, questions, card_key}) {
     timer = setTimeout(flush, 450);
   } };
 
+  function schedule() {
+    clearTimeout(polling);
+    if (closed || disposed || syncing || busy || dirty || !foreground()) return;
+    const delay = visible === undefined && !fullscreen && board ? 30000 : !status || last ? 3500 : 12000;
+    polling = setTimeout(sync, delay);
+  }
+
+  // One in-flight read. An intervening edit or hide invalidates that result.
   async function sync() {
     clearTimeout(polling);
-    if (closed) return;
+    if (closed || disposed || suspended || busy || dirty || (board && !foreground())) return;
+    if (syncing) { queued = true; return; }
+    if (penDown) return schedule();
+    syncing = true;
+    const epoch = generation;
+    const stale = () => epoch !== generation || closed || disposed || busy || dirty || penDown;
     try {
-      if (busy || dirty || penDown || document.hidden || selection) return;
-      const next = await query(!board);
-      if (closed || busy || dirty || penDown || selection) return;
+      let next = await query(!board);
+      if (stale()) return;
+      if (!next.submitted && board && next.revisions[page-1] !== revision) {
+        next = await query(true);
+        if (stale()) return;
+      }
       if (next.submitted) return finish();
-      if (!board || next.revisions[page-1] !== revision) {
-        const restored = next.strokes !== undefined ? next : await query(true);
-        if (closed || busy || dirty || penDown || selection) return;
-        if (restored.submitted) return finish();
-        status = restored;
-        revision = status.revisions[page-1];
-        let local;
-        try { local = JSON.parse(localStorage.getItem(key)); } catch {}
-        show(JSON.parse(status.strokes));
-        if (local && local.revision === revision) {
-          show(local.strokes);
-          cardSync.changed();
-        }
-      } else status = next;
-      saving = false;
+      if (selection && next.revisions.some((v,i) => v !== selection.revisions[i])) selection = null;
+      status = next;
       failure = '';
-    } catch (error) { failure = error.message; }
+      if (!board || next.revisions[page-1] !== revision) {
+        const initial = !board;
+        revision = next.revisions[page-1];
+        let local;
+        if (initial) try { local = JSON.parse(localStorage.getItem(key)); } catch {}
+        show(JSON.parse(next.strokes));
+        if (local && Array.isArray(local.strokes)) {
+          show(local.strokes);
+          if (local.revision === revision) cardSync.changed();
+          else {
+            // Never rebase unsent ink onto a different server revision.
+            revision = local.revision;
+            dirty = true;
+            failure = '本机草稿与服务器版本冲突，已保留本机笔迹。';
+          }
+        }
+      }
+      saving = false;
+    } catch (error) { if (!stale()) failure = error.message; }
     finally {
+      syncing = false;
       refresh();
-      if (!closed) polling = setTimeout(sync, !status || last ? 3500 : 12000);
+      if (queued) { queued = false; void sync(); }
+      else schedule();
     }
+  }
+
+  function visibility() {
+    if (closed || disposed) return;
+    if (!foreground()) {
+      clearTimeout(polling);
+      queued = false;
+      // Allow the initial restore to build the layout, even below the fold.
+      if (board) generation++;
+      if (document.hidden || suspended) void flush();
+      return;
+    }
+    if (dirty) void flush();
+    else if (board || !syncing) void sync();
+  }
+
+  function dispose() {
+    observer?.disconnect();
+    clearTimeout(timer);
+    clearTimeout(polling);
+    board?.dispose();
   }
 
   cancel.onclick = () => { selection = null; refresh(); void sync(); };
@@ -132,6 +177,8 @@ function bindCard({page, total, questions, card_key}) {
     if (closed || busy || penDown || uploading) return;
     if (!board) return sync();
     if (dirty) return flush();
+    generation++;
+    clearTimeout(polling);
     busy = saving = true;
     failure = '';
     refresh();
@@ -162,13 +209,27 @@ function bindCard({page, total, questions, card_key}) {
     finally {
       busy = false;
       saving = closed || !board;
+      schedule();
       refresh();
     }
   };
-  window.addEventListener('pagehide', () => void flush());
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void flush();
-    else void sync();
-  });
+  if (window.IntersectionObserver) {
+    observer = new IntersectionObserver(entries => {
+      if (closed || disposed || !entries.length) return;
+      const entry = entries.at(-1);
+      const next = entry.isIntersecting;
+      if (next === visible) return;
+      const first = visible === undefined;
+      visible = next;
+      if (visible && !reported && Number(document.documentElement.dataset.slot) === page) {
+        reported = true;
+        void tool('card_visible',ref).catch(() => {});
+      }
+      if (first && visible && board) schedule();
+      else visibility();
+    });
+    observer.observe(document.querySelector('main'));
+  }
+  window.addEventListener('online', visibility, {signal:life.signal});
   void sync();
 }

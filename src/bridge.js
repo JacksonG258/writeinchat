@@ -1,4 +1,16 @@
 'use strict';
+const life = new AbortController();
+function onWindow(type, handler) {
+  window.addEventListener(type, handler, {signal:life.signal});
+}
+function disconnectBridge() {
+  life.abort();
+  for (const request of pending.values()) {
+    clearTimeout(request.timeout);
+    request.reject(new Error('页面已关闭。'));
+  }
+  pending.clear();
+}
 const pending = new Map();
 let nextRequest = 0;
 let hostOrigin = '*';
@@ -14,6 +26,7 @@ function notify(method, params) {
 }
 
 function rpc(method, params, timeoutMs = 15_000) {
+  if (life.signal.aborted) return Promise.reject(new Error('页面已关闭。'));
   const id = ++nextRequest;
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -25,7 +38,7 @@ function rpc(method, params, timeoutMs = 15_000) {
   });
 }
 
-window.addEventListener('message', (message) => {
+onWindow('message', (message) => {
   const response = message.data;
   if (message.source !== window.parent || response?.jsonrpc !== '2.0') return;
   if (hostOrigin !== '*' && message.origin !== hostOrigin) return;

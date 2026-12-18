@@ -4,7 +4,8 @@ let exerciseId, draftKey, submissionId, pages = [], saving = false, confirming =
 let penDown = false;
 const submitLabel = () => pages.length > 1 ? '统一交卷' : '交卷';
 
-let cardSync;
+let cardSync, splitTimer, connectTimer;
+let disposed = false, suspended = false, receiver = false, checking = false, connecting = false;
 /* CARD_JS */
 
 function persist() {
@@ -121,7 +122,13 @@ function createPage(question, index, strokes) {
     update();
   }
   measureTray();
-  return { get strokes() { return strokes; }, restore, update, answered: () => hasInk, export: imageForSubmission };
+  function dispose() {
+    haltPan();
+    cancelAnimationFrame(liftFrame);
+    trayObserver?.disconnect();
+    observer.disconnect();
+  }
+  return { dispose, endInput: () => { if (active) finishStroke(); }, get strokes() { return strokes; }, restore, update, answered: () => hasInk, export: imageForSubmission };
 }
 
 cancel.onclick = () => { confirming = false; message.textContent = ''; refresh(); };
@@ -172,8 +179,10 @@ function applyHostContext(context) {
   if (context?.platform === 'mobile') mobile = true;
   const mode = context?.displayMode;
   if (mode === 'inline' || mode === 'fullscreen') {
+    const changed = fullscreen !== (mode === 'fullscreen');
     fullscreen = mode === 'fullscreen';
     document.documentElement.classList.toggle('fullscreen', fullscreen);
+    if (changed) cardSync?.visibility();
     expand.title = fullscreen ? '退出全屏' : '全屏';
     expand.setAttribute('aria-label', expand.title);
     displayError.textContent = '';
@@ -217,6 +226,7 @@ function bindFromToolResult(result) {
   boundSession = data.bound_session;
   exerciseId = data.exercise_id;
   if (data.page && typeof bindCard === 'function') {
+    clearTimeout(connectTimer);
     bindCard(data);
     return;
   }
@@ -228,21 +238,32 @@ function bindFromToolResult(result) {
   pages = data.questions.map((q, i) => createPage(q, i, draft?.strokes?.[i] || []));
   message.textContent = draft ? '已恢复本机草稿' : '用触控笔或鼠标书写';
   refresh();
-  if (!mobile && (data.mode === 'split' || data.mode == null)) void watchSplit();
+  receiver = !mobile && (data.mode === 'split' || data.mode == null);
+  if (receiver) void watchSplit();
 }
 
+// Split receivers must keep listening outside the viewport while the chat is active.
 async function watchSplit() {
+  clearTimeout(splitTimer);
+  if (!receiver || disposed || suspended || document.hidden || checking) return;
+  checking = true;
   try {
-    if (document.hidden) return setTimeout(watchSplit, 6000);
     const board = await tool('board_status', { session_id: boundSession, exercise_id: exerciseId, receiver: true });
-    if (board.session?.mode === 'solo') return;
+    if (disposed || suspended) return;
+    if (board.session?.mode === 'solo') { receiver = false; return; }
     if (board.review?.text) renderProblem(byId('analysis'),board.review.text);
     await desktopReview(board, exerciseId, message);
   } catch { /* A later poll can recover a lost connection. */ }
-  setTimeout(watchSplit, 3000);
+  finally {
+    checking = false;
+    if (receiver && !disposed && !suspended && !document.hidden) splitTimer = setTimeout(watchSplit, 3000);
+  }
 }
 
 async function connectWorksheet() {
+  clearTimeout(connectTimer);
+  if (connecting || disposed || suspended || exerciseId) return;
+  connecting = true;
   try {
     const bridge = await rpc('ui/initialize', { protocolVersion: '2026-01-26',
       appInfo: { name: 'writeinchat', version: '1.0.0' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }, 4500);
@@ -250,17 +271,47 @@ async function connectWorksheet() {
     applyHostContext(bridge?.hostContext);
     canSend = supportsMessages(bridge);
   } catch {
-    if (!window.openai?.callTool) return setTimeout(connectWorksheet, 3000);
+    if (disposed) return;
+    if (!window.openai?.callTool) {
+      if (!suspended && !exerciseId) connectTimer = setTimeout(connectWorksheet, 3000);
+      return;
+    }
     legacyBridge = true;
     applyHostContext(window.openai);
-  }
+  } finally { connecting = false; }
   bindFromToolResult(window.openai?.toolOutput);
 }
-window.addEventListener('openai:set_globals', e => {
+onWindow('openai:set_globals', e => {
   applyHostContext(e.detail?.globals);
   bindFromToolResult(e.detail?.globals?.toolOutput);
 });
-new ResizeObserver(() => !fullscreen && notify('ui/notifications/size-changed', {
+const sizeObserver = new ResizeObserver(() => !fullscreen && notify('ui/notifications/size-changed', {
   height: Math.ceil(document.querySelector('main').getBoundingClientRect().height),
-})).observe(document.querySelector('main'));
+}));
+sizeObserver.observe(document.querySelector('main'));
+function pageVisibility() {
+  cardSync?.visibility();
+  if (receiver) void watchSplit();
+}
+document.addEventListener('visibilitychange', pageVisibility, {signal:life.signal});
+onWindow('pagehide', event => {
+  suspended = true;
+  clearTimeout(connectTimer);
+  clearTimeout(splitTimer);
+  for (const page of pages) page.endInput();
+  cardSync?.endInput();
+  cardSync?.visibility();
+  if (event.persisted) return;
+  disposed = true;
+  sizeObserver.disconnect();
+  for (const page of pages) page.dispose();
+  cardSync?.dispose();
+  disconnectBridge();
+});
+onWindow('pageshow', () => {
+  if (!suspended) return;
+  suspended = false;
+  pageVisibility();
+  if (window.parent !== window && !exerciseId) void connectWorksheet();
+});
 if (window.parent !== window) void connectWorksheet();
