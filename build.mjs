@@ -70,6 +70,7 @@ export const worksheet = withBridge(sheetMarkup({
   title:'手写练习', cancel:'继续作答', submit:'交卷', loading:'正在加载练习…', area:'答题区',
 })).replace('/* CONTROLLER_JS */', () => worksheetJs);
 // Blank paper needs neither a math bundle nor the grading bridge.
+const paperNav = await readFile('src/freehand-nav.html','utf8');
 const freehandJs = (await Promise.all(['src/freehand-store.js','src/freehand.js']
   .map(path => readFile(path,'utf8')))).join('\n');
 export const freehand = sheetMarkup({
@@ -77,6 +78,8 @@ export const freehand = sheetMarkup({
   submit:'<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-6.6 18-4.2-7.2L3 9.6 21 3ZM10.2 13.8 21 3"/></svg><span id="send-label">发送</span>',
 })
   .replace('<html lang="zh-CN">','<html lang="zh-CN" class="freehand">')
+  .replace('<span id="progress"></span>',()=>paperNav)
+  .replace(/(<p id="status"[^>]*>.*?<\/p>)/, '$1<button id="keep-copy" hidden>保存本机副本</button>')
   .replace('/* BRIDGE_JS */', () => transport)
   .replace('/* CONTROLLER_JS */', () => freehandJs);
 const cardJs = await readFile('src/card.js', 'utf8');

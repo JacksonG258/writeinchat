@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {freehand} from '../build.mjs';
+const engines=await import(process.env.PLAYWRIGHT_PATH||'playwright');
+for (const engine of ['chromium','webkit']) test(engine+' independent sheets, editing sent strokes and opt-in local copy',async t=>{
+  const b=await engines[engine].launch();
+  t.after(()=>b.close());
+  const p=await b.newPage({viewport:{width:840,height:920},hasTouch:true});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.setDefaultTimeout(7000);
+  await p.route('https://example.org/**',r=>r.fulfill({contentType:'text/html',body:'<style>body{margin:0}iframe{border:0;width:100%;height:900px}</style><iframe></iframe>'}));
+  await p.goto('https://example.org/');
+  await p.evaluate(({html,canvas_id})=>{
+    const frame=document.querySelector('iframe');
+    window.reopen=()=>frame.srcdoc=html;
+    window.calls=[];
+    window.onmessage=e=>{
+      if(e.source!==frame.contentWindow)return;
+      const {method,params,id}=e.data;
+      const send=data=>e.source.postMessage({jsonrpc:'2.0',...data},'*');
+      if(method==='ui/notifications/initialized')send({method:'ui/notifications/tool-result',params:{mode:'freehand',canvas_id,count:3}});
+      if(method==='ui/message'||method==='tools/call')calls.push({method,params});
+      if(id)send({id,result:{hostContext:{platform:'mobile'},mode:params?.mode}});
+    };
+    reopen();
+  },{html:freehand,canvas_id:crypto.randomUUID()});
+  const f=p.frameLocator('iframe'),click=id=>f.locator('#'+id).click();
+  const page=async n=>f.getByText(n+' / 3',{exact:true}).waitFor();
+  const stroke=async x=>f.locator('canvas').evaluate((el,x)=>{
+    const b=el.getBoundingClientRect();
+    for(const [type,y] of [['pointerdown',40],['pointermove',80],['pointerup',125]])
+      el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'pen',pointerId:1,clientX:x+b.x,clientY:y+b.y}));
+  },x);
+  await page(1);
+  await stroke(100);
+  await click('next-sheet');await page(2);
+  assert.ok(await f.locator('#submit').isDisabled());
+  await stroke(180);
+  await click('undo');
+  await click('prev-sheet');await page(1);
+  assert.ok(await f.locator('#submit').isEnabled());
+  await click('submit');
+  await f.locator('#edit-sheet').waitFor();
+  await click('next-sheet');await page(2);
+  assert.ok(await f.locator('#redo').isEnabled());
+  await click('redo');
+  await click('prev-sheet');await page(1);
+  await click('edit-sheet');
+  assert.ok(await f.locator('#undo').isEnabled());
+  await stroke(200);
+  await click('submit');
+  await click('keep-copy');
+  await f.getByText('已在此设备保留副本').waitFor();
+  assert.deepEqual(await p.evaluate(()=>calls.map(c=>c.method)),['ui/message','ui/message']);
+  assert.ok(await p.evaluate(()=>calls[0].params.content[0].data!==calls[1].params.content[0].data));
+  await p.evaluate(()=>reopen());
+  await f.getByText('已恢复本机副本').waitFor();
+  await click('keep-copy');
+  await f.getByText('已移除本机副本').waitFor();
+  await click('next-sheet');await page(2);
+  await f.getByText('已恢复本机草稿').waitFor();
+  await click('new-sheet');
+  await f.getByText('4 / 4').waitFor();
+  assert.equal(await f.locator('canvas').count(),1);
+  for(const width of [820,375,320]) {
+    await p.setViewportSize({width,height:850});
+    assert.ok(await f.locator('body').evaluate(el=>el.scrollWidth<=innerWidth));
+  }
+  await p.evaluate(()=>reopen());
+  await f.getByText('1 / 4').waitFor();
+  assert.ok(await f.locator('#submit').isDisabled());
+  assert.deepEqual(errors,[]);
+});

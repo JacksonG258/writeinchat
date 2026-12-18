@@ -1,5 +1,6 @@
-const canvasUri = 'ui://widget/freehand-v1.html';
-const canvasLegacy = 'ui://widget/freehand-v1-legacy.html';
+const canvasUri = 'ui://widget/freehand-v2.html';
+const canvasLegacy = 'ui://widget/freehand-v2-legacy.html';
+const oldCanvases = ['ui://widget/freehand-v1.html','ui://widget/freehand-v1-legacy.html'];
 const cardUri = 'ui://widget/question-card-v8.html';
 const cardLegacy = 'ui://widget/question-card-v8-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
@@ -112,6 +113,8 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const resources = [
+  ...oldCanvases.map((uri,i)=>({...boardResource,uri,name:'自由书写',
+    ...(i?{mimeType:'text/html+skybridge'}:{})})),
   { ...boardResource, uri: canvasUri, name: '自由书写' },
   { ...boardResource, uri: canvasLegacy, name: '自由书写', mimeType: 'text/html+skybridge' },
   ...[...prior, ...soloResources, ...oldSidebar, launchUri, launchLegacy, startUri, startLegacy, 'ui://widget/ink-practice-thread-board-v23.html',
@@ -220,6 +223,13 @@ const tools = [
     inputSchema: objectSchema(),
     annotations: { readOnlyHint:true, openWorldHint:false },
     _meta: { ui:{resourceUri:canvasUri}, 'openai/outputTemplate':canvasLegacy },
+  },
+  {
+    name:'insert_canvases', title:'插入多页白纸',
+    description:'For 2 to 10 blank sheets for handwriting, sketching or replies, call once with count. One notebook contains independently editable pages. Send the current page only. For a single page use insert_canvas. No practice or grading.',
+    inputSchema:objectSchema({count:{type:'integer',minimum:2,maximum:10}}),
+    annotations:{readOnlyHint:true,openWorldHint:false},
+    _meta:{ui:{resourceUri:canvasUri},'openai/outputTemplate':canvasLegacy},
   },
   ...cardTools,
   {
@@ -835,6 +845,12 @@ async function cardAction(db, owner, name, args, meta) {
 }
 
 async function callTool(db, owner, name, args, ctx, meta) {
+  if (name === 'insert_canvases') {
+    if (Object.keys(args).length!==1 || !Number.isInteger(args.count) || args.count<2 || args.count>10)
+      throw new RpcError(-32602,'Expected 2 to 10 blank sheets');
+    return {...toolContent('已打开 '+args.count+' 张白纸。'),
+      structuredContent:{mode:'freehand',canvas_id:crypto.randomUUID(),count:args.count}};
+  }
   if (name === 'insert_canvas') {
     if (Object.keys(args).length) throw new RpcError(-32602, 'A blank canvas takes no arguments');
     // One random key per tool result, stable across iframe remounts. No practice or D1 writes.
@@ -1043,7 +1059,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.3.0' };
+const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.3.1' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -1063,7 +1079,7 @@ async function dispatch(env, owner, method, params, ctx) {
         recordStage(env.DB, ctx, 'unknown_resource');
         throw new RpcError(-32002, 'Resource not found');
       }
-      if (params.uri === canvasUri || params.uri === canvasLegacy) {
+      if (params.uri === canvasUri || params.uri === canvasLegacy || oldCanvases.includes(params.uri)) {
         return { contents:[{...resource, text:freehandHtml}], ...privateCache };
       }
       const comparisonMode = comparisonPages.get(params.uri);

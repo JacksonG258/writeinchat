@@ -28,6 +28,21 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
 .fullscreen #pages { flex:1; min-height:0; overflow:auto; }
 .fullscreen article:only-child, .fullscreen #workspace { height:100%; }
 .fullscreen #expand path { d:path("M9 3v6H3 M15 3v6h6 M3 15h6v6 M21 15h-6v6"); }
+#sheets {display:flex;align-items:center;color:var(--action);background:var(--page);border-radius:24px}
+#sheets button {padding:0;color:inherit;background:none;box-shadow:none}
+#sheets button:enabled:hover {background:var(--selection)}
+#sheet-number {font-size:.875rem;min-width:3.3em;text-align:center;color:var(--text);font-variant-numeric:tabular-nums}
+#edit-sheet {color:var(--action)}
+#keep-copy {color:var(--action);padding:0 .45rem;min-height:38px;box-shadow:none;background:none;font-size:.875rem}
+.freehand .feedback {justify-content:flex-start;gap:.6rem;flex-wrap:wrap}
+@media(max-width:36rem) {
+  .freehand h1 span {display:none}
+}
+@media(max-width:26rem) {
+  .freehand:has(#sheet-number:not([hidden])) h1 {display:none}
+  .freehand .bar-actions {gap:.25rem}
+  .freehand .bar:has(#sheet-number:not([hidden])) .bar-actions {width:100%;justify-content:space-between}
+}
 .freehand .paper { background-image:none; }
 .freehand .feedback:has(#status:empty) { display:none; }
 .freehand .bar:has(#submit[hidden]) #expand { margin-left:auto; }

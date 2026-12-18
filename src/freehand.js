@@ -4,20 +4,23 @@ let sent = false, observer, sleepTimer, visible = true, cached = false;
 function isBound() { return !!draftKey; }
 function labelPage() { return '自由书写画布'; }
 
-let draftStore, editNumber = 0;
+const sheets = [];
+let index=0, count=1, loading=false;
+function copyKey() { return sheetKey(index)+':saved'; }
+function action(id,fn) { byId(id).onclick=fn; }
+function sheetKey(i) { return draftKey + (i ? ':page:'+(i+1) : ''); }
+
 async function bindFromToolResult(result) {
   const data = result?.structuredContent ?? result;
   if (disposed || isBound() || data?.mode !== 'freehand' ||
       !/^[a-f0-9-]{36}$/i.test(data.canvas_id)) return;
   clearTimeout(connectTimer);
   draftKey = 'writeinchat:freehand:' + data.canvas_id;
-  draftStore = await openFreehandStore(draftKey);
-  if (disposed) { draftStore.close(); return; }
-  const {strokes} = draftStore;
-  cached = true;
-  pages = [createPage(null,0,strokes)];
-  message.textContent = strokes.length ? '已恢复本机草稿' : '';
-  refresh();
+  count = Number.isInteger(data.count) ? Math.max(1,Math.min(10,data.count)) : 1;
+  try {
+    const local=Number(localStorage.getItem(draftKey+':count'));
+    if (Number.isInteger(local) && local>count && local<=10) count=local;
+  } catch {}
   if (window.IntersectionObserver) {
     observer = new IntersectionObserver(entries => {
       if (!entries.length || disposed) return;
@@ -26,23 +29,115 @@ async function bindFromToolResult(result) {
     });
     observer.observe(document.querySelector('main'));
   }
-  pageVisibility();
+  await selectSheet(0);
 }
 
 function refresh() {
-  submit.disabled = saving || penDown || !pages[0]?.answered();
+  const locked = saving || penDown || loading;
+  submit.hidden = sent;
+  submit.disabled = locked || !pages[0]?.answered();
   byId('send-label').textContent = saving ? '发送中…' : '发送';
+  byId('sheets').hidden = false;
+  byId('edit-sheet').hidden = !sent;
+  byId('keep-copy').hidden = !sent;
+  byId('keep-copy').disabled = locked;
+  byId('keep-copy').textContent = sheets[index]?.kept ? '移除本机副本' : '保存本机副本';
+  byId('edit-sheet').disabled = locked;
+  for (const id of ['prev-sheet','next-sheet','sheet-number']) byId(id).hidden=count===1;
+  byId('sheet-number').textContent=(index+1)+' / '+count;
+  byId('prev-sheet').disabled=locked || index===0;
+  byId('next-sheet').disabled=locked || index+1===count;
+  byId('new-sheet').disabled=locked || count>=10;
   pages[0]?.update();
 }
 
+async function selectSheet(next,edit=false) {
+  if (loading || disposed || saving || penDown || next<0 || next>=count) return;
+  loading=true;
+  clearTimeout(sleepTimer);
+  sleepTimer=undefined;
+  pages[0]?.detach();
+  pages=[];
+  index=next;
+  let entry=sheets[index];
+  if (!entry) {
+    const store=await openFreehandStore(sheetKey(index));
+    if (disposed) {store.close();return;}
+    entry=sheets[index]={store,version:0,sent:false,cached:true};
+    if (!store.strokes.length) {
+      const copy=await openFreehandStore(copyKey());
+      copy.close();
+      if (disposed) return;
+      if (copy.strokes.length) {
+        for (const stroke of copy.strokes) store.strokes.push(stroke);
+        entry.sent=entry.kept=true;
+      }
+    }
+  }
+  if (edit && entry.sent) {
+    // Editing starts a new draft. The message already sent is immutable.
+    entry.page.dispose();
+    entry.page=null;
+    entry.sent=false;
+  }
+  sent=entry.sent;
+  cached=entry.cached;
+  if (entry.page) entry.page.attach();
+  else {
+    entry.page=createPage(null,index,entry.store.strokes);
+    if (sent) entry.page.preview();
+  }
+  pages=[entry.page];
+  loading=false;
+  notice.textContent=entry.warning || '';
+  message.textContent=sent ? '已发送到当前对话' : entry.store.strokes.length ? '已恢复本机草稿' : '';
+  if (sent && entry.kept) message.textContent='已恢复本机副本';
+  if (edit) changed();
+  else { refresh(); pageVisibility(); }
+}
+
+action('prev-sheet',()=>selectSheet(index-1));
+action('next-sheet',()=>selectSheet(index+1));
+action('new-sheet',()=>{
+  if (loading || disposed || saving || penDown || count>=10) return;
+  count++;
+  try { localStorage.setItem(draftKey+':count',String(count)); } catch {}
+  void selectSheet(count-1);
+});
+action('edit-sheet',()=>selectSheet(index,true));
+action('keep-copy',async()=>{
+  if (!sent || loading || disposed) return;
+  const entry=sheets[index];
+  loading=true;
+  refresh();
+  const copy=await openFreehandStore(copyKey());
+  try {
+    if (disposed) return;
+    const ok=entry.kept ? await copy.save([]) : await copy.save(entry.store.strokes);
+    if (ok) {
+      entry.kept=!entry.kept;
+      message.textContent=entry.kept ? '已在此设备保留副本' : '已移除本机副本';
+    }
+    notice.textContent=ok ? '' : '无法更新本机副本，请检查存储权限。';
+  } finally {
+    copy.close();
+    loading=false;
+    if (!disposed) refresh();
+  }
+});
+
 function changed() {
-  message.textContent = notice.textContent = '';
-  cached = false;
-  const edit = ++editNumber;
-  draftStore.save(pages[0].strokes).then(saved=>{
-    if (disposed || sent || edit !== editNumber) return;
+  const entry=sheets[index];
+  message.textContent = notice.textContent = entry.warning = '';
+  cached = entry.cached = false;
+  const edit = ++entry.version;
+  entry.store.save(entry.page.strokes).then(saved=>{
+    if (disposed || entry.sent || edit !== entry.version) return;
+    entry.cached = saved;
+    if (!saved) entry.warning = '本机无法保存草稿，发送前请勿关闭此页。';
+    if (entry !== sheets[index]) return;
     cached = saved;
-    if (!saved) notice.textContent = '本机无法保存草稿，发送前请勿关闭此页。';
+    notice.textContent=entry.warning;
     pageVisibility();
   });
   refresh();
@@ -113,14 +208,16 @@ submit.onclick = async () => {
     pageVisibility();
     return;
   } finally { clearTimeout(timeout); }
-  sent = true;
-  await draftStore.clear();
-  disposeSheet();
+  const entry=sheets[index];
+  sent=entry.sent=true;
+  entry.kept=false;
+  await entry.store.clear();
   if (disposed) return;
-  notice.textContent = '';
-  message.textContent = '已发送到当前对话';
-  submit.hidden = true;
+  saving=false;
+  notice.textContent=entry.warning='';
+  message.textContent='已发送到当前对话';
   page.preview();
+  refresh();
 };
 
 function pageVisibility() {
@@ -143,7 +240,11 @@ function displayChanged() {
 }
 function hideSheet() { pageVisibility(); }
 function disposeSheet() {
-  draftStore?.close();
+  for (const entry of sheets) {
+    if (!entry) continue;
+    entry.store.close();
+    if (entry.page !== pages[0]) entry.page?.dispose();
+  }
   observer?.disconnect();
   clearTimeout(sleepTimer);
 }

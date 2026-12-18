@@ -7,6 +7,9 @@ let connectTimer, disposed = false, suspended = false, connecting = false, hostC
 
 // Each instance owns its own canvas, coordinate system, pressure samples and history.
 function createPage(question, index, strokes) {
+  // Each removable sheet owns its window-level pointer handlers.
+  const listeners = new AbortController();
+  const onWindow = (type,handler) => window.addEventListener(type,handler,{signal:listeners.signal});
   const card = document.getElementById('page').content.firstElementChild.cloneNode(true);
   const container = document.getElementById('pages');
   const label = labelPage(card,question,index);
@@ -135,6 +138,7 @@ function createPage(question, index, strokes) {
     if (image !== undefined) strokes = [];
   }
   function dispose() {
+    listeners.abort();
     haltPan();
     cancelAnimationFrame(liftFrame);
     trayObserver?.disconnect();
@@ -142,6 +146,16 @@ function createPage(question, index, strokes) {
   }
   return {
     sleep, wake, preview, dispose, restore, update,
+    detach() {
+      if (readOnly) preview(undefined,false);
+      else sleep();
+      card.remove();
+    },
+    attach() {
+      container.append(card);
+      if (readOnly) preview();
+      else wake();
+    },
     endInput() { if (active) finishStroke(); },
     get strokes() { return strokes; },
     answered: () => hasInk, export: imageForSubmission,
