@@ -1,9 +1,11 @@
 import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 
-const [server, template, css, script, bridge, receiptTemplate, receiptScript, review] = await Promise.all(
+const [serverTemplate, template, css, script, bridge, receiptTemplate, receiptScript, review] = await Promise.all(
   ['src/server.js', 'src/board.html', 'src/board.css', 'src/board.js', 'src/bridge.js', 'src/receipt.html', 'src/receipt.js', 'src/review.js']
     .map((path) => readFile(path, 'utf8')),
 );
+const relayServer = await readFile('src/relay-server.js','utf8');
+const server = serverTemplate.replace('/* RELAY_SERVER */',()=>relayServer);
 // Keep the old renderer intact and guard its two unbound board_status calls.
 // A test card must never read the user's latest two-device session on startup.
 const [oldHtml, oldCss, oldScript] = await Promise.all(
@@ -82,6 +84,8 @@ export const freehand = sheetMarkup({
   .replace(/(<p id="status"[^>]*>.*?<\/p>)/, '$1<button id="keep-copy" hidden>保存本机副本</button>')
   .replace('/* BRIDGE_JS */', () => transport)
   .replace('/* CONTROLLER_JS */', () => freehandJs);
+const linkJs = await readFile('src/freehand-link.js','utf8');
+export const linked = freehand.replace('/* INK_LINK */',()=>statusPoll+'\n'+linkJs);
 const cardJs = await readFile('src/card.js', 'utf8');
 export const card = worksheet.replace('/* CARD_JS */', () => cardJs);
 const board = renderBoard(template, css, script);
@@ -104,7 +108,7 @@ const settings = `const boardOrigin = ${JSON.stringify(origin)};\nconst markUrl 
 const pack = html => JSON.stringify(html.replace(mathScript,'/*MATH_SCRIPT*/').replace(mathStyle,'/*MATH_STYLE*/'));
 const shared = 'const mathScript='+JSON.stringify(mathScript)+';\nconst mathStyle='+JSON.stringify(mathStyle)+';\n'+
   "const unpack = html => html.replace('/*MATH_SCRIPT*/',()=>mathScript).replace('/*MATH_STYLE*/',()=>mathStyle);\n";
-await writeFile('dist/server/index.js', settings + shared + `const freehandHtml = ${JSON.stringify(freehand)};\nconst cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
+await writeFile('dist/server/index.js', settings + shared + `const freehandHtml = ${JSON.stringify(freehand)};\nconst linkedHtml = freehandHtml.replace('/* INK_LINK */',()=>${JSON.stringify(statusPoll+'\n'+linkJs)});\nconst cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
 if (configured !== null) {
   await mkdir('dist/.openai', { recursive: true });
   await cp(hosting, 'dist/.openai/hosting.json');

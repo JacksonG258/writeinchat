@@ -1,3 +1,5 @@
+const linkUri='ui://widget/freehand-link-v1.html';
+const linkLegacy='ui://widget/freehand-link-v1-legacy.html';
 const canvasUri = 'ui://widget/freehand-v2.html';
 const canvasLegacy = 'ui://widget/freehand-v2-legacy.html';
 const oldCanvases = ['ui://widget/freehand-v1.html','ui://widget/freehand-v1-legacy.html'];
@@ -113,6 +115,8 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const resources = [
+  { ...boardResource, uri:linkUri, name:'双屏自由书写' },
+  { ...boardResource, uri:linkLegacy, name:'双屏自由书写', mimeType:'text/html+skybridge' },
   ...oldCanvases.map((uri,i)=>({...boardResource,uri,name:'自由书写',
     ...(i?{mimeType:'text/html+skybridge'}:{})})),
   { ...boardResource, uri: canvasUri, name: '自由书写' },
@@ -216,10 +220,12 @@ const cardTools = [
 ];
 
 const questionFormat = ' Use LaTeX for math with $...$ inline or $$...$$ on separate lines for display. Use real line breaks for subquestions. Preserve TeX backslashes.';
+/* RELAY_SERVER */
 const tools = [
+  ...relayTools,
   {
     name: 'insert_canvas', title: '插入空白画布',
-    description: 'Open a fresh inline sheet for free handwriting, a sketch, diagram, formula, wireframe or handwritten reply in this conversation. Default for 给我一张白纸, 打开手写板, 插入画布, 让我画一下, 我想手写回复 or requests for blank paper. No practice setup. Wait for the user to send the image, then respond to it using the current conversation and their original request. Do not automatically grade or open another canvas. For explicit exercises use create_worksheet or prepare_three_cards.',
+    description: 'Open a fresh inline sheet for free handwriting, a sketch, diagram, formula, wireframe or handwritten reply in this conversation. For multiple blank sheets use insert_canvases. For a linked desktop and iPad handwriter use open_writing_pad. Default for 给我一张白纸, 打开手写板, 插入画布, 让我画一下, 我想手写回复 or requests for blank paper. No practice setup. Wait for the user to send the image, then respond to it using the current conversation and their original request. Do not automatically grade or open another canvas. For explicit exercises use create_worksheet or prepare_three_cards.',
     inputSchema: objectSchema(),
     annotations: { readOnlyHint:true, openWorldHint:false },
     _meta: { ui:{resourceUri:canvasUri}, 'openai/outputTemplate':canvasLegacy },
@@ -845,6 +851,7 @@ async function cardAction(db, owner, name, args, meta) {
 }
 
 async function callTool(db, owner, name, args, ctx, meta) {
+  if (relayTools.some(tool=>tool.name===name)) return relayTool(db,owner,name,args,ctx);
   if (name === 'insert_canvases') {
     if (Object.keys(args).length!==1 || !Number.isInteger(args.count) || args.count<2 || args.count>10)
       throw new RpcError(-32602,'Expected 2 to 10 blank sheets');
@@ -1059,7 +1066,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.3.1' };
+const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.3.2' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -1078,6 +1085,9 @@ async function dispatch(env, owner, method, params, ctx) {
       if (!resource) {
         recordStage(env.DB, ctx, 'unknown_resource');
         throw new RpcError(-32002, 'Resource not found');
+      }
+      if (params.uri===linkUri || params.uri===linkLegacy) {
+        return {contents:[{...resource,text:linkedHtml}],...privateCache};
       }
       if (params.uri === canvasUri || params.uri === canvasLegacy || oldCanvases.includes(params.uri)) {
         return { contents:[{...resource, text:freehandHtml}], ...privateCache };

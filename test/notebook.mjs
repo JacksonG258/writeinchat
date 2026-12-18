@@ -65,7 +65,13 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
   assert.equal(await f.locator('canvas').count(),1);
   for(const width of [820,375,320]) {
     await p.setViewportSize({width,height:850});
-    assert.ok(await f.locator('body').evaluate(el=>el.scrollWidth<=innerWidth));
+    // Wait for the new viewport *inside* the iframe and palette ResizeObserver.
+    await p.waitForFunction(w=>document.querySelector('iframe').contentWindow.innerWidth===w,width);
+    await f.locator('body').evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const dims=await f.locator('body').evaluate(el=>[el.scrollWidth,innerWidth,
+      document.querySelector('#submit').offsetTop,document.querySelector('#expand').offsetTop]);
+    assert.ok(dims[0]<=dims[1],JSON.stringify(dims));
+    assert.equal(dims[2],dims[3],'send and expand share one row');
   }
   await p.evaluate(()=>reopen());
   await f.getByText('1 / 4').waitFor();

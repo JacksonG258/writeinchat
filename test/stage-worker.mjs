@@ -2,7 +2,7 @@
 import app from '../dist/server/index.js';
 
 const measured = new Set(['begin_practice','board_status','set_practice_mode','publish_question',
-  'insert_canvas','create_worksheet','card_status','save_card_draft','submit_cards','submit_sheet',
+  'insert_canvas','insert_canvases','open_writing_pad','ink_link_status','ink_link_action','create_worksheet','card_status','save_card_draft','submit_cards','submit_sheet',
   'submit_worksheet','get_submission','claim_review','save_review','open_solo_board','reopen_worksheet']);
 export default {
   async fetch(request,env,ctx) {

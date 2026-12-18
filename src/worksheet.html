@@ -28,6 +28,17 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
 .fullscreen #pages { flex:1; min-height:0; overflow:auto; }
 .fullscreen article:only-child, .fullscreen #workspace { height:100%; }
 .fullscreen #expand path { d:path("M9 3v6H3 M15 3v6h6 M3 15h6v6 M21 15h-6v6"); }
+.freehand .receiving {padding: .6rem var(--edge);display:flex;justify-content:center;min-height:0}
+.receiving header {display:flex;align-items:center;gap:.8rem;flex-wrap:wrap}
+.receiving .bar,.receiving .bar-actions {display:contents}
+.receiving .bar-actions button:not(#link-toggle), .receiving #pages {display:none}
+.receiving .feedback {order:1;margin-left:auto;padding:0;min-height:32px}
+.receiving .feedback::before {content:'';background:var(--track);width:7px;height:7px;border-radius:50%}
+.receiving[data-link=ready] .feedback::before {background:#319965}
+#link-toggle {order:2;color:var(--action);font-size:.875rem;min-height:38px;padding:.45rem .8rem}
+#last-drawing {color:var(--action)}
+.freehand:not(.fullscreen) .receiving .bar {cursor:default}
+.link-writer #sheets {display:none}
 #sheets {display:flex;align-items:center;color:var(--action);background:var(--page);border-radius:24px}
 #sheets button {padding:0;color:inherit;background:none;box-shadow:none}
 #sheets button:enabled:hover {background:var(--selection)}
@@ -42,6 +53,12 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
   .freehand:has(#sheet-number:not([hidden])) h1 {display:none}
   .freehand .bar-actions {gap:.25rem}
   .freehand .bar:has(#sheet-number:not([hidden])) .bar-actions {width:100%;justify-content:space-between}
+}
+@media(max-width:22rem) {
+  .freehand .bar {padding-inline:0}
+  .freehand #submit .symbol {display:none}
+  .freehand #submit,.freehand #edit-sheet {min-width:3.5rem;padding-inline:.4rem;font-size:.875rem}
+  .freehand #sheet-number {min-width:2.9em}
 }
 .freehand .paper { background-image:none; }
 .freehand .feedback:has(#status:empty) { display:none; }

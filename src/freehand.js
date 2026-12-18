@@ -4,6 +4,8 @@ let sent = false, observer, sleepTimer, visible = true, cached = false;
 function isBound() { return !!draftKey; }
 function labelPage() { return '自由书写画布'; }
 
+/* INK_LINK */
+let paired=false,link,lastDrawing;
 const sheets = [];
 let index=0, count=1, loading=false;
 function copyKey() { return sheetKey(index)+':saved'; }
@@ -16,6 +18,17 @@ async function bindFromToolResult(result) {
       !/^[a-f0-9-]{36}$/i.test(data.canvas_id)) return;
   clearTimeout(connectTimer);
   draftKey = 'writeinchat:freehand:' + data.canvas_id;
+  paired=data.paired===true && typeof createInkLink==='function';
+  if (paired) {
+    link=await createInkLink(data.canvas_id).catch(()=>null);
+    if (disposed) return;
+    if (!mobile) {
+      if (link) link.listen();
+      else message.textContent='此客户端无法接收双屏手写，请更新后重试。';
+      return;
+    }
+    document.querySelector('main').classList.add('link-writer');
+  }
   count = Number.isInteger(data.count) ? Math.max(1,Math.min(10,data.count)) : 1;
   try {
     const local=Number(localStorage.getItem(draftKey+':count'));
@@ -30,6 +43,7 @@ async function bindFromToolResult(result) {
     observer.observe(document.querySelector('main'));
   }
   await selectSheet(0);
+  if (paired && !disposed && !pages[0]?.answered()) message.textContent='双屏书写 · 发送后自动换纸';
 }
 
 function refresh() {
@@ -37,7 +51,9 @@ function refresh() {
   submit.hidden = sent;
   submit.disabled = locked || !pages[0]?.answered();
   byId('send-label').textContent = saving ? '发送中…' : '发送';
-  byId('sheets').hidden = false;
+  byId('sheets').hidden = paired;
+  byId('last-drawing').hidden=!paired || !lastDrawing || !!pages[0]?.strokes.length;
+  byId('last-drawing').disabled=locked;
   byId('edit-sheet').hidden = !sent;
   byId('keep-copy').hidden = !sent;
   byId('keep-copy').disabled = locked;
@@ -96,6 +112,13 @@ async function selectSheet(next,edit=false) {
   else { refresh(); pageVisibility(); }
 }
 
+action('last-drawing',()=>{
+  if (!lastDrawing || pages[0]?.strokes.length || penDown || saving || disposed) return;
+  pages[0].strokes.push(...lastDrawing);
+  pages[0].restore(pages[0].strokes);
+  lastDrawing=null;
+  changed();
+});
 action('prev-sheet',()=>selectSheet(index-1));
 action('next-sheet',()=>selectSheet(index+1));
 action('new-sheet',()=>{
@@ -186,14 +209,14 @@ submit.onclick = async () => {
   page.wake();
   refresh();
   message.textContent = '';
-  let timeout;
+  let timeout, route;
   const attempt = {expired:false};
   try {
     if (navigator.onLine === false) throw Error('网络已断开，请联网后重试。');
     const sheet = page.export();
-    await Promise.race([
-      sendImage(sheet,attempt),
-      new Promise((_,reject)=>{ timeout = setTimeout(()=>reject(Error('发送超时')),30000); }),
+    route=await Promise.race([
+      link ? link.send(sheet,attempt) : sendImage(sheet,attempt),
+      new Promise((_,reject)=>{ timeout = setTimeout(()=>reject(Error('发送超时')),link?50000:30000); }),
     ]);
   } catch (error) {
     attempt.expired = true;
@@ -203,6 +226,7 @@ submit.onclick = async () => {
     message.textContent = /超时/.test(reason)
       ? '发送结果未知，请先检查原对话再重试。'
       : navigator.onLine === false ? '离线中，联网后可重新发送。'
+      : reason.startsWith('请等待') ? reason
       : reason.startsWith('当前客户端') ? reason : '未能发送，笔迹已保留。请重试。';
     refresh();
     pageVisibility();
@@ -215,8 +239,16 @@ submit.onclick = async () => {
   if (disposed) return;
   saving=false;
   notice.textContent=entry.warning='';
-  message.textContent='已发送到当前对话';
-  page.preview();
+  if (paired) {
+    lastDrawing=page.strokes.splice(0);
+    page.restore(page.strokes);
+    sent=entry.sent=false;
+    message.textContent=route==='desktop'?'已从电脑发出 · 可以继续写':'已从此设备发出 · 可以继续写';
+    byId('pages').querySelector('.paper').scrollTop=0;
+  } else {
+    message.textContent='已发送到当前对话';
+    page.preview();
+  }
   refresh();
 };
 
