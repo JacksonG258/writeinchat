@@ -12,6 +12,8 @@ body { max-width:1550px; margin:20px auto; padding:0 12px; font:15px system-ui; 
 iframe { display:block; border:0; width:100%; height:600px; margin:20px 0 }
 img { max-width:100% }
 button { padding:8px 14px; cursor:pointer }
+iframe.full { position:fixed; inset:0; z-index:2; margin:0; height:100dvh!important; width:100%; }
+body:has(iframe.full) { overflow:hidden }
 </style>
 <h2>三道题，独立作答</h2>
 <p>本地模拟 · 同步仅在此页面内进行，不上传或请求 AI 点评。刷新后重置。</p>
@@ -67,6 +69,11 @@ window.onmessage = e => {
     params:{structuredContent:{bound_session:'demo',exercise_id:group,page:index+1,total:questions.length,questions:[questions[index]]}}});
   if (method === 'ui/notifications/size-changed') frame.style.height = params.height+'px';
   if (!id) return;
+  if (method === 'ui/request-display-mode') {
+    frame.classList.toggle('full',params.mode==='fullscreen');
+    send({id,result:{mode:params.mode}});
+    return;
+  }
   if (method === 'tools/call') {
     try { send({id,result:{structuredContent:handle(params.name,params.arguments,index)}}); }
     catch(error) { send({id,error:{message:error.message}}); }

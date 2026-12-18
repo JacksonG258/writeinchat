@@ -190,7 +190,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.match(startWidget.text, /data-chat-bound="true" data-start="true"/);
   const receiptUri = registered.tools.find(tool => tool.name === 'publish_question')._meta.ui.resourceUri;
   const receipt = (await rpc('resources/read', {uri: receiptUri})).result.contents[0];
-  assert.deepEqual(receipt._meta['openai/ui'].availableDisplayModes, ['inline']);
+  assert.deepEqual(receipt._meta['openai/ui'].availableDisplayModes, ['inline','fullscreen']);
   assert.match(receipt.text, /<canvas/);
   assert.match(receipt.text, /统一交卷/);
   const oldReceipt = (await rpc('resources/read', {uri:'ui://widget/ink-question-v22-sync4.html'})).result.contents[0];
@@ -251,6 +251,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       for (const uri of [_meta.ui.resourceUri,_meta['openai/outputTemplate']]) {
         uris.add(uri);
         const html = (await rpc('resources/read',{uri})).result.contents[0].text;
+        assert.match(html,/ui\/request-display-mode/);
         assert.ok(html.includes('data-slot="'+page+'"'));
         assert.match(html,/<canvas/);
       }

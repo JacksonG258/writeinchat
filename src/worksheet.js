@@ -165,9 +165,49 @@ submit.onclick = async () => {
 };
 
 function bindFromToolInput() {}
+const expand = byId('expand');
+const displayError = byId('display-error');
+let fullscreen = false;
 function applyHostContext(context) {
   if (context?.platform === 'mobile') mobile = true;
+  const mode = context?.displayMode;
+  if (mode === 'inline' || mode === 'fullscreen') {
+    fullscreen = mode === 'fullscreen';
+    document.documentElement.classList.toggle('fullscreen', fullscreen);
+    expand.title = fullscreen ? '退出全屏' : '全屏';
+    expand.setAttribute('aria-label', expand.title);
+    displayError.textContent = '';
+  }
+  for (const edge of ['top','right','bottom','left']) {
+    const inset = context?.safeAreaInsets?.[edge];
+    if (Number.isFinite(inset)) document.documentElement.style.setProperty('--'+edge, inset+'px');
+  }
 }
+expand.onclick = async () => {
+  if (penDown || expand.disabled) return;
+  expand.disabled = true;
+  displayError.textContent = '';
+  const mode = fullscreen ? 'inline' : 'fullscreen';
+  const reached = () => fullscreen === (mode === 'fullscreen');
+  try {
+    if (!legacyBridge) {
+      const result = await rpc('ui/request-display-mode', { mode }, 3500).catch(() => null);
+      if (!reached() && result?.mode) applyHostContext({ displayMode:result.mode });
+    }
+    if (!reached() && typeof window.openai?.requestDisplayMode === 'function') {
+      const result = await window.openai.requestDisplayMode({ mode });
+      applyHostContext({ displayMode:result?.mode ?? window.openai.displayMode });
+    }
+  } catch { /* Keep this canvas intact when the host declines the request. */ }
+  finally {
+    expand.disabled = false;
+    if (!reached()) displayError.textContent = fullscreen
+      ? '请使用客户端的关闭按钮退出全屏。' : '当前客户端未打开全屏，可继续在这里书写。';
+  }
+};
+document.querySelector('.bar').addEventListener('click', event => {
+  if (!fullscreen && !event.target.closest('button') && !window.getSelection()?.toString()) expand.click();
+});
 function bindFromToolResult(result) {
   let data = result?.structuredContent ?? result;
   if (!data?.exercise_id && result?.content?.[0]?.text) {
@@ -205,18 +245,22 @@ async function watchSplit() {
 async function connectWorksheet() {
   try {
     const bridge = await rpc('ui/initialize', { protocolVersion: '2026-01-26',
-      appInfo: { name: 'writeinchat', version: '1.0.0' }, appCapabilities: { availableDisplayModes: ['inline'] } }, 4500);
+      appInfo: { name: 'writeinchat', version: '1.0.0' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }, 4500);
     notify('ui/notifications/initialized', {});
     applyHostContext(bridge?.hostContext);
     canSend = supportsMessages(bridge);
   } catch {
     if (!window.openai?.callTool) return setTimeout(connectWorksheet, 3000);
     legacyBridge = true;
+    applyHostContext(window.openai);
   }
   bindFromToolResult(window.openai?.toolOutput);
 }
-window.addEventListener('openai:set_globals', e => bindFromToolResult(e.detail?.globals?.toolOutput));
-new ResizeObserver(() => notify('ui/notifications/size-changed', {
+window.addEventListener('openai:set_globals', e => {
+  applyHostContext(e.detail?.globals);
+  bindFromToolResult(e.detail?.globals?.toolOutput);
+});
+new ResizeObserver(() => !fullscreen && notify('ui/notifications/size-changed', {
   height: Math.ceil(document.querySelector('main').getBoundingClientRect().height),
 })).observe(document.querySelector('main'));
 if (window.parent !== window) void connectWorksheet();

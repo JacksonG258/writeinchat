@@ -47,6 +47,12 @@ test('three MCP resources remain independently writable through submission',asyn
       const send = obj=>e.source.postMessage({jsonrpc:'2.0',...obj},'*');
       if(method==='ui/notifications/initialized')
         send({method:'ui/notifications/tool-result',params:frames.get(e.source)});
+      if(method==='ui/request-display-mode'){
+        const target = [...document.querySelectorAll('iframe')].find(el=>el.contentWindow===e.source);
+        target.style.cssText = params.mode==='fullscreen' ? 'position:fixed;inset:0;z-index:2;height:100vh;width:100vw' : '';
+        send({id,result:{mode:params.mode}});
+        return;
+      }
       if(id) send({id,result:method==='tools/call'?await window.callWorker(params):{}});
     };
     for(const card of cards){
@@ -126,6 +132,15 @@ test('three MCP resources remain independently writable through submission',asyn
   const pixels=()=>p.frames().slice(1).map(f=>f.evaluate(()=>document.querySelector('canvas').toDataURL()));
   const before=await Promise.all(pixels());
   assert.equal(new Set(before).size,3);
+  await frame(1).locator('#question').click();
+  await frame(1).getByRole('button',{name:'退出全屏'}).waitFor();
+  const expanded=await frame(1).locator('.paper').boundingBox();
+  assert.ok(expanded.width>1400 && expanded.height>400);
+  assert.equal(await first.locator('#expand').getAttribute('aria-label'),'全屏');
+  await p.screenshot({path:'dist/fullscreen-card.png'});
+  await frame(1).getByRole('button',{name:'退出全屏'}).click();
+  await frame(1).getByRole('button',{name:'全屏',exact:true}).waitFor();
+  assert.deepEqual(await Promise.all(pixels()),before);
   await frame(1).locator('#undo').click();
   const after=await Promise.all(pixels());
   assert.deepEqual(after.map((s,i)=>s===before[i]),[true,false,true]);
