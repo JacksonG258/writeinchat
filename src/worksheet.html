@@ -14,6 +14,12 @@ header { font-weight:650 }
 #progress, #notice, #status { font-size:13px; font-weight:450 }
 #notice { padding:0 14px; color:var(--accent) }
 #pages { max-height:520px; overflow:auto; scroll-padding-top:8px }
+.separate #pages { max-height:none; overflow:visible }
+.separate canvas { touch-action:pan-y }
+.separate header { font-size:13px }
+.separate #notice { line-height:1.5 }
+.separate #notice:not(:empty) { padding-bottom:10px }
+.separate h2 { font-size:17px }
 article { border-top:1px solid var(--line) }
 h2 { font-size:16px; font-weight:500; white-space:pre-wrap; overflow-wrap:anywhere; margin:14px 16px 4px }
 strong { color:var(--accent); margin-right:10px }

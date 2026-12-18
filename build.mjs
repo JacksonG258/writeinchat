@@ -39,6 +39,8 @@ const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => re
 const worksheetJs = await readFile('src/worksheet.js', 'utf8');
 export const worksheet = withBridge(await readFile('src/worksheet.html', 'utf8'))
   .replace('/* WORKSHEET_JS */', () => worksheetJs.replace('/* INK_JS */', () => drawing));
+const cardJs = await readFile('src/card.js', 'utf8');
+export const card = worksheet.replace('/* CARD_JS */', () => cardJs);
 const board = renderBoard(template, css, script);
 
 // A source checkout can build and test without a deployed ChatGPT Site.
@@ -55,7 +57,7 @@ if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) 
 const markUrl = 'data:image/svg+xml;base64,' + Buffer.from(mark).toString('base64');
 await mkdir('dist/server', { recursive: true });
 const settings = `const boardOrigin = ${JSON.stringify(origin)};\nconst markUrl = ${JSON.stringify(markUrl)};\n`;
-await writeFile('dist/server/index.js', settings + `const worksheetHtml = ${JSON.stringify(worksheet)};\nconst soloHtml = ${JSON.stringify(soloHtml)};\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
+await writeFile('dist/server/index.js', settings + `const cardHtml = ${JSON.stringify(card)};\nconst worksheetHtml = ${JSON.stringify(worksheet)};\nconst soloHtml = ${JSON.stringify(soloHtml)};\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = ${JSON.stringify(receipt)};\nconst boardHtml = ${JSON.stringify(board)};\n${server}`);
 if (configured !== null) {
   await mkdir('dist/.openai', { recursive: true });
   await cp(hosting, 'dist/.openai/hosting.json');

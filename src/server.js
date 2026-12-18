@@ -1,9 +1,12 @@
+const cardUri = 'ui://widget/question-card-v2.html';
+const cardLegacy = 'ui://widget/question-card-v2-legacy.html';
+const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
 const worksheetUri = 'ui://widget/worksheet-v1.html';
 const worksheetLegacy = 'ui://widget/worksheet-v1-legacy.html';
 const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTemplate': worksheetLegacy };
 const questionUri = 'ui://widget/ink-question-v22-sync4.html';
 const questionLegacy = 'ui://widget/ink-question-v22-sync4-legacy.html';
-const questionCards = new Set([worksheetUri, worksheetLegacy, questionUri, questionLegacy,
+const questionCards = new Set([cardUri, cardLegacy, worksheetUri, worksheetLegacy, questionUri, questionLegacy,
   'ui://widget/ink-question-v22-sync3.html', 'ui://widget/ink-question-v22-sync3-legacy.html',
   'ui://widget/ink-question-v22-sync2.html', 'ui://widget/ink-question-v22-sync2-legacy.html']);
 const soloFullUri = 'ui://widget/ink-practice-solo-b-v10.html';
@@ -144,18 +147,50 @@ const event = {
 const fullscreenWidget = { ui: { resourceUri: launchUri }, 'openai/outputTemplate': launchLegacy };
 const widgetTool = { ui: { visibility: ['app'] }, 'openai/widgetAccessible': true };
 
+const cardPage = { type: 'integer', minimum: 1, maximum: 10 };
+const cardRef = { exercise_id: idSchema, page: cardPage };
+const appAction = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const cardTools = [
+  {
+    name: 'open_question_card', title: '插入独立题卡',
+    description: 'Render exactly one separate writable card for the specified worksheet page (1-based). After create_worksheet or reopen_worksheet renders page 1, call this once per remaining page in ascending order, including the last card with the unified submit button. Also use to bring any individual question here. Never show IDs.',
+    inputSchema: objectSchema(cardRef), annotations: {readOnlyHint:true, openWorldHint:false}, _meta: cardWidget,
+  },
+  {
+    name: 'card_status', title: '读取题卡进度', description: 'Retrieve progress and optionally restore this page.',
+    inputSchema: { ...objectSchema({...cardRef, restore:{type:'boolean'}}), required: Object.keys(cardRef) },
+    annotations: {readOnlyHint:true, openWorldHint:false}, _meta: widgetTool,
+  },
+  {
+    name: 'enable_card_sync', title: '开启本组草稿同步', description: 'Start saving drafts for this worksheet after consent.',
+    inputSchema: objectSchema(cardRef), annotations: appAction, _meta: widgetTool,
+  },
+  {
+    name: 'save_card_draft', title: '同步本题草稿', description: 'Update one worksheet draft at its last known revision.',
+    inputSchema: objectSchema({...cardRef, revision:{type:'integer',minimum:0}, strokes:{type:'string',maxLength:500000},
+      answered:{type:'boolean'}, image:{type:'string',maxLength:maxImageLength}, mime_type:{enum:['image/png','image/jpeg']}}),
+    annotations: appAction, _meta:widgetTool,
+  },
+  {
+    name: 'submit_cards', title: '统一交卷', description: 'Commit exactly the confirmed worksheet revisions together.',
+    inputSchema: objectSchema({...cardRef, revisions:{type:'array',items:{type:'integer',minimum:0},minItems:2,maxItems:10},
+      allow_blank:{type:'boolean'}}), annotations: {...appAction,idempotentHint:true}, _meta:widgetTool,
+  },
+];
+
 const tools = [
+  ...cardTools,
   {
     name: 'create_worksheet', title: '插入手写练习',
-    description: 'For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send the entire ordered set in one call for unified submission. Do not open a separate launcher. For a previous exercise use reopen_worksheet.',
+    description: 'For 打开答题板, 插入画布, 再来一题 or a set of problems, insert a fresh inline canvas here for each question, even if this chat already has boards. Use directly for new questions, another blank canvas (questions: [""]), or multiple problems together. Send all questions once. This renders ONLY question 1. Immediately call open_question_card separately for EACH subsequent page 2 through N in order using the returned exercise_id. Never stop at page 1 or replace cards with text. The last card submits the set. Do not open a separate launcher. For a previous exercise use reopen_worksheet.',
     inputSchema: objectSchema({ questions: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'string', maxLength: 4000 } } }),
-    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, _meta: worksheetWidget,
+    annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, _meta: cardWidget,
   },
   {
     name: 'reopen_worksheet', title: '在这里继续作答',
-    description: 'Insert another writable copy of a previous question or worksheet at the current turn. Pass its exercise_id. No scrolling back needed. Do not expose IDs.',
+    description: 'Insert another writable copy of a previous question or worksheet at the current turn. Pass its exercise_id. For a multi-card result call open_question_card once per remaining page in order. For a single specific page call open_question_card directly. Do not expose IDs.',
     inputSchema: objectSchema({ exercise_id: idSchema }),
-    annotations: { readOnlyHint: true, openWorldHint: false }, _meta: worksheetWidget,
+    annotations: { readOnlyHint: true, openWorldHint: false }, _meta: cardWidget,
   },
   {
     name: 'submit_worksheet', title: '统一交卷',
@@ -588,7 +623,12 @@ async function submitSheet(db, owner, args, ctx) {
     ...(stored.review_channel === 'chat' && stored.next_attempt ? { sync: true } : {}) });
 }
 
-function worksheetResult(session, id, questions, mode) {
+function worksheetResult(session, id, questions, mode, page) {
+  if (page) return dataContent({session_id:session, bound_session:session, exercise_id:id,
+    questions:[questions[page - 1]], page, total:questions.length,
+    ...(page === 1 ? { remaining_pages:questions.slice(1).map((_, i) => i + 2),
+      next_action:'Call open_question_card separately for each remaining page, in order.' } : {})});
+
   return dataContent({ session_id: session, bound_session: session, exercise_id: id, questions, mode });
 }
 
@@ -604,7 +644,7 @@ async function submitWorksheet(db, owner, args, meta) {
   const { session_id, exercise_id, submission_id, pages } = args;
   const exercise = await findWorksheet(db, owner, exercise_id, meta);
   const count = exercise?.questions_json ? JSON.parse(exercise.questions_json).length : 1;
-  if (!exercise || exercise.session_id !== session_id || !validateId(submission_id) ||
+  if (!exercise || exercise.card_batch || exercise.session_id !== session_id || !validateId(submission_id) ||
       !Array.isArray(pages) || pages.length !== count || !pages.every(p => validImage(p?.image, p?.mime_type))) {
     return { ...toolContent('答卷与题目不匹配，或图片无效。'), isError: true };
   }
@@ -633,6 +673,82 @@ async function submitWorksheet(db, owner, args, meta) {
 
 async function extraPages(db, id) {
   return (await sql(db, 'SELECT image,mime_type FROM worksheet_pages WHERE submission_id=? ORDER BY page_number', id).all()).results;
+}
+
+const cardError = text => ({ ...toolContent(text), isError: true });
+
+async function cardAction(db, owner, name, args, meta) {
+  const e = await findWorksheet(db, owner, args.exercise_id, meta);
+  const page = args.page;
+  if (!e?.card_batch) return cardError('未找到本对话的独立题卡。');
+  const questions = JSON.parse(e.questions_json);
+  const count = questions.length;
+  if (!Number.isInteger(page) || page < 1 || page > count) return cardError('题号无效。');
+  if (name === 'open_question_card') return worksheetResult(e.session_id, e.id, questions, e.display_mode, page);
+  const batch = e.card_batch;
+  const closed = () => sql(db, 'SELECT 1 FROM answer_sheets WHERE submission_id=?', batch).first();
+  const completed = { submitted:true, submission_id:batch };
+  if (await closed()) return dataContent({...completed, duplicate:true});
+  if (name === 'enable_card_sync') {
+    await sql(db,'UPDATE exercises SET sync_enabled=1 WHERE id=?',e.id).run();
+    return dataContent({enabled:true});
+  }
+  if (name === 'save_card_draft') {
+    if (!e.sync_enabled || !Number.isInteger(args.revision) || typeof args.answered !== 'boolean' ||
+        typeof args.strokes !== 'string' || args.strokes.length > 500000 || !validImage(args.image,args.mime_type)) {
+      return cardError('草稿未同步，请检查画布大小及同步设置。');
+    }
+    let strokes;
+    try { strokes = JSON.parse(args.strokes); } catch {}
+    if (!Array.isArray(strokes) || !strokes.every(s => ['pen','eraser'].includes(s?.mode) &&
+      Number.isFinite(s.size) && Array.isArray(s.points) && s.points.length &&
+      s.points.every(p => Number.isFinite(p?.x) && Number.isFinite(p.y) && Number.isFinite(p.pressure)))) {
+      return cardError('无效的手写数据。');
+    }
+    const saved = await sql(db, `UPDATE card_drafts SET revision=revision+1,strokes=?,image=?,mime_type=?
+      WHERE exercise_id=? AND page=? AND revision=?`, args.strokes, args.answered ? args.image : null,
+      args.mime_type, e.id, page, args.revision).run();
+    if (!saved.meta.changes) {
+      const current = await sql(db,'SELECT revision,strokes FROM card_drafts WHERE exercise_id=? AND page=?',e.id,page).first();
+      if (current?.strokes === args.strokes) return dataContent({revision:current.revision});
+      return cardError('此题已在其他卡片更新或已交卷，请重新打开该题。');
+    }
+    return dataContent({revision:args.revision+1});
+  }
+  const rows = (await sql(db,`SELECT page,revision,image IS NOT NULL AS answered,
+    CASE WHEN page=? AND ? THEN strokes END AS strokes FROM card_drafts WHERE exercise_id=? ORDER BY page`,
+    page, Number(args.restore === true), e.id).all()).results;
+  if (rows.length !== count) return (await closed()) ? dataContent({...completed,duplicate:true}) : cardError('题卡未就绪。');
+  const revisions = rows.map(r => r.revision);
+  const missing = rows.filter(r => !r.answered).map(r => r.page);
+  if (name === 'card_status') return dataContent({ enabled:!!e.sync_enabled, revisions, missing,
+    ...(args.restore ? {strokes:rows[page-1].strokes} : {}) });
+  if (!e.sync_enabled || missing.length === count || (missing.length && args.allow_blank !== true) ||
+      JSON.stringify(args.revisions) !== JSON.stringify(revisions)) return cardError('请核对最新作答进度后再交卷。');
+
+  // A blank page is represented by an empty image and returned to the tutor as text.
+  // SQL rechecks every revision inside the transaction. With no parent, no page can be copied.
+  try {
+    const [first] = await db.batch([
+      sql(db,`INSERT INTO answer_sheets
+        (submission_id,session_id,exercise_id,image,mime_type,submitted,review_channel)
+        SELECT ?,?,?,coalesce(image,''),coalesce(mime_type,'image/png'),?,'chat'
+        FROM card_drafts WHERE exercise_id=? AND page=1 AND
+          (SELECT group_concat(revision,',') FROM (SELECT revision FROM card_drafts WHERE exercise_id=? ORDER BY page))=?`,
+        batch,e.session_id,e.id,Date.now(),e.id,e.id,revisions.join(',')),
+      sql(db,`INSERT INTO worksheet_pages (submission_id,page_number,image,mime_type)
+        SELECT ?,page,coalesce(image,''),coalesce(mime_type,'image/png') FROM card_drafts
+        WHERE exercise_id=? AND page>1 AND EXISTS (SELECT 1 FROM answer_sheets WHERE submission_id=?)`,batch,e.id,batch),
+      sql(db,`DELETE FROM card_drafts WHERE exercise_id=? AND EXISTS
+        (SELECT 1 FROM answer_sheets WHERE submission_id=?)`,e.id,batch),
+    ]);
+    if (first.meta.changes) return dataContent(completed);
+    if (await closed()) return dataContent({...completed, duplicate:true});
+    return cardError('草稿已变更，请重新确认交卷。');
+  } catch (error) {
+    if (await closed()) return dataContent({...completed, duplicate:true});
+    throw error;
+  }
 }
 
 async function callTool(db, owner, name, args, ctx, meta) {
@@ -725,11 +841,12 @@ async function callTool(db, owner, name, args, ctx, meta) {
   }
   if (name === 'submit_sheet') return submitSheet(db, owner, args, ctx);
   if (name === 'submit_answer') return submit(db, owner, args, ctx);
+  if (cardTools.some(t => t.name === name)) return cardAction(db, owner, name, args, meta);
   if (name === 'submit_worksheet') return submitWorksheet(db, owner, args, meta);
   if (name === 'reopen_worksheet') {
     const e = await findWorksheet(db, owner, args.exercise_id, meta);
     if (!e) return { ...toolContent('找不到这条对话中的练习。'), isError: true };
-    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode);
+    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined);
   }
   if (name === 'create_worksheet') {
     const q = args.questions;
@@ -738,13 +855,15 @@ async function callTool(db, owner, name, args, ctx, meta) {
       return { ...toolContent('请提供 1 至 10 道题目。'), isError: true };
     }
     const session = crypto.randomUUID(), id = crypto.randomUUID(), now = Date.now();
+    const batch = q.length > 1 ? crypto.randomUUID() : null;
     await db.batch([
       sql(db, "INSERT INTO sessions (id,owner,created,host_conversation,display_mode) VALUES (?,?,?,?,'solo')",
         session, owner, now, await hostConversation(meta)),
-      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json) VALUES (?,?,?,?,?)',
-        id, session, q.join('\n'), now, q.length > 1 ? JSON.stringify(q) : null),
+      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json,card_batch) VALUES (?,?,?,?,?,?)',
+        id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch),
+      ...(batch ? q.map((_,i) => sql(db,'INSERT INTO card_drafts (exercise_id,page) VALUES (?,?)',id,i+1)) : []),
     ]);
-    return worksheetResult(session, id, q, 'solo');
+    return worksheetResult(session, id, q, 'solo', batch ? 1 : undefined);
   }
   if (name === 'begin_practice') {
     const id = crypto.randomUUID();
@@ -798,7 +917,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
     const pages = answer.questions_json ? [answer, ...await extraPages(db, answer.sheet_id)] : [answer];
     for (const [index, page] of pages.entries()) {
       if (questions[index]) content.push({ type: 'text', text: (pages.length > 1 ? (index + 1) + '. ' : '') + questions[index] });
-      content.push({ type: 'image', data: page.image, mimeType: page.mime_type });
+      content.push(page.image ? { type: 'image', data: page.image, mimeType: page.mime_type } : {type:'text',text:'未作答'});
     }
     if (answer.sheet_id) {
       await sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
@@ -854,7 +973,7 @@ async function dispatch(env, owner, method, params, ctx) {
       const solo = soloResources.has(params.uri) && !soloCards.has(params.uri);
       const presentation = solo && !desktop ? 'fullscreen' : 'inline';
       const bound = chatBoundResources.has(params.uri) || soloFullResources.has(params.uri);
-      const text = [worksheetUri, worksheetLegacy].includes(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
+      const text = [cardUri, cardLegacy].includes(params.uri) ? cardHtml : [worksheetUri, worksheetLegacy].includes(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
         .replace('data-launch="false"', 'data-launch="' + launchers.has(params.uri) + '"')
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)

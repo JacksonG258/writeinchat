@@ -15,11 +15,14 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   sqlite.exec(await readFile('drizzle/0004_review_text.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0005_practice_chat.sql', 'utf8'));
   sqlite.exec(await readFile('drizzle/0006_worksheets.sql', 'utf8'));
+  sqlite.exec(await readFile('drizzle/0007_question_cards.sql', 'utf8'));
   const DB = { async batch(statements) {
     sqlite.exec('BEGIN');
     try {
-      for (const statement of statements) await statement.run();
+      const results = [];
+      for (const statement of statements) results.push(await statement.run());
       sqlite.exec('COMMIT');
+      return results;
     } catch (error) { sqlite.exec('ROLLBACK'); throw error; }
   }, prepare: (query) => ({ bind: (...values) => ({
     all: async () => ({ results: sqlite.prepare(query).all(...values) }),
@@ -260,10 +263,68 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(soloLaunch.opened_at, undefined);
   assert.equal((await call('board_status',soloArgs)).structuredContent.session.mode,'solo');
   const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jW9sAAAAASUVORK5CYII=';
+  await t.test('separate card calls share only the intended worksheet and commit one reviewed batch', async () => {
+    const run = (name, args) => inThread(name,args,'group');
+    const questions = ['one','two','three'];
+    const first = (await run('create_worksheet',{questions})).structuredContent;
+    assert.deepEqual(first.questions,['one']);
+    assert.deepEqual(first.remaining_pages,[2,3]);
+    const {exercise_id} = first;
+    const ref = {exercise_id,page:3};
+    for (const page of [3,2,1]) {
+      const card = (await run('open_question_card',{exercise_id,page})).structuredContent;
+      assert.deepEqual(card.questions,[questions[page-1]]);
+      assert.equal(card.total,3);
+      assert.equal(card.page,page);
+    }
+    assert.ok((await run('open_question_card',{exercise_id,page:4})).isError);
+    assert.ok((await inThread('card_status',ref,'wrong')).isError);
+    assert.ok((await call('enable_card_sync',ref,'wrong')).isError);
+    const save = (page,revision=0) => run('save_card_draft',{exercise_id,page,revision,
+      strokes:JSON.stringify([{mode:'pen',size:5,points:[{x:page,y:revision,pressure:.5}]}]),
+      image,mime_type:'image/png',answered:true});
+    assert.ok((await save(1)).isError);
+    await run('enable_card_sync',ref);
+    await save(3);
+    await save(1);
+    const state = async () => (await run('card_status',{...ref,restore:true})).structuredContent;
+    assert.deepEqual((await state()).missing,[2]);
+    assert.equal(JSON.parse((await state()).strokes)[0].points[0].x,3);
+    const commit = (revisions,allow_blank=false) => run('submit_cards',{...ref,revisions,allow_blank});
+    assert.ok((await commit([1,0,1])).isError);
+    await save(2);
+    assert.ok((await commit([1,0,1],true)).isError);
+    await save(1,1);
+    assert.ok((await save(1)).isError);
+    sqlite.exec("CREATE TRIGGER fail_card BEFORE INSERT ON worksheet_pages WHEN NEW.page_number=3 BEGIN SELECT RAISE(ABORT,'simulated failure'); END");
+    assert.equal(await commit([2,1,1]),undefined);
+    sqlite.exec('DROP TRIGGER fail_card');
+    assert.deepEqual((await state()).revisions,[2,1,1]);
+    const result = (await commit([2,1,1])).structuredContent;
+    assert.ok(result.submitted && !result.duplicate);
+    assert.ok((await commit([2,1,1])).structuredContent.duplicate);
+    assert.equal(sqlite.prepare('SELECT count(*) AS n FROM card_drafts WHERE exercise_id=?').get(exercise_id).n,0);
+    const answer = await run('get_submission',{submission_id:result.submission_id});
+    assert.deepEqual(answer.content.filter(c=>c.type==='text').map(c=>c.text),['1. one','2. two','3. three']);
+    assert.equal(answer.structuredContent.page_count,3);
+  });
+  await t.test('a skipped card stays in its correct position', async () => {
+    const run = (name,args) => inThread(name,args,'blank');
+    const {exercise_id} = (await run('create_worksheet',{questions:['a','b','c']})).structuredContent;
+    const ref = {exercise_id,page:2};
+    await run('enable_card_sync',ref);
+    await run('save_card_draft',{...ref,revision:0,answered:true,image,mime_type:'image/png',
+      strokes:'[{"mode":"pen","size":5,"points":[{"x":1,"y":1,"pressure":0.5}]}]'});
+    const {submission_id} = (await run('submit_cards',{exercise_id,page:3,revisions:[0,1,0],allow_blank:true})).structuredContent;
+    const answer = await run('get_submission',{submission_id});
+    assert.deepEqual(answer.content.map(c=>c.text||c.type),['1. a','未作答','2. b','image','3. c','未作答']);
+  });
   await t.test('independent cards, atomic submission, retry and ordered worksheet review', async () => {
     const run = (name, args) => inThread(name, args, 'worksheet');
     const questions = ['2 + 3 = ?', '7 - 2 = ?', '9 / 3 = ?'];
     const {session_id, exercise_id} = (await run('create_worksheet', {questions})).structuredContent;
+    // Exercise the v1 submission path for cards created before migration 0007.
+    sqlite.prepare('UPDATE exercises SET card_batch=NULL WHERE id=?').run(exercise_id);
     const other = (await run('create_worksheet', {questions:['']})).structuredContent;
     assert.notEqual(other.exercise_id, exercise_id);
     assert.deepEqual((await run('reopen_worksheet', {exercise_id})).structuredContent.questions, questions);

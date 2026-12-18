@@ -27,7 +27,7 @@ writeinchat adds a handwriting board to a ChatGPT conversation. Use it to work t
 2. **On iPad**, sign in with the same account and open that exact conversation. Open the board and choose **平板＋显示器** (Two screens). No pairing code is needed.
 3. Write with Apple Pencil and tap **Submit**. ChatGPT reviews the page in the original chat. Read the explanation on your computer while you work through the next step on iPad.
 
-The board sends a page when you submit. It doesn't stream each pen stroke to your computer. After the page is saved, the board clears so you can keep writing.
+Single boards send a page when you submit. For separate question cards, enabling group sync saves drafts to the server before submission. Confirm the whole set on the last card. It doesn't stream each pen stroke to your computer. After the page is saved, the board clears so you can keep writing.
 
 ### Choose your setup
 

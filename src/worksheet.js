@@ -4,6 +4,9 @@ let exerciseId, draftKey, submissionId, pages = [], saving = false, confirming =
 let penDown = false;
 const submitLabel = () => pages.length > 1 ? '统一交卷' : '交卷';
 
+let cardSync;
+/* CARD_JS */
+
 function persist() {
   try {
     localStorage.setItem(draftKey, JSON.stringify({ submissionId, strokes: pages.map(p => p.strokes) }));
@@ -12,6 +15,7 @@ function persist() {
 }
 
 function refresh() {
+  if (cardSync) return cardSync.refresh();
   const done = pages.filter(p => p.answered()).length;
   byId('progress').textContent = '已作答 ' + done + ' / ' + pages.length;
   submit.disabled = saving || penDown || !done;
@@ -21,6 +25,7 @@ function refresh() {
 }
 
 function changed() {
+  if (cardSync) return cardSync.changed();
   submissionId = null;
   confirming = false;
   message.textContent = '';
@@ -78,6 +83,7 @@ function createPage(question, index, strokes) {
   paper.onpointerdown = e => {
     if (penDown || e.button !== 0) return;
     if (e.pointerType === 'touch') {
+      if (cardSync) return;
       pan = { id: e.pointerId, y: e.clientY, top: paperScroll.scrollTop };
       paper.setPointerCapture(e.pointerId);
       return;
@@ -170,10 +176,15 @@ function bindFromToolResult(result) {
   if (exerciseId || !data?.exercise_id || !data.bound_session || !data.questions?.length) return;
   boundSession = data.bound_session;
   exerciseId = data.exercise_id;
+  if (data.page && typeof bindCard === 'function') {
+    bindCard(data);
+    return;
+  }
   draftKey = 'writeinchat:worksheet:' + boundSession + ':' + exerciseId;
   let draft;
   try { draft = JSON.parse(localStorage.getItem(draftKey)); } catch {}
   submissionId = draft?.submissionId;
+  if (data.questions.length === 1) byId('pages').style.maxHeight = 'none';
   pages = data.questions.map((q, i) => createPage(q, i, draft?.strokes?.[i] || []));
   message.textContent = draft ? '已恢复本机草稿' : '用触控笔或鼠标书写';
   refresh();
