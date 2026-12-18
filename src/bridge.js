@@ -67,6 +67,9 @@ async function tool(name, args = {}) {
   const result = legacyBridge ? await window.openai.callTool(name, args)
     : await rpc('tools/call', { name, arguments: args });
   if (result?.isError) throw new Error(result.content?.[0]?.text || '答题板暂时无法完成此操作。');
+  if (name === 'card_status' && result?._meta?.submittedPage) {
+    return {...result.structuredContent, submittedPage:result._meta.submittedPage};
+  }
   if (result?.structuredContent) return result.structuredContent;
   return JSON.parse(result.content[0].text);
 }

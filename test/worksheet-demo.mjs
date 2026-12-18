@@ -37,8 +37,9 @@ function add(index) {
 }
 function handle(name,args,index) {
   if (name === 'card_visible') return {ok:true};
-  if (submitted) return {submitted,duplicate:true};
   const draft = drafts[index];
+  if (submitted) return {submitted,duplicate:true,submittedPage: draft.answered
+    ? {image:draft.image,mime_type:draft.mime_type} : {image:''}};
   if (name === 'card_status') return {enabled:true,revisions:drafts.map(d=>d.revision),
     missing:drafts.flatMap((d,i)=>d.answered?[]:[i+1]), strokes:args.restore?draft.strokes:undefined};
   if (name === 'save_card_draft') {

@@ -65,7 +65,9 @@ function createPage(question, index, strokes) {
   /* PALETTE_JS */
   /* INK_JS */
   paper.setAttribute('aria-label', '第 ' + (index + 1) + ' 题手写区');
+  let asleep = false, readOnly = false, savedTop = 0;
   function fitPaper() {
+    if (asleep || readOnly) return;
     resizeInk();
     paperScroll.style.setProperty('--covered', (tray.offsetHeight + 28) + 'px');
   }
@@ -89,11 +91,13 @@ function createPage(question, index, strokes) {
   }
   if (strokes.length) measureInk();
   function update() {
-    undo.disabled = saving || penDown || !strokes.length;
-    redo.disabled = saving || penDown || !future.length;
+    undo.disabled = asleep || saving || penDown || !strokes.length;
+    redo.disabled = asleep || saving || penDown || !future.length;
   }
   function startStroke(source, id, sample) {
-    if (saving || penDown || grab) return false;
+    if (saving || penDown || grab || readOnly) return false;
+    // A pen event can arrive one frame before the visibility notification.
+    wake();
     haltPan();
     const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
     active = { source, id, stroke };
@@ -122,13 +126,63 @@ function createPage(question, index, strokes) {
     update();
   }
   measureTray();
+  function sleep() {
+    if (active || grab || scroll || readOnly || asleep) return;
+    haltPan();
+    asleep = true;
+    savedTop = paperScroll.scrollTop;
+    // Preserve intrinsic layout while releasing just the raster, not the vectors/history.
+    paper.style.aspectRatio = paper.width + ' / ' + paper.height;
+    paper.width = paper.height = 1;
+    update();
+  }
+  function wake() {
+    if (!asleep) return;
+    asleep = false;
+    const width = previousWidth;
+    fitPaper();
+    paper.style.aspectRatio = '';
+    paperScroll.scrollTop = width ? savedTop * previousWidth / width : savedTop;
+    update();
+  }
+  // A submitted page is read-only. Never substitute a thumbnail for export.
+  function preview(image, large = fullscreen) {
+    readOnly = true;
+    haltPan();
+    tray.hidden = true;
+    trayObserver?.disconnect();
+    observer.disconnect();
+    cancelAnimationFrame(liftFrame);
+    paper.style.aspectRatio = '';
+    paper.style.cursor = 'default';
+    paperScroll.style.setProperty('--covered', '0px');
+    const ratio = image?.naturalHeight / image?.naturalWidth || logicalHeight / logicalWidth;
+    const width = Math.min(large ? (image?.naturalWidth || 1800) : 480,
+      Math.sqrt((large ? 5000000 : 300000) / ratio), 8192 / ratio);
+    paper.width = Math.max(1,Math.floor(width));
+    paper.height = Math.max(1,Math.floor(width * ratio));
+    if (image) {
+      ink.imageSmoothingQuality = 'high';
+      ink.drawImage(image,0,0,paper.width,paper.height);
+    } else if (image === undefined) {
+      ink.setTransform(paper.width/logicalWidth,0,0,paper.height/logicalHeight,0,0);
+      redraw();
+    }
+    future.length = 0;
+    if (image !== undefined) strokes = [];
+  }
   function dispose() {
     haltPan();
     cancelAnimationFrame(liftFrame);
     trayObserver?.disconnect();
     observer.disconnect();
   }
-  return { dispose, endInput: () => { if (active) finishStroke(); }, get strokes() { return strokes; }, restore, update, answered: () => hasInk, export: imageForSubmission };
+  return {
+    sleep, wake, preview, dispose, restore, update,
+    endInput() { if (active) finishStroke(); },
+    get strokes() { return strokes; },
+    answered: () => hasInk, export: imageForSubmission,
+  };
 }
 
 cancel.onclick = () => { confirming = false; message.textContent = ''; refresh(); };
@@ -163,6 +217,7 @@ submit.onclick = async () => {
     }
     submit.hidden = true;
     submit.disabled = true;
+    for (const page of pages) page.preview();
     for (const b of document.querySelectorAll('article button,article input')) b.disabled = true;
   } catch (error) {
     saving = false;
@@ -182,7 +237,10 @@ function applyHostContext(context) {
     const changed = fullscreen !== (mode === 'fullscreen');
     fullscreen = mode === 'fullscreen';
     document.documentElement.classList.toggle('fullscreen', fullscreen);
-    if (changed) cardSync?.visibility();
+    if (changed) {
+      cardSync?.displayChanged();
+      if (submit.hidden && !cardSync && saving) for (const page of pages) page.preview();
+    }
     expand.title = fullscreen ? '退出全屏' : '全屏';
     expand.setAttribute('aria-label', expand.title);
     displayError.textContent = '';
@@ -267,6 +325,7 @@ async function connectWorksheet() {
   try {
     const bridge = await rpc('ui/initialize', { protocolVersion: '2026-01-26',
       appInfo: { name: 'writeinchat', version: '1.0.0' }, appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] } }, 4500);
+    if (disposed) return;
     notify('ui/notifications/initialized', {});
     applyHostContext(bridge?.hostContext);
     canSend = supportsMessages(bridge);

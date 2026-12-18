@@ -5,6 +5,7 @@ function bindCard({page, total, questions, card_key}) {
   const last = page === total;
   const notice = byId('notice'), progress = byId('progress');
   let board, revision, status, timer, polling, failure, selection;
+  let cacheFailed = false;
   let dirty = false, uploading = false, closed = false, busy = false;
   document.body.classList.add('separate');
   progress.textContent = '第 ' + page + ' / ' + total + ' 题';
@@ -34,18 +35,51 @@ function bindCard({page, total, questions, card_key}) {
         : board.answered() ? '已自动保存 · 在最后一题统一交卷' : '用触控笔或鼠标书写 · 草稿自动保存到服务器';
     }
     cancel.hidden = !selection;
-    notice.textContent = failure || '';
+    notice.textContent = [failure, dirty && cacheFailed && '本机无法保存草稿，同步成功前请勿关闭此页。'].filter(Boolean).join(' ');
   }
 
-  function finish() {
+  let previewVersion = 0, useSavedPage = false;
+  async function preview(sheet) {
+    const version = ++previewVersion;
+    if (!useSavedPage) return board.preview();
+    try {
+      sheet ??= (await query(true)).submittedPage;
+      if (!sheet) throw Error();
+      let image = null;
+      if (sheet.image) {
+        image = new Image();
+        image.src = 'data:' + sheet.mime_type + ';base64,' + sheet.image;
+        await image.decode();
+      }
+      if (version !== previewVersion || disposed) return;
+      board.preview(image);
+      notice.textContent = image ? '' : '本题未作答';
+    } catch {
+      if (version === previewVersion && !disposed) notice.textContent = '答卷预览加载失败，请切换全屏重试。';
+    }
+  }
+
+  function finish(result) {
+    if (disposed) return;
+    board?.endInput();
     closed = saving = true;
     observer?.disconnect();
+    clearTimeout(sleepTimer);
     clearTimeout(timer);
     clearTimeout(polling);
-    if (!dirty) try { localStorage.removeItem(key); } catch {}
+    if (!board) {
+      let local;
+      try { local = JSON.parse(localStorage.getItem(key)); } catch {}
+      dirty = Array.isArray(local?.strokes);
+      show(dirty ? local.strokes : []);
+    }
+    // A peer may have submitted a newer revision. Never present stale vectors as its answer.
+    useSavedPage = !dirty && !!result?.duplicate;
+    if (useSavedPage) board.preview(null);
+    void preview(result?.submittedPage);
     submit.hidden = cancel.hidden = true;
     message.textContent = '本组已交卷';
-    notice.textContent = dirty ? '此卡片尚未同步的修改未计入已交答卷。' : '';
+    notice.textContent = dirty ? '此处保留本机未同步笔迹，可能与已交答卷不同。' : '';
     for (const el of document.querySelectorAll('article button, article input')) el.disabled = true;
   }
 
@@ -55,7 +89,10 @@ function bindCard({page, total, questions, card_key}) {
   }
 
   function cache() {
-    try { localStorage.setItem(key, JSON.stringify({revision, strokes:board.strokes})); } catch {}
+    try {
+      localStorage.setItem(key, JSON.stringify({revision, strokes:board.strokes}));
+      cacheFailed = false;
+    } catch { cacheFailed = true; }
   }
 
   async function flush() {
@@ -69,10 +106,15 @@ function bindCard({page, total, questions, card_key}) {
         answered:board.answered(), ...board.export()});
       if (disposed) return;
       if (result.submitted) return finish();
+      const base = revision;
       revision = result.revision;
       dirty = penDown || strokes !== JSON.stringify(board.strokes);
       if (dirty) cache();
-      else try { localStorage.removeItem(key); } catch {}
+      else try {
+        // Another mounted copy may have written a different draft during this upload.
+        const cached = JSON.parse(localStorage.getItem(key));
+        if (cached?.revision === base && JSON.stringify(cached.strokes) === strokes) localStorage.removeItem(key);
+      } catch {}
     } catch (error) { failure = error.message; }
     finally {
       uploading = false;
@@ -85,7 +127,12 @@ function bindCard({page, total, questions, card_key}) {
     }
   }
 
-  cardSync = { refresh, visibility, dispose, endInput: () => board?.endInput(), changed() {
+  cardSync = {
+    refresh, visibility, dispose, changed:markDirty,
+    displayChanged() { if (closed) void preview(); else visibility(); },
+    endInput: () => board?.endInput(),
+  };
+  function markDirty() {
     generation++;
     clearTimeout(polling);
     selection = null;
@@ -95,9 +142,28 @@ function bindCard({page, total, questions, card_key}) {
     refresh();
     clearTimeout(timer);
     timer = setTimeout(flush, 450);
-  } };
+  }
+
+  let sleepTimer;
+  function canSleep() {
+    return board && !closed && !disposed && !fullscreen && (visible === false || document.hidden) &&
+      !dirty && !failure && !penDown && !uploading && !busy && !saving;
+  }
+  function updateMemory() {
+    if (canSleep()) {
+      sleepTimer ??= setTimeout(() => {
+        sleepTimer = undefined;
+        if (canSleep()) board.sleep();
+      }, 60000);
+    } else {
+      clearTimeout(sleepTimer);
+      sleepTimer = undefined;
+      if (foreground()) board?.wake();
+    }
+  }
 
   function schedule() {
+    updateMemory();
     clearTimeout(polling);
     if (closed || disposed || syncing || busy || dirty || !foreground()) return;
     const delay = visible === undefined && !fullscreen && board ? 30000 : !status || last ? 3500 : 12000;
@@ -120,7 +186,7 @@ function bindCard({page, total, questions, card_key}) {
         next = await query(true);
         if (stale()) return;
       }
-      if (next.submitted) return finish();
+      if (next.submitted) return finish(next);
       if (selection && next.revisions.some((v,i) => v !== selection.revisions[i])) selection = null;
       status = next;
       failure = '';
@@ -132,7 +198,10 @@ function bindCard({page, total, questions, card_key}) {
         show(JSON.parse(next.strokes));
         if (local && Array.isArray(local.strokes)) {
           show(local.strokes);
-          if (local.revision === revision) cardSync.changed();
+          if (JSON.stringify(local.strokes) === next.strokes) {
+            // A save may have succeeded just before the old frame was torn down.
+            try { localStorage.removeItem(key); } catch {}
+          } else if (local.revision === revision) cardSync.changed();
           else {
             // Never rebase unsent ink onto a different server revision.
             revision = local.revision;
@@ -153,6 +222,7 @@ function bindCard({page, total, questions, card_key}) {
 
   function visibility() {
     if (closed || disposed) return;
+    updateMemory();
     if (!foreground()) {
       clearTimeout(polling);
       queued = false;
@@ -169,12 +239,13 @@ function bindCard({page, total, questions, card_key}) {
     observer?.disconnect();
     clearTimeout(timer);
     clearTimeout(polling);
+    clearTimeout(sleepTimer);
     board?.dispose();
   }
 
   cancel.onclick = () => { selection = null; refresh(); void sync(); };
   submit.onclick = async () => {
-    if (closed || busy || penDown || uploading) return;
+    if (closed || disposed || busy || penDown || uploading) return;
     if (!board) return sync();
     if (dirty) return flush();
     generation++;
@@ -186,7 +257,7 @@ function bindCard({page, total, questions, card_key}) {
       if (!last) return;
       if (!selection) {
         status = await query(false);
-        if (status.submitted) return finish();
+        if (status.submitted) return finish(status);
         if (status.missing.length === total) throw new Error('还没有同步的答案，请先作答。');
         if (status.revisions[page-1] !== revision) throw new Error('本题有更新，请稍后重新确认。');
         selection = { revisions: status.revisions, allow_blank: !!status.missing.length,
@@ -197,8 +268,9 @@ function bindCard({page, total, questions, card_key}) {
       const {revisions, allow_blank} = selection;
       selection = null;
       const result = await tool('submit_cards', {...ref, revisions, allow_blank});
+      if (disposed) return;
       if (!result.submitted) throw new Error('未确认交卷，请重试。');
-      finish();
+      finish(result);
       if (!result.duplicate) {
         try {
           await sendSheetForReview(result.submission_id);
@@ -230,6 +302,6 @@ function bindCard({page, total, questions, card_key}) {
     });
     observer.observe(document.querySelector('main'));
   }
-  window.addEventListener('online', visibility, {signal:life.signal});
+  onWindow('online', visibility);
   void sync();
 }
