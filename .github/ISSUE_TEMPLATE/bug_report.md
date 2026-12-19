@@ -1,6 +1,6 @@
 ---
 name: 使用问题 / Bug report
-about: 报告书写、交卷、原题或点评异常 / Report an unexpected result
+about: 报告画布、纸张、发送、交卷或点评异常 / Report an unexpected result
 title: ""
 ---
 
@@ -10,7 +10,7 @@ title: ""
 ### 设备和入口 / Environment
 
 - 设备、系统和 ChatGPT 版本 / Device, OS and ChatGPT version
-- 打开位置及答题模式 / Entry point and mode
+- 打开位置、模式、纸张及页码 / Entry point, mode, paper and page
 - 横屏、竖屏或分屏 / Orientation and window size
 
 ### 复现步骤 / Steps to reproduce

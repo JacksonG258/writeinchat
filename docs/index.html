@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>writeinchat · Sketch, write and solve in ChatGPT</title>
+<meta name="description" content="Sketch an idea, write a formula or solve a problem by hand. Send it back to the same ChatGPT conversation.">
+<link rel="icon" href="assets/writeinchat.png">
+<link rel="stylesheet" href="overview.css">
+<header>
+  <a class="brand" href="./index.html"><img src="assets/writeinchat.png" width="36" height="36" alt="">writeinchat</a>
+  <nav><a href="#start" data-zh="快速开始">Quick start</a><a href="https://github.com/JacksonG258/writeinchat/tree/codex/freehand-continuous">GitHub</a><a id="language" href="?lang=zh" lang="zh-CN">简体中文</a></nav>
+</header>
+<main>
+  <div class="intro">
+    <h1 data-zh="在 ChatGPT 里，直接动笔。">Draw your idea in ChatGPT.</h1>
+    <p data-zh="画个草图、写下公式，或把卡住的那一步发回原对话。">Sketch a layout, write a formula or show the step where you got stuck. Send it back to the same chat.</p>
+  </div>
+  <figure id="story">
+    <div><strong data-zh="手绘草图">Your sketch</strong><img data-shot="sketch" src="assets/sketch-en-light.png" alt="A handwritten RIDGE layout on dotted paper" data-alt="点阵纸上的 RIDGE 网页草图"></div>
+    <div><strong data-zh="网页设计示例">Example web design</strong>
+      <div class="poster" role="img" aria-label="Ridge">
+        <div>RIDGE</div>
+        <span data-zh="山径手记　/　第一期">Trail journal &nbsp; / &nbsp; No. 01</span>
+        <b data-zh="探索路线">Explore trails</b>
+      </div>
+    </div>
+  </figure>
+  <p class="note" data-zh="画布来自实际组件，笔迹为模拟输入。网页为设计示例，实际回复会随提示和模型变化。">The board uses simulated pen input. The design is an illustration of one possible result. Responses vary.</p>
+  <section id="start">
+    <h2 data-zh="从一张纸开始">Start with a page</h2>
+    <p data-zh="在支持应用的 ChatGPT 对话中输入 @，选中 writeinchat，再试试下面的提示。">Type @ in a supported ChatGPT conversation, select writeinchat and try a prompt below.</p>
+    <blockquote data-zh="给我一张点阵纸。等我画好，再按草图写一个适合手机浏览的登山网站首页。">Give me dotted paper. Wait for my sketch, then turn it into a mobile-friendly hiking homepage.</blockquote>
+    <p data-zh="画完点「发送」。想改哪一处，直接在同一条对话里接着说。">Draw and tap Send. Ask for changes in the same conversation.</p>
+    <a class="guide" href="https://github.com/JacksonG258/writeinchat/blob/codex/freehand-continuous/docs/english.md#deploy-your-own-copy" data-zh="找不到 writeinchat？查看连接和部署指南">Missing writeinchat? See the setup guide</a>
+  </section>
+  <section class="pair">
+    <div><h2 data-zh="每一页，选适合的纸">Pick a paper for each page</h2>
+    <p data-zh="点全屏旁的纸张图标，预览十二种纸样。一本最多十页，每次只发送当前页的笔迹。">Preview twelve papers next to fullscreen. Use up to ten pages and send the ink from one page at a time.</p>
+    <blockquote data-zh="给我三页等距网格纸。等我画好积木，再帮我数一数。">Give me three isometric pages. After I draw a stack of blocks, help me count them.</blockquote></div>
+    <img data-shot="papers" src="assets/papers-en-light.png" alt="Paper picker beside a cube drawing" data-alt="立方体草图和十二种纸样选单">
+  </section>
+  <section class="pair">
+    <div><h2 data-zh="把解题过程写给 ChatGPT 看">Show your working</h2>
+    <p data-zh="手写解题后点「交卷」。多题练习会自动同步草稿，在最后一张题卡核对并统一交卷。">Write your steps and tap Submit. With multiple cards, drafts sync as you work. Confirm the whole set on the last card.</p>
+    <blockquote data-zh="出三道一元一次方程。交卷后只提示第一处错误，先别告诉我答案。">Give me three linear equations. When I submit, hint at the first error without giving away the answer.</blockquote></div>
+    <img data-shot="practice" src="assets/practice-en-light.png" alt="A worked equation on grid paper" data-alt="方格纸上的手写解题步骤">
+  </section>
+  <section><h2 data-zh="电脑看对话，平板接着写">Keep the chat in view</h2>
+    <p data-zh="在电脑上说「开启双屏自由书写」。在平板用相同账号打开同一对话中的同一张卡。电脑保持前台，平板点「发送」后再传图。">Ask for a two-screen writing pad on your computer. Open the same card on your tablet with the same account. Keep the chat visible on your computer. The drawing transfers when you tap Send.</p>
+    <a class="guide" href="https://github.com/JacksonG258/writeinchat/blob/codex/freehand-continuous/docs/english.md" data-zh="使用指南与数据说明">Read the guide and data notes</a>
+  </section>
+</main>
+<footer>writeinchat &nbsp; / &nbsp; Apache 2.0 <span data-zh="测试版 · 独立开源项目">Beta · Independent open-source project</span></footer>
+<script>
+const zh=new URLSearchParams(location.search).get('lang')==='zh';
+if(zh){
+  document.documentElement.lang='zh-CN';
+  document.querySelector('meta[name=description]').content='在 ChatGPT 里画草图、写公式、手写解题，把笔迹直接发回原对话。';
+  document.title='writeinchat · 在 ChatGPT 里手写、画图和解题';
+  for(const el of document.querySelectorAll('[data-zh]'))el.textContent=el.dataset.zh;
+  const heading=document.querySelector('h1');
+  const parts=heading.textContent.split('，');
+  heading.replaceChildren(...parts.map((part,index)=>{
+    const span=document.createElement('span');
+    span.textContent=part+(index===0?'，':'');
+    return span;
+  }));
+  for(const el of document.querySelectorAll('[data-alt]'))el.alt=el.dataset.alt;
+  for(const el of document.querySelectorAll('.guide'))el.href=el.href.replace('english.md','guide.zh-CN.md').replace('#deploy-your-own-copy','#连接与部署');
+  const language=document.getElementById('language');
+  language.lang='en';language.href='?lang=en';language.textContent='English';
+  document.querySelector('.brand').href='?lang=zh';
+}
+if(location.protocol==='file:'){
+  for(const el of document.querySelectorAll('.guide'))el.href=(zh?'guide.zh-CN.md':'english.md')+el.hash;
+}
+const media=matchMedia('(prefers-color-scheme:dark)');
+function setTheme(){
+  for(const el of document.querySelectorAll('[data-shot]'))el.src='assets/'+el.dataset.shot+'-'+(zh?'zh':'en')+'-'+(media.matches?'dark':'light')+'.png';
+}
+setTheme();media.addEventListener('change',setTheme);
+</script>
+</html>

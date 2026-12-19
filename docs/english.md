@@ -1,118 +1,89 @@
-# writeinchat setup and user guide
+# Using writeinchat
 
-[Overview](../README.md) · [中文首页](../README.zh-CN.md) · [Deploy your own copy](#deploy-your-own-copy) · [Board controls](#using-the-board) · [Development](#development)
+[Overview](../README.md) · [简体中文](guide.zh-CN.md) · [Connect](#deploy-your-own-copy) · [Troubleshooting](#troubleshooting) · [Developers](development.en.md)
 
-Write with Apple Pencil directly in a ChatGPT conversation. Keep the explanation on your computer while you work on iPad, or write right inside the chat on iPad alone. Tap **Submit** to send the current page without taking a screenshot or uploading a file by hand.
+Start by deciding what you want ChatGPT to receive. **Send** adds the current drawing to the conversation. **Submit** requests feedback on a solution. **Submit all** turns in a set of answers together. These instructions cover the Freehand beta.
+
+## Freehand
+
+1. In the conversation where you want the reply, select writeinchat with `@`. Ask “Open a blank page. When I send a diagram, explain it in one paragraph.”
+2. Use a pen or mouse. Draw a small diagram and tap **Send**. There is no separate grading step. Follow up in the same conversation.
+3. **Continue editing** starts a new draft from the sent page. Sending again creates another message. The earlier image stays as it was.
+4. To edit after reopening, choose **Save a local copy** after sending. Return to the original card on the same client and device. Removing that copy leaves the chat message intact.
+
+Want to compare three designs? Ask for three pages in one notebook. The page controls add and switch pages, up to ten. Each page has its own strokes, undo history and paper choice. Send each one, then ask ChatGPT to compare them. For a new canvas lower down in a long chat, ask for a fresh page.
+
+## Paper and controls
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/papers-en-dark.png">
+  <img width="720" src="assets/papers-en-light.png" alt="The paper button opens a menu of twelve previews next to a hand-drawn cube.">
+</picture>
+
+Ask for the paper by name or open the paper icon next to fullscreen. Select a thumbnail, or use the arrow keys and Enter. Escape dismisses the menu. A manual choice takes priority on that device when storage works.
+
+| Paper | Try it for |
+| --- | --- |
+| Blank · Dotted | Rough layouts, flowcharts and quick notes |
+| Grid · Fine grid · Graph | Algebra, scaled diagrams and graphs with axes |
+| Isometric | A cube, furniture or a room in three dimensions |
+| Ruled · Cornell | Linear notes or a cue column and a summary area |
+| Music staff · Handwriting | Five-line music notation or four-line English letter practice |
+| Tian grid · Mi grid | Chinese characters with center guides or added diagonals |
+
+Freehand opens on blank paper and practice opens on grid paper unless requested otherwise. Guides are visual aids. **Draw any essential axes, staff lines or labels yourself** so they appear in the sent image.
+
+- Drag the six-dot handle to move the toolbar. Tap it to collapse or expand.
+- Select the pen or eraser, then adjust its width. Undo and redo affect the current page.
+- On a tablet, write with the stylus and scroll with a finger. Fullscreen availability depends on the host.
+- The first user message sets the default interface language. Chinese selects Simplified Chinese, other or unknown languages select English. To switch deliberately, ask “Switch the writeinchat interface to Chinese.” The question and handwriting stay unchanged. Hosts without a stable session identifier may need a reminder.
+
+## Two devices
+
+On your computer ask “Open a two-screen writing pad.” Keep the receiving card visible in the foreground. On your iPad use the **same account, workspace, conversation and card**. A second request opens a different link.
+
+Tap **Send** on the tablet. Only a finished image is relayed. After confirmation the tablet offers a fresh page. Before writing again, **Previous drawing** can restore the last drawing. If the receiver is unavailable the tablet may send directly. Check the chat before retrying.
+
+Receiving pauses after roughly 15 idle minutes. Resume on the computer. A link expires after 24 hours. Open a fresh link then. Desktop refresh and fullscreen behavior vary by client.
 
 ## Try a problem
 
-If you already see **writeinchat** in ChatGPT’s `@` menu, select it and ask for a problem. You can also write a problem of your own on a blank page. Try a short prompt first.
+> Give me three linear equations, each on its own card. After I submit, point out the first incorrect step and wait for my correction.
 
-> Open the writing board for 2x + 3 = 9. When I submit, give me a hint in English about the first incorrect step. Don’t reveal the answer yet.
+Write on each card. Wait for automatic saves. On the **last card**, select **Submit all** and check the synced count. If a page is blank or missing, go back and finish it before confirming. A newer revision can require another confirmation. Submitted cards show a read-only preview.
 
-### Computer and iPad
-
-1. On your computer, leave the conversation with the problem open in the foreground.
-2. On iPad, use the **same account** and open **that conversation** from your history. Choose **Tablet + monitor** on the board. If you only see the question, select writeinchat and ask it to open the board in this chat. There is no pairing code.
-3. Write until you want feedback, then tap **Submit**. The app sends the page for review only when you submit it. Once the page is saved, the iPad clears the writing area.
-4. Read the feedback in the original chat on your computer. Keep it in view while you try the next step on iPad.
-
-### iPad alone
-
-Choose **In chat** to write inside the message and scroll through the surrounding explanation. For more space, choose **Tablet only**. Where the ChatGPT client supports it, pull up the native conversation panel to read a step, then slide it down to keep writing.
-
-[Compare all three modes](../README.md#choose-your-setup)
+For one question, tap **Submit** on its card. For a guided exercise across devices, explicitly ask for two-screen practice. Keep the prompt on the computer and open the same chat on iPad. In the mode selector choose the tablet and monitor option. For one device, use inline mode or request a fullscreen board. Math in the question can include LaTeX rendered by KaTeX.
 
 ## Deploy your own copy
 
-You need access to ChatGPT Sites and permission to create a plugin. A public Site link alone does not install a personal account’s plugin for a friend. Check [OpenAI’s hosting and sharing instructions](https://help.openai.com/en/articles/20001547-hosting-a-plugin-with-chatgpt-sites) for account and workspace requirements.
+If you already have access to a connected instance, select it in the chat. A repository ZIP contains source code. A private Site belongs to its owner. Neither alone connects a new account.
 
-### Set up with ChatGPT Sites
+For a separate instance you need a workspace that supports Sites, MCP and D1. Download the [beta source ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/codex/freehand-continuous.zip), attach it to a new conversation with Sites and ask:
 
-1. Download the [source ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip). It contains the project files and needs a host to run.
-2. On a computer, attach the ZIP to a new ChatGPT conversation, select Sites and send the request below.
-3. Review the proposed configuration and permissions. Once the Site is published privately, connect its plugin and [try a problem](#try-a-problem) on iPad using the same account.
+> Create a new private writeinchat Site from this source. Follow docs/development.en.md. Enable MCP, bind D1 as DB, set the new origin and project ID, run npm test and apply pending migrations. Publish privately and show me the connection entry. Leave other Sites unchanged.
 
-> Create a new private ChatGPT Site for writeinchat using the attached source. Follow the manual setup in docs/english.md. Use a Worker with MCP and a D1 database bound as DB. Configure the new Site ID and origin, apply the migrations in drizzle and run npm test. If the tests pass, publish privately and show me how to connect the plugin. Leave my existing Sites unchanged.
-
-### Manual setup
-
-1. Create a Site with MCP enabled and a D1 binding named `DB`. Record the project ID and the HTTPS origin.
-2. Copy [hosting.example.json](../.openai/hosting.example.json) to `.openai/hosting.json`. Replace `YOUR_SITE_PROJECT_ID` with your project ID.
-3. Put the HTTPS origin on a single line in `.openai/board-origin.txt`, for example `https://your-site.example.com`. Omit the trailing slash and any path. Keep both configuration files in your private build environment.
-4. Run `npm ci` and `npm test` and check `dist/.openai/hosting.json`. Apply the numbered [database migrations](../drizzle) to `DB` in order, skipping any that have already run. Deploy the Worker through your Site.
-5. Check that `GET /health` returns `{"ok":true}`. Connect the Site’s `/mcp` service in ChatGPT. Submit a sample page and confirm that feedback arrives in the conversation where you started.
-
-The server relies on the host to authenticate each user and set `oai-authenticated-user-id`. If you change hosts, use a trusted authentication layer and prevent clients from supplying that header directly.
-
-## Using the board
-
-Suppose you submit `2x = 9 + 3` as your second line. The example below marks the sign error and shows a hint you could read in the chat.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/demo-en-dark.png">
-  <img width="100%" src="assets/demo-en-light.png" alt="Illustrative hint next to simulated handwriting. If you subtract 3 on the left, what should you do on the right?">
-</picture>
-
-With the hint still visible on your computer, you can correct the calculation on iPad. Subtracting 3 from both sides gives `2x = 6`, then dividing both sides by 2 gives `x = 3`.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/board-en-dark.png">
-  <img width="100%" src="assets/board-en-light.png" alt="The handwritten solution shows 2x + 3 = 9, then 2x = 9 − 3, then 2x = 6 and finally x = 3. The movable toolbar sits below the work.">
-</picture>
-
-| On screen | What it does |
-| --- | --- |
-| Six-dot handle | Tap to collapse or expand the toolbar. Drag to move it away from your work. |
-| 笔 / 橡皮 | Select the pen or eraser. Adjust **粗细** to set the width for each tool separately. |
-| 显示题目 | Show the problem on iPad in two-screen mode. Scroll inside the question area to read longer prompts. |
-| Submit | Save the current page and request feedback. The board clears once the save succeeds. |
-| 查看原题 | Expand the original problem in the question message and read any synced feedback. |
-| 请求点评 | Retry a review request for a saved page when this button appears. |
+Connect the resulting app using the same account. Test one drawing and one practice card. See [manual setup](development.en.md#deploy-a-private-instance) for the configuration and smoke tests.
 
 ## Troubleshooting
 
-**The computer still shows the question.** Keep the same conversation in the foreground on both devices. The question message on the computer normally requests the review. If it doesn’t take over, the iPad can try after about eight seconds. That delay is separate from ChatGPT’s response time. Check **查看原题** for synced feedback. If needed, tap **请求点评** once or ask “Please review the handwritten page I just submitted.”
-
-**The chat bar opens differently on my iPad.** ChatGPT controls the native chat panel and keyboard. Choose **In chat** if you want the surrounding messages visible as you write.
-
-**I want to switch modes.** Submit your page first. In the original conversation, select writeinchat and ask it to open the writing board again. Unsaved handwriting may stay on the original device or board.
+| Symptom | What to do |
+| --- | --- |
+| No card or missing paper styles | Check the selected instance and version. Reopen the app in a new chat after a tool refresh. An old message can still reference an older widget. |
+| Only the last question appears | Some hosts replace consecutive widgets. Ask to reopen the missing question from the same exercise before submitting. |
+| Delivery uncertain | Look for the image in the original chat before tapping Send again. Keep the draft open. |
+| No feedback yet | Keep the original conversation visible and ask to review the last submission. Avoid resubmitting the same work. |
+| A page still counts as marked after erasing | A WebKit regression test detects residual pixels. Try Undo or use a fresh page before sending. |
 
 ## Data and privacy
 
-Freehand uses a separate device-local draft for each canvas. Unsent work may be lost when the host closes a frame if local storage is unavailable. Send delivers an image to the active ChatGPT conversation through `ui/message`. Compatible older clients can attach an uploaded ChatGPT file through widget state and send a short follow-up. Freehand does not store drawings in the writeinchat database. Check the conversation before retrying a timed-out send.
+| Action | Where the content goes |
+| --- | --- |
+| Ordinary freehand | Drafts and optional editable copies use local storage when available. Send passes an image to ChatGPT. Ordinary freehand images are not saved as practice submissions in D1. |
+| Two-screen freehand | When the receiver is ready, D1 temporarily holds an encrypted image for one claim within 16 seconds. Claiming or canceling clears the packet. Cleanup of expired packets may run later. Connection and receipt records have a separate lifetime. |
+| Practice | Single-board drafts try local storage. Independent multi-question cards automatically save strokes and images in the deployment database **before submission**. Submitting removes those server drafts and keeps the submitted answers. |
 
-Multi-question cards share one worksheet. The app automatically saves strokes and images to the deployment database when you pause. Unsubmitted drafts remain until submission or cleanup. Check the synced count on the last card before confirming. Submitting removes server drafts and keeps the submitted pages.
-
-The single board tries to keep drafts in local storage. Submitting exports a white-background PNG or JPEG of the page, without the grid and controls. ChatGPT reads that image during review. The deployment database stores practice sessions, questions, submitted images, account references and synced feedback. Event subscriptions also store callback URLs, signing keys and expiry times.
-
-Clearing the canvas leaves submitted records in the database. This repository has no scheduled cleanup for submitted pages. Before inviting others, restrict database access, set a retention period and provide a way to request deletion. Use fictional examples when reporting bugs.
+The deployment can retain questions, account references, images, synced reviews and callback configuration. Chat language uses a scoped identifier and revision. Clearing a page does not remove sent messages or database records. Local data may disappear after storage cleanup or device changes. Ask the operator about retention and deletion before sending sensitive content. Use fictional work in [bug reports](../CONTRIBUTING.md).
 
 ## Development
 
-Use Node.js 22.21 or newer. No additional packages or API keys are needed to build and test locally.
-
-```sh
-git clone https://github.com/JacksonG258/writeinchat.git
-cd writeinchat
-npm ci
-npm test
-```
-
-`npm test` builds the project and runs tests using an in-memory database and simulated callbacks. For a build alone, use `npm run build`. The interactive experience requires a ChatGPT host with MCP support.
-
-| Part | Source |
-| --- | --- |
-| Practice sessions, tools and account isolation | [server.js](../src/server.js) |
-| Board modes and submission | [board.js](../src/board.js) and [solo/board.js](../src/solo/board.js) |
-| Pen strokes, export and toolbar | [ink.js](../src/ink.js) and [palette.js](../src/palette.js) |
-| ChatGPT communication and feedback requests | [bridge.js](../src/bridge.js) and [review.js](../src/review.js) |
-| Original question and synced review | [receipt.js](../src/receipt.js) |
-
-## Contribute
-
-[Report an issue](https://github.com/JacksonG258/writeinchat/issues/new/choose) with your device, app version, mode and steps to reproduce. See the [contribution guide](../CONTRIBUTING.md) for code changes. Follow the [security policy](../SECURITY.md) for sensitive reports.
-
-## License
-
-Released under the [Apache License 2.0](../LICENSE). This independent project is not affiliated with OpenAI or Apple.
+See the [developer guide](development.en.md), [security policy](../SECURITY.md) and [license](../LICENSE).

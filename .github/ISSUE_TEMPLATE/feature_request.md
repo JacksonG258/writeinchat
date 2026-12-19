@@ -1,6 +1,6 @@
 ---
 name: 使用建议 / Feature request
-about: 描述学习场景和改进想法 / Suggest a change to your practice workflow
+about: 描述书写场景和改进想法 / Suggest a change to a writing or practice workflow
 title: ""
 ---
 
