@@ -58,7 +58,7 @@ function createPage(question, index, strokes) {
   }
   if (strokes.length) measureInk();
   function update() {
-    undo.disabled = asleep || saving || penDown || !strokes.length;
+    undo.disabled = asleep || saving || penDown || !edits.canUndo();
     redo.disabled = asleep || saving || penDown || !future.length;
   }
   function startStroke(source, id, sample) {
@@ -66,19 +66,13 @@ function createPage(question, index, strokes) {
     // A pen event can arrive one frame before the visibility notification.
     wake();
     haltPan();
-    const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
-    active = { source, id, stroke };
     penDown = true;
-    future.length = 0;
-    strokes.push(stroke);
-    recordDepth(stroke, stroke.points[0]);
-    paintSample(ink, stroke, 0, true);
+    beginInk(source,id,sample);
     refresh();
     return true;
   }
   function finishStroke() {
-    const {stroke} = active;
-    if (stroke.points.length > 1) paintSample(ink, stroke, stroke.points.length - 1, true);
+    finishInk();
     active = null;
     penDown = false;
     if (resizePending) fitPaper();
@@ -87,7 +81,7 @@ function createPage(question, index, strokes) {
   /* PAPER_INPUT_JS */
   function restore(next) {
     strokes = next;
-    future.length = 0;
+    edits.reset();
     redraw();
     measureInk();
     update();
@@ -114,6 +108,7 @@ function createPage(question, index, strokes) {
   }
   // A submitted page is read-only. Never substitute a thumbnail for export.
   function preview(image, large = fullscreen) {
+    tools.close();
     readOnly = true;
     haltPan();
     tray.hidden = true;
@@ -135,7 +130,7 @@ function createPage(question, index, strokes) {
       ink.setTransform(paper.width/logicalWidth,0,0,paper.height/logicalHeight,0,0);
       redraw();
     }
-    future.length = 0;
+    edits.reset();
     if (image !== undefined) strokes = [];
   }
   function dispose() {
@@ -148,6 +143,7 @@ function createPage(question, index, strokes) {
   return {
     sleep, wake, preview, dispose, restore, update,
     detach() {
+      tools.close();
       if (readOnly) preview(undefined,false);
       else sleep();
       card.remove();

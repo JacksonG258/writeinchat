@@ -36,7 +36,9 @@ Ask for the paper by name or open the paper icon next to fullscreen. Select a th
 Freehand opens on blank paper and practice opens on grid paper unless requested otherwise. Use **Include paper when sending** in the paper menu. Music staff, Tian grid, Mi grid, isometric, graph and handwriting paper include guides by default. Other styles start with guides off. Blank paper has no guides. Your device remembers each page’s choice for each style.
 
 - Drag the six-dot handle to move the toolbar. Tap it to collapse or expand.
-- Select the pen or eraser, then adjust its width. Undo and redo affect the current page.
+- Tap the swatch or tap the active pen or eraser again to open **Writing options**. Choose a pen or highlighter, then select a color. The two tools remember separate widths while this page is open.
+- **Pixel eraser** removes just the touched area. **Stroke eraser** removes the entire line you cross, even if you sweep over several lines at once.
+- **Clear page** removes the ink on this page and leaves the paper in place. Undo restores it in one step during the same editing session. To remove a page from the notebook, use the trash button instead.
 - On a tablet, write with the stylus and scroll with a finger. Fullscreen availability depends on the host.
 - The first user message sets the default interface language. Chinese selects Simplified Chinese, other or unknown languages select English. To switch deliberately, ask “Switch the writeinchat interface to Chinese.” The question and handwriting stay unchanged. Hosts without a stable session identifier may need a reminder.
 
@@ -74,7 +76,7 @@ Connect the resulting app using the same account. Test one drawing and one pract
 | Only the last question appears | Some hosts replace consecutive widgets. Ask to reopen the missing question from the same exercise before submitting. |
 | Delivery uncertain | Look for the image in the original chat before tapping Send again. Keep the draft open. |
 | No feedback yet | Keep the original conversation visible and ask to review the last submission. Avoid resubmitting the same work. |
-| A page still counts as marked after erasing | A WebKit regression test detects residual pixels. Try Undo or use a fresh page before sending. |
+| A page still counts as marked after erasing | Use Stroke eraser or Clear page in Writing options. |
 
 ## Data and privacy
 

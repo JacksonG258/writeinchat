@@ -1,3 +1,4 @@
+import { minify } from 'terser';
 import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 
 const [serverTemplate, template, css, script, bridge, receiptTemplate, receiptScript, review] = await Promise.all(
@@ -43,9 +44,9 @@ const comparisonHtml = localized(oldHtml.replace('/* BOARD_CSS */', () => oldCss
 const [mark, design, palette, controls, drawing, header, headerJs] = await Promise.all(
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
-const style = design + await readFile('docs/paper.css','utf8');
+const style = design + await readFile('docs/paper.css','utf8') + await readFile('docs/ink-tools.css','utf8');
 const paperPicker = await readFile('src/paper-style.html','utf8');
-const paperScript = await readFile('docs/paper-export.js','utf8') + '\n' + (await readFile('src/paper-style.js','utf8')).replace('/* PAPER_STYLES */ {}',()=>paperStyles);
+const paperScript = await readFile('docs/ink-tools.js','utf8') + '\n' + await readFile('docs/paper-export.js','utf8') + '\n' + (await readFile('src/paper-style.js','utf8')).replace('/* PAPER_STYLES */ {}',()=>paperStyles);
 const paperInput = await readFile('src/paper-input.js', 'utf8');
 // Self-contained math in sandboxed frames, without requests to a CDN.
 const katexRoot = 'node_modules/katex/';
@@ -104,7 +105,7 @@ export const worksheet = localized(withBridge(sheetMarkup({
 const paperNav = await readFile('src/freehand-nav.html','utf8');
 const freehandJs = (await Promise.all(['src/freehand-store.js','src/freehand.js']
   .map(path => readFile(path,'utf8')))).join('\n');
-export const freehand = localized(sheetMarkup({
+const freehandSource = localized(sheetMarkup({
   title:'自由书写', cancel:'取消', loading:'正在准备画布…', area:'自由书写区',
   submit:'<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-6.6 18-4.2-7.2L3 9.6 21 3ZM10.2 13.8 21 3"/></svg><span id="send-label">发送</span>',
 })
@@ -113,6 +114,12 @@ export const freehand = localized(sheetMarkup({
   .replace(/(<p id="status"[^>]*>.*?<\/p>)/, '$1<button id="keep-copy" hidden>保存本机副本</button>')
   .replace('/* BRIDGE_JS */', () => transport)
   .replace('/* CONTROLLER_JS */', () => freehandJs),linkJs);
+// Retain identifiers used by the optional relay and the insertion point for its script.
+const [prefix,freehandScript]=freehandSource.split('<script>');
+const [body,suffix]=freehandScript.split('</script>');
+const compact=await minify(body,{compress:false,mangle:false,format:{comments:/INK_LINK/}});
+if (!compact.code.includes('/* INK_LINK */')) throw Error('Missing relay insertion point');
+export const freehand=prefix+'<script>'+compact.code+'</script>'+suffix;
 export const linked = freehand.replace('/* INK_LINK */',()=>statusPoll+'\n'+linkJs);
 export const card = worksheet.replace('/* CARD_JS */', () => cardJs);
 const board = renderBoard(template, css, script);
@@ -131,8 +138,8 @@ if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) 
 const markUrl = 'data:image/svg+xml;base64,' + Buffer.from(mark).toString('base64');
 await mkdir('dist/server', { recursive: true });
 // Ship only the public product tour. Never expose arbitrary repository files.
-const tourFiles = ['index.html','demo.js','paper-export.js','overview.css','paper.css','assets/writeinchat.png','assets/ridge.svg'];
-for (const shot of ['sketch','papers','practice']) for (const lang of ['en','zh']) for (const theme of ['light','dark']) {
+const tourFiles = ['index.html','demo.js','ink-tools.js','ink-tools.css','paper-export.js','overview.css','paper.css','assets/writeinchat.png','assets/ridge.svg'];
+for (const shot of ['sketch','papers','practice','tools']) for (const lang of ['en','zh']) for (const theme of ['light','dark']) {
   tourFiles.push('assets/'+shot+'-'+lang+'-'+theme+'.png');
 }
 const tour = {};

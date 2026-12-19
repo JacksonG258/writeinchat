@@ -11,6 +11,7 @@ test('fractional input and continuous curves replay identically through pen and 
   const ink = {
     beginPath() {}, stroke() {}, fill() {},
     arc(...args) { ops.push(['dot', this.globalCompositeOperation, ...args]); },
+    lineTo(...args) { ops.push(['line',this.globalCompositeOperation,this.lineWidth,...args]); },
     moveTo(...args) { ops.push(['move', ...args]); },
     quadraticCurveTo(...args) { ops.push(['curve', this.globalCompositeOperation, this.lineWidth, ...args]); },
   };

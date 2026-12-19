@@ -44,7 +44,7 @@ npm run test:browser
 node scripts/capture-docs.mjs
 ```
 
-[截图脚本](../scripts/capture-docs.mjs)用 Chromium 加载实际组件，以模拟笔迹生成中英文、明暗两套截图，并从静态介绍页生成封面。提交前检查图片变化。WebKit 的整页擦除测试仍可能检测到残留像素，详见 [freehand.mjs](../test/freehand.mjs)。
+[截图脚本](../scripts/capture-docs.mjs)用 Chromium 加载实际组件，以模拟笔迹生成中英文、明暗两套截图，并从静态介绍页生成封面。提交前检查图片变化。[整页擦除测试](../test/freehand.mjs)检查 WebKit 残留像素。[工具测试](../test/writing-tools.mjs)验证颜色、透明度、整笔擦除和清空撤销。
 
 ## 验证一次完整练习
 

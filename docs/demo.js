@@ -33,11 +33,18 @@
     sun.moveTo(137+30*Math.cos(a),51+30*Math.sin(a));
     sun.lineTo(137+36*Math.cos(a),51+36*Math.sin(a));
   }
-  const history=[{sample:true}], future=[];
-  const sizes={pen:4,eraser:26};
+  const history=[{sample:true}];
+  const edits=inkTools.history(()=>history);
+  const future=edits.future;
+  const sizes={pen:4,marker:24,eraser:26};
   let mode='pen', active=null, frame=0;
   // Fit the original coordinate system on rotation, preserving the entire drawing.
   const base={width:pad.clientWidth,height:pad.clientHeight};
+  const samplePath=new Path2D();
+  const k=Math.min((base.width-16)/480,(base.height-16)/240);
+  const fit=new DOMMatrix().translate((base.width-480*k)/2,(base.height-240*k)/2).scale(k);
+  samplePath.addPath(ridge,fit);
+  samplePath.addPath(sun,fit);
   let scale=1, left=0, top=0;
   function resize(){
     const w=pad.clientWidth,h=pad.clientHeight;
@@ -69,6 +76,10 @@
       ctx.restore();
     }else{
       if(item.erase)ctx.globalCompositeOperation='destination-out';
+      else {
+        if(item.marker)ctx.globalCompositeOperation='destination-over';
+        ctx.strokeStyle=item.color+(item.marker?'70':'');
+      }
       ctx.lineWidth=item.width;
       ctx.stroke(item.path);
     }
@@ -76,12 +87,11 @@
   function render(){
     paint({clear:true});
     for(const item of history)paint(item);
-    if(active)paint(active);
+    if(active&&!active.group)paint(active);
     frame=0;
-    const empty=!history.length||history.at(-1).clear;
-    el('undo').disabled=!history.length;
+    el('undo').disabled=!edits.canUndo();
     el('redo').disabled=!future.length;
-    el('clear').disabled=el('preview').disabled=empty;
+    el('preview').disabled=!history.some(item=>!item.erase);
   }
   function commit(item){
     history.push(item);
@@ -92,42 +102,77 @@
     const box=pad.getBoundingClientRect();
     return [(e.clientX-box.left-left)/scale,(e.clientY-box.top-top)/scale];
   };
+  function trace(x,y) {
+    if(!active.group){active.path.lineTo(x,y);return;}
+    const next={x,y};
+    ctx.save();
+    ctx.resetTransform();
+    edits.remove(item=>!item.erase && inkTools.crossed(ctx,item.sample?samplePath:item.path,
+      item.width||2.7*k,active.last,next,active.width/2),active.group);
+    ctx.restore();
+    active.last=next;
+  }
   pad.onpointerdown=e=>{
     if(active || e.button!==0)return;
     pad.setPointerCapture(e.pointerId);
     const [x,y]=point(e);
     const path=new Path2D();
     path.moveTo(x,y);path.lineTo(x+.01,y);
-    active={id:e.pointerId,path,erase:mode==='eraser',width:sizes[mode]/scale};
+    const erase=mode==='eraser';
+    active={id:e.pointerId,path,erase,color:tools.color,marker:!erase&&tools.marker,width:sizes[currentSize()]/scale};
+    if(erase&&tools.whole) {
+      active.group={removed:[]};
+      active.last={x,y};
+      trace(x,y);
+    }
     render();
   };
   pad.onpointermove=e=>{
     if(active?.id!==e.pointerId)return;
     const samples=e.getCoalescedEvents?.();
-    for(const sample of samples?.length?samples:[e])active.path.lineTo(...point(sample));
+    for(const sample of samples?.length?samples:[e])trace(...point(sample));
     if(!frame)frame=requestAnimationFrame(render);
   };
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
     if(active?.id!==e.pointerId)return;
-    if(e.type==='pointerup')active.path.lineTo(...point(e));
+    if(e.type==='pointerup')trace(...point(e));
     const item=active; active=null;
     cancelAnimationFrame(frame);
-    commit(item);
+    if(item.group)render();else commit(item);
   };
-  for(const id of Object.keys(sizes))el(id).onclick=()=>{
-    mode=id;
-    for(const name of Object.keys(sizes))el(name).setAttribute('aria-pressed',String(mode===name));
-    el('width').max=mode==='pen'?14:64;
-    el('width').value=sizes[mode];
-    document.querySelector('output').value=sizes[mode];
+  const names={"书写选项": "Writing options", "笔": "Pen", "荧光笔": "Highlighter", "局部擦除": "Pixel eraser", "整笔擦除": "Stroke eraser", "清空本页": "Clear page", "墨黑": "Black", "蓝色": "Blue", "红色": "Red", "绿色": "Green", "紫色": "Purple", "橙色": "Orange", "柠檬黄": "Yellow", "天蓝": "Sky blue", "粉色": "Pink", "薄荷绿": "Mint", "淡紫": "Lilac", "杏橙": "Apricot"};
+  const translate=name=>local(names[name],name);
+  const currentSize=()=>mode==='eraser'?'eraser':tools.marker?'marker':'pen';
+  const tools=inkTools.mount({
+    button:el('ink-options'),widths:el('width').parentElement,
+    ui:{attr:(el,key,value)=>el.setAttribute(key,translate(value)),text:(el,value)=>el.textContent=translate(value)},
+    locked:()=>!!active,canClear:()=>history.some(item=>!item.erase),
+    listen:(type,handler)=>window.addEventListener(type,handler),
+    clear:()=>{edits.clear();render();},
+    choose(next,brush,rubber){
+      mode=next;
+      for(const name of ['pen','eraser'])el(name).setAttribute('aria-pressed',String(mode===name));
+      const title=translate(brush==='marker'?'荧光笔':'笔');
+      el('pen').querySelector('span').textContent=title;
+      el('pen').setAttribute('aria-label',title);
+      el('pen').title=title;
+      el('eraser').classList.toggle('whole',rubber==='whole');
+      const key=currentSize();
+      el('width').min=key==='pen'?1:6;
+      el('width').max=key==='pen'?14:64;
+      el('width').value=sizes[key];
+      el('width').parentElement.querySelector('output').value=sizes[key];
+    }
+  });
+  for(const name of ['pen','eraser'])el(name).onclick=()=>{
+    if(mode===name)el('ink-options').click();else tools.set(name);
   };
   el('width').oninput=e=>{
-    sizes[mode]=Number(e.target.value);
-    document.querySelector('output').value=sizes[mode];
+    sizes[currentSize()]=Number(e.target.value);
+    document.querySelector('output').value=e.target.value;
   };
-  el('undo').onclick=()=>{future.push(history.pop());render();};
-  el('redo').onclick=()=>{history.push(future.pop());render();};
-  el('clear').onclick=()=>commit({clear:true});
+  el('undo').onclick=()=>{if(!active){edits.undo();render();}};
+  el('redo').onclick=()=>{if(!active){edits.redo();render();}};
   el('preview').onclick=()=>{
     preview.width=pad.width;preview.height=pad.height;
     const out=preview.getContext('2d');

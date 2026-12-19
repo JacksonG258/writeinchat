@@ -154,6 +154,10 @@ main.connected #connection::before { background: #28b765; }
 .instruments button { position: relative; overflow: hidden; padding: 0 .85rem; gap: .42rem; }
 .instruments button[aria-pressed=true] { color: var(--action); background: var(--selection); }
 .implement { width: 1.34rem; height: 3.1rem; flex: none; margin-bottom: -9px; }
+.instruments #eraser.whole::after {
+  content:""; position:absolute; inset:5px 5px auto auto; width:7px; height:7px;
+  border-radius:50%; background:var(--action); box-shadow:0 0 0 1px var(--page);
+}
 .widths { width: clamp(11rem, 26vw, 16rem); }
 .stroke-control { gap: .5rem; font-size: .875rem; color: var(--sub); font-weight: 550; white-space: nowrap; }
 .stroke-control input {
@@ -217,7 +221,7 @@ output { width: 2.5ch; text-align: right; font-variant-numeric: tabular-nums; co
 }
 @media (max-width: 19.99rem) {
   .palette { border-radius: 1.2rem; flex-wrap: wrap; justify-content: center; }
-  .widths { order: 4; flex-basis: 100%; padding: 0 12px; }
+  .palette button { min-width:38px; }
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root { --glass: var(--page); }

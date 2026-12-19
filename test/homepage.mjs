@@ -29,6 +29,7 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   const click=id=>p.locator('#'+id).click();
   await p.waitForFunction(()=>document.querySelector('#pad').width>400);
   const sample=await bitmap();
+  await click('ink-options');
   await click('clear');
   const blank=await bitmap();
   assert.ok(sample!==blank);
@@ -37,10 +38,10 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   assert.ok(await bitmap()===sample);
   await click('redo');
   const box=await pad.boundingBox();
-  const draw=async()=>{
-    await p.mouse.move(box.x+50,box.y+70);
+  const draw=async(offset=70)=>{
+    await p.mouse.move(box.x+50,box.y+offset);
     await p.mouse.down();
-    await p.mouse.move(box.x+155,box.y+70,{steps:15});
+    await p.mouse.move(box.x+155,box.y+offset,{steps:15});
     await p.mouse.up();
   };
   await draw();
@@ -48,6 +49,20 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   assert.ok(line!==blank);
   await click('eraser');
   await draw();
+  assert.ok(await bitmap()!==line);
+  await click('undo');
+  assert.ok(await bitmap()===line);
+  await click('eraser');
+  await p.locator('[data-tool=whole]').click();
+  await p.keyboard.press('Escape');
+  await draw();
+  assert.ok(await bitmap()===blank);
+  await click('undo');
+  assert.ok(await bitmap()===line);
+  await click('ink-options');
+  await p.locator('[data-tool=marker]').click();
+  await p.locator('[data-color="#ffcd18"]').click();
+  await draw(130);
   assert.ok(await bitmap()!==line);
   await click('undo');
   assert.ok(await bitmap()===line);
@@ -75,6 +90,7 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   await p.emulateMedia({colorScheme:'dark'});
   await click('language');
   await p.locator('html[lang=zh-CN]').waitFor({state:'attached'});
+  await click('ink-options');
   await click('clear');
   const small=await pad.boundingBox();
   await p.touchscreen.tap(small.x+65,small.y+93);

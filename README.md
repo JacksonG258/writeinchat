@@ -32,6 +32,15 @@ Draw with a stylus or mouse and tap **Send**. Follow up in the same chat, for ex
 | Write on iPad, read on desktop | “Open a two-screen writing pad.” | Open the same card on both devices. The tablet sends each finished drawing to the conversation. |
 | Work through a problem | “Give me three linear equations. Hint at my first error when I submit.” | Write on each card. Confirm the synced set on the last one for a single review. |
 
+## Writing tools
+
+**Pen, eraser, undo and redo** stay on the floating toolbar. Tap the color swatch to choose from six ink colors, highlight without covering your writing, or adjust the width. Erase part of a line or swipe through whole strokes. **Clear page** affects only the current sheet and takes one tap to undo.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tools-en-dark.png">
+  <img width="720" src="docs/assets/tools-en-light.png" alt="Writing options and a hand-drawn triangle with a highlighted equation.">
+</picture>
+
 ## A paper for each page
 
 <picture>

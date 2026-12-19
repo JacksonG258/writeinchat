@@ -7,6 +7,7 @@
 <link rel="icon" href="assets/writeinchat.png">
 <link rel="stylesheet" href="paper.css">
 <link rel="stylesheet" href="overview.css">
+<link rel="stylesheet" href="ink-tools.css">
 <header>
   <a class="brand" href="#demo"><img src="assets/writeinchat.png" width="36" height="36" alt="">writeinchat</a>
   <nav><a href="#start" data-zh="快速开始">Quick start</a><a href="https://github.com/JacksonG258/writeinchat/tree/main">GitHub</a><a id="language" href="?lang=zh" lang="zh-CN">简体中文</a></nav>
@@ -21,7 +22,6 @@
       <strong id="try-title" data-zh="试写一下">Try it</strong>
       <div class="controls">
         <button id="paper-toggle" aria-expanded="false" aria-controls="papers"><i data-pattern="dotted"></i><span>Dotted</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
-        <button id="clear" data-zh="清空">Clear</button>
         <button id="preview" class="primary" data-zh="预览">Preview</button>
       </div>
     </div>
@@ -32,13 +32,14 @@
     <div class="controls tools">
       <button id="pen" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5M4 15l5 5"/></svg><span data-zh="画笔">Pen</span></button>
       <button id="eraser" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 13 10-10q1-1 2 0l6 6q1 1 0 2l-9 10H8l-5-5q-1-1 0-3ZM8 8l9 9M11 21h11"/></svg><span data-zh="橡皮">Eraser</span></button>
-      <input type="range" min="1" max="14" value="4" id="width" aria-label="Stroke width">
-      <output for="width">4</output>
+      <button id="ink-options"></button>
+      <label class="widths"><span data-zh="粗细">Width</span><input type="range" min="1" max="14" value="4" id="width" aria-label="Stroke width">
+      <output for="width">4</output></label>
       <button id="undo"><svg viewBox="0 0 24 24"><path d="M4 9h10a6 6 0 0 1 0 12H9M10 3 4 9l6 6"/></svg></button>
       <button id="redo"><svg viewBox="0 0 24 24"><path d="M20 9H10a6 6 0 0 0 0 12h5M14 3l6 6-6 6"/></svg></button>
     </div>
   </div>
-  <p class="note" data-zh="用鼠标、手指或触控笔添几笔，或清空重画。仅在本页预览，刷新后重置。">Add a few strokes or clear the page to start fresh. This local demo resets on reload.</p>
+  <p class="note" data-zh="点颜色圆点切换画笔、荧光笔或整笔擦除。清空本页后可撤销。演示仅在本机运行。">Tap the color swatch for ink, highlighter and stroke erasing. Even Clear page can be undone. Try it locally.</p>
   <dialog aria-labelledby="preview-title">
     <h2 id="preview-title" data-zh="笔迹预览">Ink preview</h2>
     <p data-zh="图片仅在此设备生成，未发送给 ChatGPT。">This image stays on your device and has not been sent to ChatGPT.</p>
@@ -62,6 +63,12 @@
     <blockquote data-zh="给我一张点阵纸。等我画好，再按草图写一个适合手机浏览的登山网站首页。">Give me dotted paper. Wait for my sketch, then turn it into a mobile-friendly hiking homepage.</blockquote>
     <p data-zh="画完点「发送」。想改哪一处，直接在同一条对话里接着说。">Draw and tap Send. Ask for changes in the same conversation.</p>
     <a class="guide" href="https://github.com/JacksonG258/writeinchat/blob/main/docs/english.md#deploy-your-own-copy" data-zh="找不到 writeinchat？查看连接和部署指南">Missing writeinchat? See the setup guide</a>
+  </section>
+  <section class="pair">
+    <div><h2 data-zh="常用工具，一点就到">Keep your pen within reach</h2>
+    <p data-zh="笔、橡皮、撤销和重做都在手边。点色块打开书写选项，切换六色笔、半透明荧光笔和两种橡皮，按需调节粗细。">Pen, eraser, undo and redo stay on the toolbar. Tap the swatch for six pen colors, translucent highlighters, two eraser modes and adjustable widths.</p>
+    <p data-zh="整笔擦除可以划掉一整条线。想重画时，清空本页也能一步撤销。">Swipe across a stroke to erase it whole. Clear a page and bring it back with one tap on Undo.</p></div>
+    <img data-shot="tools" loading="lazy" src="assets/tools-en-light.png" alt="Writing options next to a colored geometry sketch" data-alt="彩色几何草图旁展开的书写选项">
   </section>
   <section class="pair">
     <div><h2 data-zh="每一页，选适合的纸">Pick a paper for each page</h2>
@@ -111,5 +118,6 @@ function setTheme(){
 setTheme();media.addEventListener('change',setTheme);
 </script>
 <script src="paper-export.js"></script>
+<script src="ink-tools.js"></script>
 <script src="demo.js"></script>
 </html>

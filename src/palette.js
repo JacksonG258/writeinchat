@@ -1,5 +1,6 @@
 // Both production renderers mount this palette. Keep all effects off the ink path.
-const future = [];
+const edits = inkTools.history(()=>strokes);
+const future = edits.future;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const brushes = ['pen', 'eraser'];
 const tips = brushes.map(name => byId(name).querySelector('.implement'));
@@ -32,8 +33,8 @@ for (const name of brushes) {
   byId(name).addEventListener('click', () => {
     if (active) return;
     noteInput('toolbar');
-    setTool(name);
-    updateControls();
+    if (name===mode) byId('ink-options').click();
+    else tools.set(name);
   });
   const slider = byId(name + '-size');
   function showSize() {
@@ -48,16 +49,43 @@ for (const name of brushes) {
 }
 setTool(mode);
 
-function editHistory(from, to) {
-  if (active || saving || !from.length) return;
-  to.push(from.pop());
+const widths=byId('pen-size').closest('.widths');
+const penWidths={pen:5,marker:44};
+const tools=inkTools.mount({
+  button:byId('ink-options'), widths, ui, listen:onWindow,
+  locked:()=>!!active || saving || byId('pen').disabled,
+  canClear:()=>strokes.some(s=>s.mode==='pen'),
+  clear:()=>editHistory(edits.clear),
+  choose(name,brush,rubber) {
+    const slider=byId('pen-size');
+    const marker=brush==='marker';
+    slider.min=marker?16:2;
+    slider.max=marker?90:22;
+    slider.value=penWidths[brush];
+    slider.dispatchEvent(new Event('input'));
+    const pen=byId('pen'), eraser=byId('eraser');
+    ui.text(pen.querySelector('span'),marker?'荧光笔':'笔');
+    ui.attr(pen,'aria-label',marker?'荧光笔':'笔');
+    ui.attr(pen,'title',marker?'荧光笔':'笔');
+    ui.attr(eraser,'title',rubber==='whole'?'整笔擦除':'橡皮');
+    eraser.classList.toggle('whole',rubber==='whole');
+    setTool(name);
+    updateControls();
+  }
+});
+byId('pen-size').addEventListener('input',e=>{
+  penWidths[tools.marker?'marker':'pen']=Number(e.target.value);
+});
+function editHistory(apply) {
+  if (active || saving) return;
+  apply();
   submissionId = '';
   redraw();
   saveDraft();
   updateControls();
 }
-byId('undo').addEventListener('click', () => editHistory(strokes, future));
-byId('redo').addEventListener('click', () => editHistory(future, strokes));
+byId('undo').addEventListener('click', () => editHistory(edits.undo));
+byId('redo').addEventListener('click', () => editHistory(edits.redo));
 
 // Touch pans the page; the stylus cancels inertia before the very first sample.
 let panFrame = 0;
@@ -147,7 +175,7 @@ function foldTray() {
   placeTray(anchor - handle.offsetLeft - handle.offsetWidth / 2,
     before.top + before.height / 2 - area.top - handle.offsetTop - handle.offsetHeight / 2);
   if (!folded && !reducedMotion.matches) {
-    for (const group of tray.querySelectorAll('.instruments, .widths, .history')) {
+    for (const group of tray.querySelectorAll('.instruments, #ink-options, .history')) {
       group.animate?.([{opacity:0}, {opacity:1}], {duration:140});
     }
   }

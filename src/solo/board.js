@@ -154,7 +154,7 @@ function updateControls() {
   byId('pen-size').disabled = byId('eraser-size').disabled = !editable;
   main.classList.toggle('connected', hostReady && !!session?.mode);
   byId('status').dataset.error = String(Boolean(error));
-  byId('undo').disabled = !editable || strokes.length === 0;
+  byId('undo').disabled = !editable || !edits.canUndo();
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   updateSubmitLabel(saving);
   ui.text(byId('connection'), !hostReady ? '连接中' : split ? '平板＋显示器' : ready ? (inline ? '对话内嵌' : '单平板') : '未连接');
@@ -166,19 +166,13 @@ function updateControls() {
 function startStroke(source, id, sample) {
   if (!boundPractice() || saving || active || grab) return false;
   haltPan();
-  future.length = 0;
   submissionId = '';
-  const stroke = { mode, size: sizes[mode], points: [pointFrom(sample)] };
-  active = { source, id, stroke };
-  strokes.push(stroke);
-  recordDepth(stroke, stroke.points[0]);
-  paintSample(ink, stroke, 0, true);
+  beginInk(source,id,sample);
   return true;
 }
 
 function finishStroke() {
-  const stroke = active.stroke;
-  if (stroke.points.length > 1) paintSample(ink, stroke, stroke.points.length - 1, true);
+  finishInk();
   active = null;
   if (!reviewRetry && !reviewing) { feedback = ''; error = ''; }
   if (resizePending) fitPaper();
@@ -235,7 +229,7 @@ byId('submit').addEventListener('click', async () => {
     });
     if (!result.accepted) throw new Error('未确认保存，笔迹已保留。');
     haltPan();
-    future.length = 0;
+    edits.reset();
     strokes = [];
     submissionId = '';
     paperScroll.scrollTop = 0;
@@ -278,7 +272,7 @@ const poll = createStatusPoll(async () => {
         paperStyle.open(incoming ? incoming.id + ':1' : session?.id,board.paper_style);
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
         haltPan();
-        future.length = 0;
+        edits.reset();
         paperScroll.scrollTop = 0;
         error = '';
         feedback = '';
@@ -318,7 +312,7 @@ const poll = createStatusPoll(async () => {
 window.addEventListener('storage', (event) => {
   if (active || saving || !session || event.key !== draftStorageKey(exercise?.id ?? scratchId, session.id)) return;
   haltPan();
-  future.length = 0;
+  edits.reset();
   ({ strokes, submissionId } = restoreDraft(exercise?.id, session.id));
   redraw();
   fitPaper();

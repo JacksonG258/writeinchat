@@ -26,7 +26,7 @@ node scripts/capture-docs.mjs
 git diff --check
 ```
 
-The [capture script](../scripts/capture-docs.mjs) runs Chromium with a simulated host and deterministic pen paths in both languages and color schemes. Review the generated files before committing. Browser tests exercise the bridge and widgets. Validate Pencil input, native fullscreen, host message delivery and background behavior on actual devices as well. The WebKit suite has a known failure in the fully erased page check in [freehand.mjs](../test/freehand.mjs).
+The [capture script](../scripts/capture-docs.mjs) runs Chromium with a simulated host and deterministic pen paths in both languages and color schemes. Review the generated files before committing. Browser tests exercise the bridge and widgets. Validate Pencil input, native fullscreen, host message delivery and background behavior on actual devices as well. [Freehand tests](../test/freehand.mjs) cover fully erased pages in WebKit. [Writing tool tests](../test/writing-tools.mjs) check color, opacity, stroke removal and undo after clearing.
 
 ## Tool and widget map
 

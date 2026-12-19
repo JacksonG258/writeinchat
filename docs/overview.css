@@ -59,16 +59,16 @@ footer{border-top:1px solid var(--line);flex-wrap:wrap}
   #demo,dialog{--page:#1e1e1d;--track:#615d57;--grid-line:#393633}
   #pad{filter:invert(1) hue-rotate(180deg)}
 }
-.demo-top,.controls,#demo button,dialog button,#download{display:flex;align-items:center;justify-content:center;gap:6px}
+.demo-top,.controls,#demo button:not(:where(.ink-menu button)),dialog button,#download{display:flex;align-items:center;justify-content:center;gap:6px}
 .demo-top{justify-content:space-between;margin:0 2px 10px 10px}
 #try-title{color:var(--ink);font-size:17px}
-#demo button,dialog button,#download{
+#demo button:not(:where(.ink-menu button)),dialog button,#download{
   min-width:42px;min-height:42px;padding:0 13px;font:600 14px/1.2 system-ui;
   border:0;border-radius:30px;cursor:pointer;color:inherit;background:transparent;text-decoration:none
 }
-#demo button:hover:enabled,dialog button:hover,#demo button[aria-pressed=true],#demo button[aria-expanded=true]{background:var(--page);color:var(--accent)}
+#demo button:not(:where(.ink-menu button)):hover:enabled,dialog button:hover,#demo button:not(:where(.ink-menu button))[aria-pressed=true],#demo button:not(:where(.ink-menu button))[aria-expanded=true]{background:var(--page);color:var(--accent)}
 #demo .primary,#download,#demo .primary:hover:enabled{background:#b83a14;color:white;padding-inline:19px}
-#demo button:disabled{opacity:.37;cursor:default}
+#demo button:not(:where(.ink-menu button)):disabled{opacity:.37;cursor:default}
 #demo svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #paper-toggle svg{width:15px}
 #demo [data-pattern]{border:1px solid var(--line);background-color:var(--page);background-position:center top;--grid-line:var(--track)}
@@ -94,7 +94,7 @@ dialog .controls{justify-content:flex-end;flex-wrap:wrap}
   #demo{padding:7px;border-radius:18px}
   .demo-top{margin:0 0 6px}
   .demo-top strong,.tools span,.tools output{display:none}
-  #demo button,#demo .primary{padding-inline:9px}
+  #demo button:not(:where(.ink-menu button)),#demo .primary{padding-inline:9px}
   #demo .primary{min-width:62px}
   .demo-top .controls{width:100%;gap:2px}
   #paper-toggle{margin-right:auto}
@@ -108,3 +108,9 @@ dialog .controls{justify-content:flex-end;flex-wrap:wrap}
 }
 #papers label {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px;font-size:14px;cursor:pointer}
 #papers input {width:18px;height:18px;accent-color:var(--accent)}
+
+#demo .ink-menu .widths {font-size:14px}
+#demo .ink-menu input {flex:1;min-width:40px;accent-color:var(--accent)}
+#demo .ink-menu output {width:2.5ch;text-align:right}
+#demo #ink-options {padding-inline:5px}
+#demo .tools .whole {text-decoration:underline;text-underline-offset:4px}

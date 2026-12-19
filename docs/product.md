@@ -10,7 +10,7 @@ Sketch ideas, write formulas and solve problems by hand in ChatGPT. Send a page 
 
 **App description**
 
-Show ChatGPT what is easier to draw than type. Sketch a website, map out a process or work through an equation. Choose from twelve papers and send one page at a time. For practice, write on separate question cards and submit the set for feedback. With two devices, keep the conversation on your computer and write on your iPad.
+Show ChatGPT what is easier to draw than type. Sketch a website, map out a process or work through an equation. Use colored ink and translucent highlights. Choose from twelve papers and send one page at a time. For practice, write on separate question cards and submit the set for feedback. With two devices, keep the conversation on your computer and write on your iPad.
 
 **Example requests**
 
@@ -26,7 +26,7 @@ Show ChatGPT what is easier to draw than type. Sketch a website, map out a proce
 
 **应用介绍**
 
-遇到难用文字说清楚的想法，直接画给 ChatGPT 看。你可以画网页布局、梳理流程，或写出一道题的推导。十二种纸张随时切换，多页手写本可以逐页发送。练习时每题独立作答，最后统一交卷。使用双屏时，电脑保留对话，iPad 专心书写。
+遇到难用文字说清楚的想法，直接画给 ChatGPT 看。你可以画网页布局、梳理流程，或写出一道题的推导。用彩色笔和半透明荧光笔标注重点。十二种纸张随时切换，多页手写本可以逐页发送。练习时每题独立作答，最后统一交卷。使用双屏时，电脑保留对话，iPad 专心书写。
 
 **示例提示**
 
