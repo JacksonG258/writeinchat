@@ -59,7 +59,7 @@ onWindow('message', (message) => {
   const request = pending.get(response.id);
   clearTimeout(request.timeout);
   pending.delete(response.id);
-  if (response.error) request.reject(Object.assign(new Error(response.error.message), { code: response.error.code }));
+  if (response.error) request.reject(Object.assign(new Error(ui.errorKey(response.error.message)), { code: response.error.code }));
   else request.resolve(response.result);
 });
 

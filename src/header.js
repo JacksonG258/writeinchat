@@ -1,16 +1,7 @@
 const submitButton = byId('submit');
-function updateSubmitLabel(saving, locale) {
-  const language = locale || submitButton.lang || window.openai?.locale || navigator.language || 'zh';
-  const chinese = /^zh(?:[-_]|$)/i.test(language);
-  submitButton.lang = chinese ? 'zh' : 'en';
-  submitButton.textContent = chinese
-    ? (saving ? '正在交卷' : '交卷')
-    : (saving ? 'Submitting…' : 'Submit');
+function updateSubmitLabel(saving) {
+  ui.text(submitButton, saving ? '正在交卷' : '交卷');
 }
-window.addEventListener('openai:set_globals', event => {
-  const locale = event.detail?.globals?.locale;
-  if (locale) updateSubmitLabel(saving, locale);
-});
 
 // A visible scroll thumb on WebKit shows when the problem continues below.
 const problemText = byId('question');
@@ -29,7 +20,13 @@ function updateProblemScroll() {
   panel.style.setProperty('--thumb-height', size + 'px');
   panel.style.setProperty('--thumb-y', (clientHeight - size) * position + 'px');
 }
-function showProblem(text) {
+function showProblem(text, placeholder) {
+  if (placeholder) {
+    mathSources.delete(problemText);
+    ui.text(problemText,text);
+    updateProblemScroll();
+    return;
+  }
   if (!renderProblem(problemText,text)) return;
   problemText.scrollTop = 0;
   updateProblemScroll();

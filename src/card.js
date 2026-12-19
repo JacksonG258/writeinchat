@@ -8,7 +8,7 @@ function bindCard({page, total, questions, card_key}) {
   let cacheFailed = false;
   let dirty = false, uploading = false, closed = false, busy = false;
   document.body.classList.add('separate');
-  progress.textContent = '第 ' + page + ' / ' + total + ' 题';
+  ui.text(progress, {id:'第 {page} / {total} 题',args:{page,total}});
   saving = true;
   let visible, observer, reported = false, syncing = false, queued = false, generation = 0;
   const foreground = () => !suspended && !document.hidden && (fullscreen || visible !== false);
@@ -20,22 +20,22 @@ function bindCard({page, total, questions, card_key}) {
     submit.hidden = false;
     submit.disabled = busy || penDown || uploading;
     if (!board) {
-      message.textContent = failure ? '题卡加载失败' : '正在加载练习…';
-      submit.textContent = '重试';
+      ui.text(message, failure ? '题卡加载失败' : '正在加载练习…');
+      ui.text(submit, '重试');
       submit.hidden = !failure;
     } else if (dirty) {
       submit.hidden = !failure;
-      submit.textContent = '重试同步';
-      message.textContent = failure ? '本题尚未保存' : '正在保存…';
+      ui.text(submit, '重试同步');
+      ui.text(message, failure ? '本题尚未保存' : '正在保存…');
     } else {
       submit.hidden = !last;
-      submit.textContent = selection ? '确认交卷' : '统一交卷';
-      message.textContent = selection ? selection.label : last
-        ? '已作答 ' + (total - status.missing.length) + ' / ' + total + (board.answered() ? ' · 已自动保存' : ' · 草稿自动保存到服务器')
-        : board.answered() ? '已自动保存 · 在最后一题统一交卷' : '用触控笔或鼠标书写 · 草稿自动保存到服务器';
+      ui.text(submit, selection ? '确认交卷' : '统一交卷');
+      ui.text(message, selection ? selection.label : last
+        ? {id:'已作答 {done} / {total} · {status}',args:{done:total-status.missing.length,total,status:board.answered() ? '已自动保存' : '草稿自动保存到服务器'}}
+        : board.answered() ? '已自动保存 · 在最后一题统一交卷' : '用触控笔或鼠标书写 · 草稿自动保存到服务器');
     }
     cancel.hidden = !selection;
-    notice.textContent = [failure, dirty && cacheFailed && '本机无法保存草稿，同步成功前请勿关闭此页。'].filter(Boolean).join(' ');
+    ui.text(notice, [failure, dirty && cacheFailed && '本机无法保存草稿，同步成功前请勿关闭此页。']);
   }
 
   let previewVersion = 0, useSavedPage = false;
@@ -53,9 +53,9 @@ function bindCard({page, total, questions, card_key}) {
       }
       if (version !== previewVersion || disposed) return;
       board.preview(image);
-      notice.textContent = image ? '' : '本题未作答';
+      ui.text(notice, image ? '' : '本题未作答');
     } catch {
-      if (version === previewVersion && !disposed) notice.textContent = '答卷预览加载失败，请切换全屏重试。';
+      if (version === previewVersion && !disposed) ui.text(notice, '答卷预览加载失败，请切换全屏重试。');
     }
   }
 
@@ -78,8 +78,8 @@ function bindCard({page, total, questions, card_key}) {
     if (useSavedPage) board.preview(null);
     void preview(result?.submittedPage);
     submit.hidden = cancel.hidden = true;
-    message.textContent = '本组已交卷';
-    notice.textContent = dirty ? '此处保留本机未同步笔迹，可能与已交答卷不同。' : '';
+    ui.text(message, '本组已交卷');
+    ui.text(notice, dirty ? '此处保留本机未同步笔迹，可能与已交答卷不同。' : '');
     for (const el of document.querySelectorAll('article button, article input')) el.disabled = true;
   }
 
@@ -261,8 +261,8 @@ function bindCard({page, total, questions, card_key}) {
         if (status.missing.length === total) throw new Error('还没有同步的答案，请先作答。');
         if (status.revisions[page-1] !== revision) throw new Error('本题有更新，请稍后重新确认。');
         selection = { revisions: status.revisions, allow_blank: !!status.missing.length,
-          label: status.missing.length ? '第 ' + status.missing.join('、') + ' 题尚未同步或空白，仍要交卷吗？'
-            : '已同步全部 ' + total + ' 题，确认提交？' };
+          label: status.missing.length ? {id:'第 {pages} 题尚未同步或空白，仍要交卷吗？',args:{pages:status.missing}}
+            : {id:'已同步全部 {total} 题，确认提交？',args:{total}} };
         return;
       }
       const {revisions, allow_blank} = selection;
@@ -274,8 +274,8 @@ function bindCard({page, total, questions, card_key}) {
       if (!result.duplicate) {
         try {
           await sendSheetForReview(result.submission_id);
-          message.textContent = '整组已交卷，等待点评';
-        } catch { message.textContent = '已交卷，请在原对话中发送「请点评我刚交的手写答卷」。'; }
+          ui.text(message, '整组已交卷，等待点评');
+        } catch { ui.text(message, '已交卷，请在原对话中发送「请点评我刚交的手写答卷」。'); }
       }
     } catch (error) { failure = error.message; }
     finally {

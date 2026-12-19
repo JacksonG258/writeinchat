@@ -4,8 +4,27 @@ const [serverTemplate, template, css, script, bridge, receiptTemplate, receiptSc
   ['src/server.js', 'src/board.html', 'src/board.css', 'src/board.js', 'src/bridge.js', 'src/receipt.html', 'src/receipt.js', 'src/review.js']
     .map((path) => readFile(path, 'utf8')),
 );
+const messages = JSON.parse(await readFile('src/messages.json','utf8'));
+const serverMessages = JSON.parse(await readFile('src/server-messages.json','utf8'));
+const uiScript = await readFile('src/i18n.js','utf8');
+function localized(html, extra = '') {
+  // Avoid shipping unrelated practice prompts in the freehand widget.
+  const labels = Object.entries(messages).filter(([key]) =>
+    html.includes(key) || extra.includes(key) || uiScript.includes(key));
+  if (html.includes('async function tool(')) labels.push(...errors);
+  const script = uiScript.replace('/* MESSAGES */ {}', () => JSON.stringify(Object.fromEntries(labels)));
+  return html.replace('<script>', () => '<script>' + script + '\n');
+}
 const relayServer = await readFile('src/relay-server.js','utf8');
-const server = serverTemplate.replace('/* RELAY_SERVER */',()=>relayServer);
+const chatLanguage = await readFile('src/chat-language.js','utf8');
+const workerSource = serverTemplate.replace('/* RELAY_SERVER */',()=>relayServer)
+  .replace('/* CHAT_LANGUAGE */',()=>chatLanguage);
+const errors = Object.entries(serverMessages).filter(([key,value]) =>
+  workerSource.includes("'" + value + "'") ||
+  workerSource.includes("cardError('" + key + "'") || workerSource.includes("toolContent('" + key + "'"));
+const server = workerSource.replace('/* SERVER_MESSAGES */ {}', () => JSON.stringify({
+  ...serverMessages, ...Object.fromEntries(Object.entries(messages).filter(([key]) => workerSource.includes(key)))
+}));
 // Keep the old renderer intact and guard its two unbound board_status calls.
 // A test card must never read the user's latest two-device session on startup.
 const [oldHtml, oldCss, oldScript] = await Promise.all(
@@ -18,8 +37,8 @@ const isolated = oldScript
     }
     const bindingAtRequest = boundSession;`)
   .replace('{ inputProbe: kind, presentation }', '{ inputProbe: kind, presentation, session_id: boundSession }');
-const comparisonHtml = oldHtml.replace('/* BOARD_CSS */', () => oldCss)
-  .replace('/* BOARD_JS */', () => review + '\n' + isolated);
+const comparisonHtml = localized(oldHtml.replace('/* BOARD_CSS */', () => oldCss)
+  .replace('/* BOARD_JS */', () => review + '\n' + isolated));
 const [mark, style, palette, controls, drawing, header, headerJs] = await Promise.all(
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
@@ -38,6 +57,8 @@ const cssWithFonts = katexCss.replace(/src:url\((fonts\/[\w-]+\.woff2)\)[^}]+/g,
 const mathStyle = cssWithFonts + '\n' + mathCss;
 const mathScript = '/* '+license+' */\n'+katexJs+'\n;'+mathJs;
 const transport = await readFile('src/transport.js', 'utf8');
+const languageHtml = localized((await readFile('src/language.html','utf8'))
+  .replace('/* TRANSPORT */',()=>transport));
 const statusPoll = await readFile('src/status-poll.js', 'utf8');
 const withBridge = html => html.replace('</style>',()=> mathStyle + '\n</style>')
   .replace('/* BRIDGE_JS */', () => review + '\n' + transport + '\n' + statusPoll + '\n' + bridge + '\n;' + mathScript);
@@ -45,16 +66,16 @@ const [soloTemplate, soloCss, soloJs] = await Promise.all(
   ['html', 'css', 'js'].map(ext => readFile('src/solo/board.' + ext, 'utf8')),
 );
 function renderBoard(html, layout, logic) {
-  return withBridge(html)
+  return localized(withBridge(html)
     .replace('<!-- HEADER -->', () => header.trim())
     .replaceAll('<!-- MARK -->', () => mark.trim())
     .replace('<!-- PALETTE -->', () => palette)
     .replace('/* BOARD_CSS */', () => style + '\n' + layout)
     .replace('/* BOARD_JS */', () => headerJs + '\n' + logic.replace('/* PAPER_INPUT_JS */', () => paperInput).replace('/* PALETTE_JS */', () => controls)
-      .replace('/* INK_JS */', () => drawing));
+      .replace('/* INK_JS */', () => drawing)));
 }
 const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);
-const receipt = withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript);
+const receipt = localized(withBridge(receiptTemplate).replace('/* RECEIPT_JS */', () => receiptScript));
 const sheetJs = (await readFile('src/sheet.js','utf8'))
   .replace('/* INK_JS */', () => drawing)
   .replace('/* PAPER_INPUT_JS */', () => paperInput)
@@ -68,14 +89,16 @@ function sheetMarkup(labels) {
   return sheetTemplate.replace(/\{\{(title|cancel|submit|loading|area)\}\}/g, (_,key) => labels[key]);
 }
 const worksheetJs = await readFile('src/worksheet.js', 'utf8');
-export const worksheet = withBridge(sheetMarkup({
+const linkJs = await readFile('src/freehand-link.js','utf8');
+const cardJs = await readFile('src/card.js', 'utf8');
+export const worksheet = localized(withBridge(sheetMarkup({
   title:'手写练习', cancel:'继续作答', submit:'交卷', loading:'正在加载练习…', area:'答题区',
-})).replace('/* CONTROLLER_JS */', () => worksheetJs);
+})).replace('/* CONTROLLER_JS */', () => worksheetJs),cardJs);
 // Blank paper needs neither a math bundle nor the grading bridge.
 const paperNav = await readFile('src/freehand-nav.html','utf8');
 const freehandJs = (await Promise.all(['src/freehand-store.js','src/freehand.js']
   .map(path => readFile(path,'utf8')))).join('\n');
-export const freehand = sheetMarkup({
+export const freehand = localized(sheetMarkup({
   title:'自由书写', cancel:'取消', loading:'正在准备画布…', area:'自由书写区',
   submit:'<svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 3-6.6 18-4.2-7.2L3 9.6 21 3ZM10.2 13.8 21 3"/></svg><span id="send-label">发送</span>',
 })
@@ -83,10 +106,8 @@ export const freehand = sheetMarkup({
   .replace('<span id="progress"></span>',()=>paperNav)
   .replace(/(<p id="status"[^>]*>.*?<\/p>)/, '$1<button id="keep-copy" hidden>保存本机副本</button>')
   .replace('/* BRIDGE_JS */', () => transport)
-  .replace('/* CONTROLLER_JS */', () => freehandJs);
-const linkJs = await readFile('src/freehand-link.js','utf8');
+  .replace('/* CONTROLLER_JS */', () => freehandJs),linkJs);
 export const linked = freehand.replace('/* INK_LINK */',()=>statusPoll+'\n'+linkJs);
-const cardJs = await readFile('src/card.js', 'utf8');
 export const card = worksheet.replace('/* CARD_JS */', () => cardJs);
 const board = renderBoard(template, css, script);
 
@@ -108,7 +129,7 @@ const settings = `const boardOrigin = ${JSON.stringify(origin)};\nconst markUrl 
 const pack = html => JSON.stringify(html.replace(mathScript,'/*MATH_SCRIPT*/').replace(mathStyle,'/*MATH_STYLE*/'));
 const shared = 'const mathScript='+JSON.stringify(mathScript)+';\nconst mathStyle='+JSON.stringify(mathStyle)+';\n'+
   "const unpack = html => html.replace('/*MATH_SCRIPT*/',()=>mathScript).replace('/*MATH_STYLE*/',()=>mathStyle);\n";
-await writeFile('dist/server/index.js', settings + shared + `const freehandHtml = ${JSON.stringify(freehand)};\nconst linkedHtml = freehandHtml.replace('/* INK_LINK */',()=>${JSON.stringify(statusPoll+'\n'+linkJs)});\nconst cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
+await writeFile('dist/server/index.js', settings + shared + `const languageHtml = ${JSON.stringify(languageHtml)};\nconst freehandHtml = ${JSON.stringify(freehand)};\nconst linkedHtml = freehandHtml.replace('/* INK_LINK */',()=>${JSON.stringify(statusPoll+'\n'+linkJs)});\nconst cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
 if (configured !== null) {
   await mkdir('dist/.openai', { recursive: true });
   await cp(hosting, 'dist/.openai/hosting.json');

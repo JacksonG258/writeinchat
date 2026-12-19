@@ -6,6 +6,8 @@
 
 **Handwrite anything, right in ChatGPT.** Sketch a layout, write a formula or draw a diagram without switching apps or uploading screenshots.
 
+**Interface language** The board follows your first message in the chat. Chinese selects Simplified Chinese. Other languages or an unknown language default to English. Later messages keep the same interface unless you ask, for example, “Switch writeinchat to Chinese.” Your questions, handwriting and feedback stay intact.
+
 ## Freehand
 
 Select writeinchat with `@` in the conversation. Try “Give me a blank page. I’ll sketch a website layout for you to turn into HTML.” Draw right in the chat, then tap **Send** (发送). ChatGPT receives the drawing in the current conversation. In the Freehand beta, add up to ten pages, send each separately, or continue editing an earlier drawing. Choose **Save a local copy** (保存本机副本) after sending to keep editable strokes on this device.
@@ -36,22 +38,22 @@ writeinchat adds a handwriting board to a ChatGPT conversation. Use it to work t
 
    > Open the writing board and give me a linear equation. I’ll write on my iPad. Keep the problem here, and when I submit, walk me through my steps in English. Give me a hint at the first mistake so I can try again.
 
-2. **On iPad**, sign in with the same account and open that exact conversation. Open the board and choose **平板＋显示器** (Two screens). No pairing code is needed.
+2. **On iPad**, sign in with the same account and open that exact conversation. Open the board and choose **Tablet + monitor**. No pairing code is needed.
 3. Write with Apple Pencil and tap **Submit**. ChatGPT reviews the page in the original chat. Read the explanation on your computer while you work through the next step on iPad.
 
 Single boards send a page when you submit. For separate question cards, strokes and answer images are automatically saved to the server when you pause. Confirm the whole set on the last card. It doesn't stream each pen stroke to your computer. After the page is saved, the board clears so you can keep writing.
 
 ### Choose your setup
 
-**Only have your iPad?** Write directly inside a message, or use the full screen and bring up the original chat when you need a hint. The three mode names appear in Chinese, in this order.
+**Only have your iPad?** Write directly inside a message, or use the full screen and bring up the original chat when you need a hint. Choose one of these three layouts.
 
 ![From left to right, inline, iPad only and two screens.](docs/assets/modes.png)
 
 | Mode | How to keep the explanation in view |
 | --- | --- |
-| **对话内嵌** · Inline | Write inside the message and scroll back to the explanation on the same page. |
-| **单平板** · iPad only | Write full screen. On supported clients, pull up the native ChatGPT bar to read the conversation, then slide it down to write. |
-| **平板＋显示器** · Two screens | Leave the problem and feedback on your computer while the whole iPad stays available for writing. |
+| **In chat** | Write inside the message and scroll back to the explanation on the same page. |
+| **Tablet only** | Write full screen. On supported clients, pull up the native ChatGPT bar to read the conversation, then slide it down to write. |
+| **Tablet + monitor** | Leave the problem and feedback on your computer while the whole iPad stays available for writing. |
 
 **Need to connect writeinchat?** Follow the [ChatGPT Sites setup guide](docs/english.md#deploy-your-own-copy). The [source ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip) requires deployment. Clearing the board leaves submitted pages in the deployment database.
 

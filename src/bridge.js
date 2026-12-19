@@ -1,7 +1,7 @@
 async function tool(name, args = {}) {
   const result = legacyBridge ? await window.openai.callTool(name, args)
     : await rpc('tools/call', { name, arguments: args });
-  if (result?.isError) throw new Error(result.content?.[0]?.text || '答题板暂时无法完成此操作。');
+  if (result?.isError) throw new Error(ui.errorKey(result.content?.[0]?.text) || '答题板暂时无法完成此操作。');
   if (name === 'card_status' && result?._meta?.submittedPage) {
     return {...result.structuredContent, submittedPage:result._meta.submittedPage};
   }
@@ -10,6 +10,7 @@ async function tool(name, args = {}) {
 }
 
 async function sendReviewPrompt(prompt, nativeChat = false) {
+  prompt = ui.t(prompt);
   const legacySend = window.openai?.sendFollowUpMessage;
   if ((!legacyBridge && !nativeChat) || typeof legacySend !== 'function') {
     try {
@@ -53,11 +54,11 @@ async function desktopReview(board, expectedExercise, message) {
   // Give the component attached to the actual question precedence over an older practice launcher.
   if (!expectedExercise && review.exercise_id && review.age < 3800) return;
   if (!await claim(boundSession, review.id, 'desktop')) return;
-  message.textContent = '已交卷';
+  ui.text(message, '已交卷');
   try {
     await sendSheetForReview(review.id);
-    message.textContent = '等待点评';
+    ui.text(message, '等待点评');
   } catch {
-    message.textContent = '已交卷，可在原对话请求点评。';
+    ui.text(message, '已交卷，可在原对话请求点评。');
   }
 }

@@ -10,6 +10,7 @@
     { "idx": 5, "version": "6", "when": 1797314700000, "tag": "0005_practice_chat", "breakpoints": true },
     { "idx": 6, "version": "6", "when": 1797314700001, "tag": "0006_worksheets", "breakpoints": true },
     { "idx": 7, "version": "6", "when": 1797314700002, "tag": "0007_question_cards", "breakpoints": true },
-    { "idx": 8, "version": "6", "when": 1797314700003, "tag": "0008_handwriting_relay", "breakpoints": true }
+    { "idx": 8, "version": "6", "when": 1797314700003, "tag": "0008_handwriting_relay", "breakpoints": true },
+    { "idx": 9, "version": "6", "when": 1797314700004, "tag": "0009_chat_language", "breakpoints": true }
   ]
 }

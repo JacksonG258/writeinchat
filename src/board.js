@@ -41,6 +41,7 @@ const seenInput = new Set();
 const sizes = { pen: 5, eraser: 32 };
 
 function bindFromToolResult(result) {
+  ui.bind(result);
   if (!chatBoard) return;
   let data = result?.structuredContent ?? result;
   if (Array.isArray(result?.content) && !data?.bound_session) {
@@ -56,7 +57,7 @@ function bindFromToolInput(input) {
 }
 
 function noteInput(kind, label) {
-  if (label) byId('input-status').textContent = label;
+  if (label) ui.text(byId('input-status'), label);
   if (!hostReady || seenInput.has(kind)) return;
   seenInput.add(kind);
   void tool('board_status', { inputProbe: kind, presentation, session_id: boundSession ?? undefined }).catch(() => seenInput.delete(kind));
@@ -102,9 +103,9 @@ function updateControls() {
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   updateSubmitLabel(saving);
-  byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? '平板＋显示器'
-    : session?.mode === 'solo' ? (inCard() ? '对话内嵌' : '单平板') : '等待练习';
-  byId('status').textContent = error || feedback;
+  ui.text(byId('connection'), !hostReady ? '连接中' : session?.mode === 'split' ? '平板＋显示器'
+    : session?.mode === 'solo' ? (inCard() ? '对话内嵌' : '单平板') : '等待练习');
+  ui.text(byId('status'), error || feedback);
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
   renderQuestion();
@@ -114,14 +115,14 @@ function renderQuestion() {
   const split = session?.mode === 'split';
   const toggle = byId('question-toggle');
   toggle.hidden = !split || !exercise;
-  toggle.textContent = questionVisible ? '隐藏题目' : '显示题目';
+  ui.text(toggle, questionVisible ? '隐藏题目' : '显示题目');
   toggle.setAttribute('aria-expanded', String(questionVisible));
   const question = byId('question');
   question.hidden = split && (!exercise || !questionVisible);
   const text = exercise?.question || (session?.mode === 'solo' ? '直接手写，或请 ChatGPT 出题'
     : requiresBinding && bindingPolls < 4 ? '正在连接这条对话的练习。'
     : '请回到原对话，重新打开全屏答题板。');
-  showProblem(text);
+  showProblem(text,!exercise?.question);
 }
 
 byId('question-toggle').addEventListener('click', () => {
@@ -182,7 +183,7 @@ async function receiveOnDesktop() {
   const board = await tool('board_status', { session_id: id, receiver: true });
   if (id !== boundSession || board.session?.id !== id || mobile) return;
   const review = board.review;
-  if (review?.opened) summaryText.textContent = review.text ? '已有点评' : '已交卷';
+  if (review?.opened) ui.text(summaryText, review.text ? '已有点评' : '已交卷');
   if (startCard && review) {
     // A previous mobile turn may have replaced the question in the visible chat branch.
     const backup = byId('backup');
@@ -330,7 +331,7 @@ async function changeDisplay(mode) {
   } catch { /* Preserve the inline launcher if a host requires another user gesture. */ }
   finally {
     changingDisplay = expand.disabled = false;
-    if (mode === 'fullscreen' && presentation !== mode) summaryText.textContent = '请点右侧按钮全屏书写';
+    if (mode === 'fullscreen' && presentation !== mode) ui.text(summaryText, '请点右侧按钮全屏书写');
     if (!mobile && mode === 'inline' && presentation !== mode && directFullscreen) {
       try { await window.openai?.requestClose?.(); } catch { /* Preserve the host's own close button. */ }
     }
@@ -363,7 +364,7 @@ function showSurface() {
     ? '未连接到练习，请在原对话重新打开答题板。' : '正在连接练习…')
     : requiresBinding ? '单平板会在原对话发送一次全屏打开请求。'
     : '对话内嵌和单平板会向 ChatGPT 发送打开请求。');
-  if (note.textContent !== message) note.textContent = message;
+  ui.text(note, message);
 }
 
 // Use the dedicated fullscreen-only turn for native chat. Expanding this
@@ -375,7 +376,7 @@ for (const button of choices) {
     choosing = true;
     button.setAttribute('aria-busy', 'true');
     note.dataset.error = 'false';
-    launchFeedback = '正在打开' + button.querySelector('strong').textContent + '…';
+    launchFeedback = {id:'正在打开{mode}…', args:{mode: {inline:'对话内嵌',solo:'单平板',split:'平板＋显示器'}[button.dataset.choice]}};
     showSurface();
     try {
       if (view === 'solo' || (view === 'inline' && !requiresBinding)) {
@@ -461,18 +462,18 @@ window.visualViewport?.addEventListener('resize', updateViewport);
 window.visualViewport?.addEventListener('scroll', updateViewport);
 
 function applyHostContext(context) {
-  updateSubmitLabel(saving, context?.locale);
+  updateSubmitLabel(saving);
   const previous = presentation;
   if (['inline', 'fullscreen'].includes(context?.displayMode)) presentation = context.displayMode;
   if (previous === 'fullscreen' && presentation === 'inline' && mobile && !changingDisplay) {
     autoExpanded = true;
     if (session && !active) saveDraft();
-    expand.textContent = '继续书写';
+    ui.text(expand, '继续书写');
   }
   const root = document.documentElement;
   if (context?.platform === 'mobile' && !mobile) {
     mobile = true;
-    summaryText.textContent = soloCard ? 'writeinchat · 单平板' : 'writeinchat · 手写练习';
+    ui.text(summaryText, soloCard ? 'writeinchat · 单平板' : 'writeinchat · 手写练习');
   }
   root.dataset.displayMode = presentation;
   const rects = context?.['openai/occludingRects'];
@@ -512,8 +513,8 @@ async function connect() {
       await poll();
       return;
     }
-    summaryText.textContent = '正在重新连接练习…';
-    if (atStart()) note.textContent = '正在重新连接练习…';
+    ui.text(summaryText, '正在重新连接练习…');
+    if (atStart()) ui.text(note, '正在重新连接练习…');
     setTimeout(connect, 3000);
   }
 }
@@ -523,8 +524,8 @@ window.addEventListener('openai:set_globals', event => {
   if (globals?.displayMode || globals?.safeArea) applyHostContext({ displayMode: globals.displayMode, safeAreaInsets: globals.safeArea?.insets });
 });
 
-if (soloCard) expand.textContent = '展开全屏';
-summaryText.textContent = !mobile ? 'writeinchat · 在 iPad 上作答' : soloCard ? 'writeinchat · 单平板' : 'writeinchat · 手写练习';
+if (soloCard) ui.text(expand, '展开全屏');
+ui.text(summaryText, !mobile ? 'writeinchat · 在 iPad 上作答' : soloCard ? 'writeinchat · 单平板' : 'writeinchat · 手写练习');
 applyHostContext();
 redraw();
 updateControls();

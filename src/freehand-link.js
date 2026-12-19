@@ -59,14 +59,14 @@ async function createInkLink(id) {
     while (!attempt.expired && !disposed && Date.now()-started<40000) {
       if (phase==='sent') return 'desktop';
       if (phase==='expired' || phase==='cancelled' || (!accepted && ['offline','closed'].includes(phase))) {
-        message.textContent='电脑未接收，正从此设备发送…';
+        ui.text(message, '电脑未接收，正从此设备发送…');
         await sendImage(sheet,attempt);
         return 'local';
       }
       if (!['claimed','offered'].includes(phase)) break;
       accepted=true;
       claimed ||= phase==='claimed';
-      message.textContent=claimed?'电脑正在发送…':'正在连接电脑…';
+      ui.text(message, claimed?'电脑正在发送…':'正在连接电脑…');
       await wait(claimed?900:650);
       if (disposed || attempt.expired) break;
       const cancel=!claimed && Date.now()-started>7600;
@@ -84,12 +84,12 @@ async function createInkLink(id) {
     let until=Date.now()+900000,lastReady=0,paused=false,lastSend=0;
     let acknowledged;
     function state(label,kind='waiting') {
-      message.textContent=label;
+      ui.text(message, label);
       main.dataset.link=kind;
     }
     function stop(label) {
       paused=true;
-      toggle.textContent='继续接收';
+      ui.text(toggle, '继续接收');
       state(label,'paused');
     }
     async function confirm() {
@@ -153,7 +153,7 @@ async function createInkLink(id) {
       paused=false;
       until=Date.now()+900000;
       lastReady=lastSend=0;
-      toggle.textContent='暂停接收';
+      ui.text(toggle, '暂停接收');
       state('正在连接…');
       void run();
     };

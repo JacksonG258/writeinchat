@@ -5,7 +5,7 @@ const engines=await import(process.env.PLAYWRIGHT_PATH||'playwright');
 for (const engine of ['chromium','webkit']) test(engine+' independent sheets, editing sent strokes and opt-in local copy',async t=>{
   const b=await engines[engine].launch();
   t.after(()=>b.close());
-  const p=await b.newPage({viewport:{width:840,height:920},hasTouch:true});
+  const p=await b.newPage({locale:'zh-CN',viewport:{width:840,height:920},hasTouch:true});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(7000);
@@ -19,7 +19,7 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
       if(e.source!==frame.contentWindow)return;
       const {method,params,id}=e.data;
       const send=data=>e.source.postMessage({jsonrpc:'2.0',...data},'*');
-      if(method==='ui/notifications/initialized')send({method:'ui/notifications/tool-result',params:{mode:'freehand',canvas_id,count:3}});
+      if(method==='ui/notifications/initialized')send({method:'ui/notifications/tool-result',params:{mode:'freehand',canvas_id,count:3,ui_language:{language:'zh',revision:1}}});
       if(method==='ui/message'||method==='tools/call')calls.push({method,params});
       if(id)send({id,result:{hostContext:{platform:'mobile'},mode:params?.mode}});
     };

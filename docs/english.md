@@ -13,13 +13,13 @@ If you already see **writeinchat** in ChatGPT’s `@` menu, select it and ask fo
 ### Computer and iPad
 
 1. On your computer, leave the conversation with the problem open in the foreground.
-2. On iPad, use the **same account** and open **that conversation** from your history. Choose **平板＋显示器** (Two screens) on the board. If you only see the question, select writeinchat and ask it to open the board in this chat. There is no pairing code.
+2. On iPad, use the **same account** and open **that conversation** from your history. Choose **Tablet + monitor** on the board. If you only see the question, select writeinchat and ask it to open the board in this chat. There is no pairing code.
 3. Write until you want feedback, then tap **Submit**. The app sends the page for review only when you submit it. Once the page is saved, the iPad clears the writing area.
 4. Read the feedback in the original chat on your computer. Keep it in view while you try the next step on iPad.
 
 ### iPad alone
 
-Choose **对话内嵌** (Inline) to write inside the message and scroll through the surrounding explanation. For more space, choose **单平板** (iPad only). Where the ChatGPT client supports it, pull up the native conversation panel to read a step, then slide it down to keep writing.
+Choose **In chat** to write inside the message and scroll through the surrounding explanation. For more space, choose **Tablet only**. Where the ChatGPT client supports it, pull up the native conversation panel to read a step, then slide it down to keep writing.
 
 [Compare all three modes](../README.md#choose-your-setup)
 
@@ -74,7 +74,7 @@ With the hint still visible on your computer, you can correct the calculation on
 
 **The computer still shows the question.** Keep the same conversation in the foreground on both devices. The question message on the computer normally requests the review. If it doesn’t take over, the iPad can try after about eight seconds. That delay is separate from ChatGPT’s response time. Check **查看原题** for synced feedback. If needed, tap **请求点评** once or ask “Please review the handwritten page I just submitted.”
 
-**The chat bar opens differently on my iPad.** ChatGPT controls the native chat panel and keyboard. Choose **对话内嵌** (Inline) if you want the surrounding messages visible as you write.
+**The chat bar opens differently on my iPad.** ChatGPT controls the native chat panel and keyboard. Choose **In chat** if you want the surrounding messages visible as you write.
 
 **I want to switch modes.** Submit your page first. In the original conversation, select writeinchat and ask it to open the writing board again. Unsaved handwriting may stay on the original device or board.
 

@@ -12,11 +12,11 @@ async function rpc(method,params={}){
 }
 const tool=(await rpc('tools/list')).tools.find(t=>t.name==='insert_canvas');
 const html=(await rpc('resources/read',{uri:tool._meta.ui.resourceUri})).contents[0].text;
-const insert=()=>rpc('tools/call',{name:tool.name,arguments:{}});
+const insert=()=>rpc('tools/call',{name:tool.name,arguments:{first_message_language:'zh'}});
 for(const engine of ['chromium','webkit']) test(engine+' sends the drawing, protects edits and skips grading',async t=>{
   const browser=await drivers[engine].launch();
   t.after(()=>browser.close());
-  const p=await browser.newPage({viewport:{width:820,height:1000},hasTouch:true,deviceScaleFactor:2});
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:820,height:1000},hasTouch:true,deviceScaleFactor:2});
   p.setDefaultTimeout(7000);
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));

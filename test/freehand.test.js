@@ -14,8 +14,8 @@ test('blank paper has its own renderer and never opens, creates or reads a pract
   }
   const {tools}=(await rpc('tools/list')).result;
   const tool=tools.find(t=>t.name==='insert_canvas');
-  assert.deepEqual(tool.inputSchema.properties,{});
-  assert.ok(tool.annotations.readOnlyHint);
+  assert.deepEqual(Object.keys(tool.inputSchema.properties),['first_message_language']);
+  assert.equal(tool.annotations.readOnlyHint,false);
   assert.ok(tools.find(t=>t.name==='create_worksheet').description.includes('insert_canvas'));
   const params={name:tool.name,arguments:{}};
   // Calls still require a signed-in owner, even though they don't persist anything.

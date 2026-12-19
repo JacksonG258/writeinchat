@@ -4,6 +4,7 @@
 const label = byId('state');
 let exerciseId = null;
 function bindFromToolResult(result) {
+  ui.bind(result);
   let data = result?.structuredContent ?? result;
   if (!data?.exercise_id && result?.content?.[0]?.text) {
     try { data = JSON.parse(result.content[0].text); } catch { return; }
@@ -34,7 +35,7 @@ const watch = createStatusPoll(async () => {
     renderProblem(answer,text);
     // The desktop may not receive the native chat turn when the tablet sent it.
     answer.hidden = !text || (review.sender === 'desktop' && !byId('original').open);
-    label.textContent = text ? '已有点评' : review.opened ? '已交卷' : '等待点评';
+    ui.text(label, text ? '已有点评' : review.opened ? '已交卷' : '等待点评');
     await desktopReview(board, exerciseId, label);
   }
   return statusDelay(review, 2500);
@@ -46,7 +47,7 @@ byId('original').addEventListener('toggle', () => {
 async function connectReceipt() {
   try {
     const bridge = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '练习题', version: '0.2.2+sync.2' },
+      protocolVersion: '2026-01-26', appInfo: { name: ui.t('练习题'), version: '0.2.2+sync.2' },
       appCapabilities: { availableDisplayModes: ['inline'] },
     }, 4500);
     notify('ui/notifications/initialized', {});

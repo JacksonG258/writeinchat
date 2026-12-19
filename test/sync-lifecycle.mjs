@@ -64,6 +64,10 @@ for (const engine of ['chromium','webkit']) test(engine+' resumes receivers and 
   const reads=()=>p.evaluate(()=>window.reads);
   const ready=async n=>p.waitForFunction(n=>reads.every(x=>x>=n),n);
   await ready(1);
+  const solo=p.frameLocator('iframe').nth(2);
+  const receipt=p.frameLocator('iframe').nth(4);
+  await solo.getByRole('button',{name:'Submit',exact:true}).waitFor();
+  await receipt.getByText('View question',{exact:false}).waitFor();
   for(const i of [2,3]) {
     const f=p.frameLocator('iframe').nth(i);
     await f.locator('#ink').waitFor();

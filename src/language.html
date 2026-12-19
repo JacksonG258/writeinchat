@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>writeinchat</title>
+<style>
+body { color-scheme: light dark; margin:0; font: .9rem/1.5 system-ui,sans-serif; color:CanvasText; }
+</style>
+<body>
+<output id="confirmation"></output>
+<script>
+function bindFromToolResult(result) {
+  const state = (result?.structuredContent ?? result)?.ui_language;
+  if (!state) return;
+  ui.bind(result);
+  document.getElementById('confirmation').textContent = state.language === 'zh'
+    ? 'writeinchat · 已切换为中文' : 'writeinchat · Switched to English';
+}
+function bindFromToolInput() {}
+function applyHostContext() {}
+/* TRANSPORT */
+bindFromToolResult(window.openai?.toolOutput);
+onWindow('openai:set_globals',e=>bindFromToolResult(e.detail?.globals?.toolOutput));
+rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'writeinchat',version:'1.0.0'},appCapabilities:{}})
+  .then(()=>notify('ui/notifications/initialized',{})).catch(()=>{});
+</script>
+</body>
+</html>

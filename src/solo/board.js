@@ -28,6 +28,7 @@ const seenInput = new Set();
 const sizes = { pen: 5, eraser: 32 };
 
 function bindFromToolResult(result) {
+  ui.bind(result);
   let data = result?.structuredContent ?? result;
   if (Array.isArray(result?.content) && !data?.bound_session) {
     try { data = JSON.parse(result.content[0]?.text); } catch { return; }
@@ -59,7 +60,7 @@ function fitPaper() {
 }
 
 function applyHostContext(context) {
-  updateSubmitLabel(saving, context?.locale);
+  updateSubmitLabel(saving);
   // A fullscreen request doesn't tell us how the host actually presented it.
   const display = context?.displayMode ?? window.openai?.displayMode;
   if (display === 'inline' || display === 'fullscreen') hostMode = display;
@@ -101,7 +102,7 @@ byId('question-toggle').addEventListener('click', () => {
   updateControls();
 });
 function noteInput(kind, label) {
-  if (label) byId('input-status').textContent = label;
+  if (label) ui.text(byId('input-status'), label);
   if (!hostReady || !boundSession || seenInput.has(kind)) return;
   seenInput.add(kind);
   void tool('board_status', { inputProbe: kind, presentation: hostMode, session_id: boundSession }).catch(() => seenInput.delete(kind));
@@ -142,7 +143,7 @@ function updateControls() {
   main.querySelector('header').hidden = receiver;
   byId('workspace').hidden = !ready || receiver;
   byId('question-toggle').hidden = !split;
-  byId('question-toggle').textContent = questionVisible ? '隐藏题目' : '显示题目';
+  ui.text(byId('question-toggle'), questionVisible ? '隐藏题目' : '显示题目');
   byId('question-toggle').setAttribute('aria-expanded', String(questionVisible));
   byId('question').hidden = split && !questionVisible;
   byId('pen').disabled = byId('eraser').disabled = !editable;
@@ -155,8 +156,8 @@ function updateControls() {
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
   updateSubmitLabel(saving);
-  byId('connection').textContent = !hostReady ? '连接中' : split ? '平板＋显示器' : ready ? (inline ? '对话内嵌' : '单平板') : '未连接';
-  byId('status').textContent = error || feedback;
+  ui.text(byId('connection'), !hostReady ? '连接中' : split ? '平板＋显示器' : ready ? (inline ? '对话内嵌' : '单平板') : '未连接');
+  ui.text(byId('status'), error || feedback);
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing || !ready;
 }
@@ -294,12 +295,12 @@ const poll = createStatusPoll(async () => {
       }
       const title = boundPractice() ? exercise?.question || '直接手写，或请 ChatGPT 出题'
         : '请在本对话中重新打开答题板。';
-      showProblem(title);
+      showProblem(title,!boundPractice() || !exercise?.question);
       updateControls();
       if (changed) fitPaper();
       if (!byId('desktop-status').hidden) {
         const status = byId('desktop-status');
-        status.textContent = board.review?.opened ? '已交卷' : 'writeinchat · 在 iPad 上作答';
+        ui.text(status, board.review?.opened ? '已交卷' : 'writeinchat · 在 iPad 上作答');
         await desktopReview(board, null, status);
       }
     }
@@ -340,7 +341,7 @@ async function connect() {
       await poll();
       return;
     }
-    byId('connection').textContent = '连接中，正在重试';
+    ui.text(byId('connection'), '连接中，正在重试');
     setTimeout(connect, 3000);
   }
 }

@@ -7,7 +7,7 @@ const drivers = await import(process.env.PLAYWRIGHT_PATH || 'playwright');
 for (const engine of ['chromium','webkit']) test(engine+' card lifecycle', async t=>{
   const browser=await drivers[engine].launch();
   t.after(()=>browser.close());
-  const p=await browser.newPage({viewport:{width:1024,height:780},deviceScaleFactor:2});
+  const p=await browser.newPage({locale:'zh-CN',viewport:{width:1024,height:780},deviceScaleFactor:2});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(8000);
@@ -21,7 +21,7 @@ for (const engine of ['chromium','webkit']) test(engine+' card lifecycle', async
       const {id,method,params}=e.data;
       const send=m=>e.source.postMessage({jsonrpc:'2.0',...m},'*');
       if(method==='ui/notifications/initialized')send({method:'ui/notifications/tool-result',
-        params:{bound_session:'test',exercise_id:'set',questions:['$x=1$'],page:1,total:3}});
+        params:{ui_language:{language:'zh',revision:1},bound_session:'test',exercise_id:'set',questions:['$x=1$'],page:1,total:3}});
       if(!id)return;
       let result={};
       if(method==='tools/call'){

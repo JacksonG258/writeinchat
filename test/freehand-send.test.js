@@ -18,7 +18,7 @@ function setup() {
     setWidgetState(state){assert.equal(state.imageIds[0],'test-file');events.push('attach')},
     async sendFollowUpMessage({prompt}){assert.doesNotMatch(prompt,/交卷|点评|submission_id/);events.push('followup')},
   };
-  const ctx=vm.createContext({submit:{},byId(){return {}},window:{openai},hostCapabilities:{message:{text:{}}},
+  const ctx=vm.createContext({ui:{t:value=>value,text:(el,value)=>{el.textContent=value}},submit:{},byId(){return {}},window:{openai},hostCapabilities:{message:{text:{}}},
     legacyBridge:false,mobile:true,disposed:false,File,atob});
   vm.runInContext(source,ctx);
   return {events,ctx,send:attempt=>ctx.sendImage({image,mime_type:'image/png'},attempt??{})};

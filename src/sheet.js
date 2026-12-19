@@ -11,6 +11,7 @@ function createPage(question, index, strokes) {
   const listeners = new AbortController();
   const onWindow = (type,handler) => window.addEventListener(type,handler,{signal:listeners.signal});
   const card = document.getElementById('page').content.firstElementChild.cloneNode(true);
+  ui.init(card);
   const container = document.getElementById('pages');
   const label = labelPage(card,question,index);
   container.append(card);
@@ -30,7 +31,7 @@ function createPage(question, index, strokes) {
   }
   /* PALETTE_JS */
   /* INK_JS */
-  paper.setAttribute('aria-label', label);
+  ui.attr(paper,'aria-label',label);
   let asleep = false, readOnly = false, savedTop = 0;
   function fitPaper() {
     if (asleep || readOnly) return;
@@ -174,8 +175,9 @@ function applyHostContext(context) {
     fullscreen = mode === 'fullscreen';
     document.documentElement.classList.toggle('fullscreen', fullscreen);
     if (changed) displayChanged();
-    expand.title = fullscreen ? '退出全屏' : '全屏';
-    expand.setAttribute('aria-label', expand.title);
+    const label = fullscreen ? '退出全屏' : '全屏';
+    ui.attr(expand,'title',label);
+    ui.attr(expand,'aria-label',label);
     displayError.textContent = '';
   }
   for (const edge of ['top','right','bottom','left']) {
@@ -201,8 +203,8 @@ expand.onclick = async () => {
   } catch { /* Keep this canvas intact when the host declines the request. */ }
   finally {
     expand.disabled = false;
-    if (!reached()) displayError.textContent = fullscreen
-      ? '请使用客户端的关闭按钮退出全屏。' : '当前客户端未打开全屏，可继续在这里书写。';
+    if (!reached()) ui.text(displayError, fullscreen
+      ? '请使用客户端的关闭按钮退出全屏。' : '当前客户端未打开全屏，可继续在这里书写。');
   }
 };
 document.querySelector('.bar').addEventListener('click', event => {

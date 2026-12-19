@@ -32,6 +32,7 @@ const seenInput = new Set();
 const sizes = { pen: 5, eraser: 32 };
 
 function bindFromToolResult(result) {
+  ui.bind(result);
   let data = result?.structuredContent ?? result;
   if (Array.isArray(result?.content) && !data?.bound_session) {
     try { data = JSON.parse(result.content[0]?.text); } catch { return; }
@@ -82,20 +83,20 @@ window.addEventListener('message', (message) => {
   const request = pending.get(response.id);
   clearTimeout(request.timeout);
   pending.delete(response.id);
-  if (response.error) request.reject(new Error(response.error.message));
+  if (response.error) request.reject(new Error(ui.errorKey(response.error.message)));
   else request.resolve(response.result);
 });
 
 async function tool(name, args = {}) {
   const result = legacyBridge ? await window.openai.callTool(name, args)
     : await rpc('tools/call', { name, arguments: args });
-  if (result?.isError) throw new Error(result.content?.[0]?.text || '答题板暂时无法完成此操作。');
+  if (result?.isError) throw new Error(ui.errorKey(result.content?.[0]?.text) || '答题板暂时无法完成此操作。');
   if (result?.structuredContent) return result.structuredContent;
   return JSON.parse(result.content[0].text);
 }
 
 function noteInput(kind, label) {
-  if (label) byId('input-status').textContent = label;
+  if (label) ui.text(byId('input-status'), label);
   if (!hostReady || seenInput.has(kind)) return;
   seenInput.add(kind);
   void tool('board_status', { inputProbe: kind, presentation }).catch(() => seenInput.delete(kind));
@@ -165,10 +166,10 @@ function updateControls() {
   byId('eraser').setAttribute('aria-pressed', String(mode === 'eraser'));
   byId('undo').disabled = !editable || strokes.length === 0;
   byId('submit').disabled = !editable || reviewing || !strokes.some(stroke => stroke.mode === 'pen');
-  byId('submit').textContent = saving ? '正在交卷' : '交卷';
-  byId('connection').textContent = !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
-    : session?.mode === 'solo' ? '仅 iPad' : '选择使用方式';
-  byId('status').textContent = error || feedback || (!exercise ? '可以直接手写交卷，也可以在对话里请 ChatGPT 出题。' : '');
+  ui.text(byId('submit'), saving ? '正在交卷' : '交卷');
+  ui.text(byId('connection'), !hostReady ? '连接中' : session?.mode === 'split' ? 'iPad＋显示屏'
+    : session?.mode === 'solo' ? '仅 iPad' : '选择使用方式');
+  ui.text(byId('status'), error || feedback || (!exercise ? '可以直接手写交卷，也可以在对话里请 ChatGPT 出题。' : ''));
   byId('review-retry').hidden = !reviewRetry;
   byId('review-retry').disabled = reviewing;
 }
@@ -296,7 +297,7 @@ for (const button of document.querySelectorAll('[data-mode]')) {
     try {
       const selected = await tool('set_practice_mode', { session_id: session.id, mode: button.dataset.mode });
       session = selected.session;
-    } catch (failure) { byId('mode-status').textContent = failure.message; }
+    } catch (failure) { ui.text(byId('mode-status'), failure.message); }
     finally { settingMode = false; updateControls(); }
   });
 }
@@ -324,7 +325,7 @@ function imageForSubmission() {
 }
 
 async function requestReview(id) {
-  const prompt = reviewMessage;
+  const prompt = ui.t(reviewMessage);
   reviewing = true;
   feedback = '答卷已保存，正在请求点评。';
   updateControls();
@@ -398,10 +399,11 @@ async function poll() {
         reviewRetry = null;
         redraw();
       }
-      byId('question').textContent = exercise?.question || (session?.mode === 'split'
+      if (exercise?.question) byId('question').replaceChildren(document.createTextNode(exercise.question));
+      else ui.text(byId('question'), (session?.mode === 'split'
         ? '两台设备打开同一条 ChatGPT 对话。iPad 可以直接手写，电脑查看点评。'
         : session?.mode === 'solo' ? '在本对话里出题，或者直接手写交卷。'
-        : session ? '先选择这次练习的使用方式。' : '请在 ChatGPT 对话中开启一次手写练习。');
+        : session ? '先选择这次练习的使用方式。' : '请在 ChatGPT 对话中开启一次手写练习。'));
     }
     hostReady = true;
   } catch {
@@ -424,7 +426,7 @@ function reportInlineSize(context) {
 async function connect() {
   try {
     const initialized = await rpc('ui/initialize', {
-      protocolVersion: '2026-01-26', appInfo: { name: '手写答题板', version: '0.2.0' },
+      protocolVersion: '2026-01-26', appInfo: { name: ui.t('手写答题板'), version: '0.2.0' },
       appCapabilities: { availableDisplayModes: requestedMode === 'unknown' ? ['inline', 'fullscreen'] : [requestedMode] },
     }, 4500);
     notify('ui/notifications/initialized', {});
@@ -439,7 +441,7 @@ async function connect() {
       await poll();
       return;
     }
-    byId('connection').textContent = '连接中，正在重试';
+    ui.text(byId('connection'), '连接中，正在重试');
     setTimeout(connect, 3000);
   }
 }

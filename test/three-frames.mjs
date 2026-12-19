@@ -20,7 +20,7 @@ test('three MCP resources remain independently writable through submission',asyn
   const invoke = (name,args) => rpc('tools/call',{name,arguments:args,_meta:{'openai/session':'test-thread'}});
   const {tools} = await rpc('tools/list');
   const questions = ['解方程 2x + 5 = 13','解方程 3(x − 2) = 15','解方程 5x − 4 = 2x + 11'];
-  const {exercise_id,render_tools} = (await invoke('prepare_three_cards',{questions})).structuredContent;
+  const {exercise_id,render_tools} = (await invoke('prepare_three_cards',{questions,first_message_language:'zh'})).structuredContent;
   const cards = [];
   for (const name of render_tools) {
     const uri = tools.find(tool=>tool.name===name)._meta.ui.resourceUri;
@@ -30,7 +30,7 @@ test('three MCP resources remain independently writable through submission',asyn
   }
   const browser = await chromium.launch();
   t.after(()=>browser.close());
-  const p = await browser.newPage({viewport:{width:1536,height:610}});
+  const p = await browser.newPage({locale:'zh-CN',viewport:{width:1536,height:610}});
   p.setDefaultTimeout(10000);
   p.on('pageerror',e=>console.error(e.message));
   await p.exposeFunction('callWorker',params=>rpc('tools/call',params));
@@ -164,6 +164,7 @@ test('three MCP resources remain independently writable through submission',asyn
     assert.ok(await frame(i).locator('#redo').evaluate(el=>el.getBoundingClientRect().right<=innerWidth));
   }
   await frame(2).getByText('统一交卷').click();
+  await frame(2).getByText('确认交卷').waitFor();
   await frame(2).getByText('确认交卷').click();
   await frame(2).getByText(/已交卷/).first().waitFor();
   assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM answer_sheets').get().n,1);

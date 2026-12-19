@@ -27,23 +27,23 @@ function labelPage(card,question,index) {
     renderProblem(label,(index + 1) + '. ' + question);
     card.prepend(label);
   }
-  return '第 ' + (index + 1) + ' 题手写区';
+  return {id:'第 {page} 题手写区',args:{page:index+1}};
 }
 
 function persist() {
   try {
     localStorage.setItem(draftKey, JSON.stringify({ submissionId, strokes: pages.map(p => p.strokes) }));
     byId('notice').textContent = '';
-  } catch { byId('notice').textContent = '本机无法保存草稿，请在离开前交卷。'; }
+  } catch { ui.text(byId('notice'), '本机无法保存草稿，请在离开前交卷。'); }
 }
 
 function refresh() {
   if (cardSync) return cardSync.refresh();
   const done = pages.filter(p => p.answered()).length;
-  if (pages.length > 1) byId('progress').textContent = '已作答 ' + done + ' / ' + pages.length;
+  if (pages.length > 1) ui.text(byId('progress'), {id:'已作答 {done} / {total}',args:{done,total:pages.length}});
   submit.disabled = saving || penDown || !done;
   cancel.hidden = !confirming;
-  submit.textContent = saving ? '正在交卷…' : confirming ? '确认交卷' : submitLabel();
+  ui.text(submit, saving ? '正在交卷…' : confirming ? '确认交卷' : submitLabel());
   for (const page of pages) page.update();
 }
 
@@ -62,7 +62,7 @@ submit.onclick = async () => {
   const missing = pages.flatMap((page, i) => page.answered() ? [] : [i + 1]);
   if (missing.length && !confirming) {
     confirming = true;
-    message.textContent = '第 ' + missing.join('、') + ' 题空白，仍要交卷吗？';
+    ui.text(message, {id:'第 {pages} 题空白，仍要交卷吗？',args:{pages:missing}});
     refresh();
     return;
   }
@@ -71,20 +71,20 @@ submit.onclick = async () => {
   refresh();
   submissionId ||= crypto.randomUUID();
   persist();
-  message.textContent = '正在保存…';
+  ui.text(message, '正在保存…');
   try {
     const result = await tool('submit_worksheet', { session_id: boundSession, exercise_id: exerciseId,
       submission_id: submissionId, pages: pages.map(page => page.export()) });
     if (!result.accepted) throw new Error('尚未确认保存，请重试。');
-    message.textContent = result.duplicate ? '已保存，可在对话中请求点评。' : '已交卷';
+    ui.text(message, result.duplicate ? '已保存，可在对话中请求点评。' : '已交卷');
     try { localStorage.removeItem(draftKey); } catch {}
     try {
       if (!result.duplicate && (!result.split || await claim(boundSession, submissionId, 'writer'))) {
         await sendSheetForReview(submissionId);
-        message.textContent = '已交卷，等待点评';
+        ui.text(message, '已交卷，等待点评');
       }
     } catch {
-      message.textContent = '已交卷，请在对话中发送「请点评我刚交的手写答卷」。';
+      ui.text(message, '已交卷，请在对话中发送「请点评我刚交的手写答卷」。');
     }
     submit.hidden = true;
     submit.disabled = true;
@@ -92,12 +92,13 @@ submit.onclick = async () => {
     for (const b of document.querySelectorAll('article button,article input')) b.disabled = true;
   } catch (error) {
     saving = false;
-    message.textContent = error.message;
+    ui.text(message, error.message);
     refresh();
   }
 };
 
 function bindFromToolResult(result) {
+  ui.bind(result);
   let data = result?.structuredContent ?? result;
   if (!data?.exercise_id && result?.content?.[0]?.text) {
     try { data = JSON.parse(result.content[0].text); } catch { return; }
@@ -116,7 +117,7 @@ function bindFromToolResult(result) {
   submissionId = draft?.submissionId;
   if (data.questions.length === 1) byId('pages').style.maxHeight = 'none';
   pages = data.questions.map((q, i) => createPage(q, i, draft?.strokes?.[i] || []));
-  message.textContent = draft ? '已恢复本机草稿' : '用触控笔或鼠标书写';
+  ui.text(message, draft ? '已恢复本机草稿' : '用触控笔或鼠标书写');
   refresh();
   receiver = !mobile && (data.mode === 'split' || data.mode == null);
   if (receiver) void watchSplit();

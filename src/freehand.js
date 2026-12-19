@@ -13,6 +13,7 @@ function action(id,fn) { byId(id).onclick=fn; }
 function sheetKey(i) { return draftKey + (i ? ':page:'+(i+1) : ''); }
 
 async function bindFromToolResult(result) {
+  ui.bind(result);
   const data = result?.structuredContent ?? result;
   if (disposed || isBound() || data?.mode !== 'freehand' ||
       !/^[a-f0-9-]{36}$/i.test(data.canvas_id)) return;
@@ -24,7 +25,7 @@ async function bindFromToolResult(result) {
     if (disposed) return;
     if (!mobile) {
       if (link) link.listen();
-      else message.textContent='此客户端无法接收双屏手写，请更新后重试。';
+      else ui.text(message, '此客户端无法接收双屏手写，请更新后重试。');
       return;
     }
     document.querySelector('main').classList.add('link-writer');
@@ -43,21 +44,21 @@ async function bindFromToolResult(result) {
     observer.observe(document.querySelector('main'));
   }
   await selectSheet(0);
-  if (paired && !disposed && !pages[0]?.answered()) message.textContent='双屏书写 · 发送后自动换纸';
+  if (paired && !disposed && !pages[0]?.answered()) ui.text(message, '双屏书写 · 发送后自动换纸');
 }
 
 function refresh() {
   const locked = saving || penDown || loading;
   submit.hidden = sent;
   submit.disabled = locked || !pages[0]?.answered();
-  byId('send-label').textContent = saving ? '发送中…' : '发送';
+  ui.text(byId('send-label'), saving ? '发送中…' : '发送');
   byId('sheets').hidden = paired;
   byId('last-drawing').hidden=!paired || !lastDrawing || !!pages[0]?.strokes.length;
   byId('last-drawing').disabled=locked;
   byId('edit-sheet').hidden = !sent;
   byId('keep-copy').hidden = !sent;
   byId('keep-copy').disabled = locked;
-  byId('keep-copy').textContent = sheets[index]?.kept ? '移除本机副本' : '保存本机副本';
+  ui.text(byId('keep-copy'), sheets[index]?.kept ? '移除本机副本' : '保存本机副本');
   byId('edit-sheet').disabled = locked;
   for (const id of ['prev-sheet','next-sheet','sheet-number']) byId(id).hidden=count===1;
   byId('sheet-number').textContent=(index+1)+' / '+count;
@@ -105,9 +106,9 @@ async function selectSheet(next,edit=false) {
   }
   pages=[entry.page];
   loading=false;
-  notice.textContent=entry.warning || '';
-  message.textContent=sent ? '已发送到当前对话' : entry.store.strokes.length ? '已恢复本机草稿' : '';
-  if (sent && entry.kept) message.textContent='已恢复本机副本';
+  ui.text(notice, entry.warning || '');
+  ui.text(message, sent ? '已发送到当前对话' : entry.store.strokes.length ? '已恢复本机草稿' : '');
+  if (sent && entry.kept) ui.text(message, '已恢复本机副本');
   if (edit) changed();
   else { refresh(); pageVisibility(); }
 }
@@ -139,9 +140,9 @@ action('keep-copy',async()=>{
     const ok=entry.kept ? await copy.save([]) : await copy.save(entry.store.strokes);
     if (ok) {
       entry.kept=!entry.kept;
-      message.textContent=entry.kept ? '已在此设备保留副本' : '已移除本机副本';
+      ui.text(message, entry.kept ? '已在此设备保留副本' : '已移除本机副本');
     }
-    notice.textContent=ok ? '' : '无法更新本机副本，请检查存储权限。';
+    ui.text(notice, ok ? '' : '无法更新本机副本，请检查存储权限。');
   } finally {
     copy.close();
     loading=false;
@@ -160,7 +161,7 @@ function changed() {
     if (!saved) entry.warning = '本机无法保存草稿，发送前请勿关闭此页。';
     if (entry !== sheets[index]) return;
     cached = saved;
-    notice.textContent=entry.warning;
+    ui.text(notice, entry.warning);
     pageVisibility();
   });
   refresh();
@@ -179,7 +180,7 @@ async function sendFile({image,mime_type},attempt) {
   const {fileId} = await api.uploadFile(file,{library:false});
   if (!fileId || disposed || attempt.expired) throw Error('图片未上传，请重试。');
   api.setWidgetState({...api.widgetState,imageIds:[fileId]});
-  const result = await api.sendFollowUpMessage({prompt:'请结合上文看这张手写图。',scrollToBottom:!mobile});
+  const result = await api.sendFollowUpMessage({prompt:ui.t('请结合上文看这张手写图。'),scrollToBottom:!mobile});
   if (result?.isError) throw Error('消息未获批准。');
 }
 
@@ -223,11 +224,11 @@ submit.onclick = async () => {
     if (disposed) return;
     saving = false;
     const reason = String(error?.message || '');
-    message.textContent = /超时/.test(reason)
+    ui.text(message, /超时/.test(reason)
       ? '发送结果未知，请先检查原对话再重试。'
       : navigator.onLine === false ? '离线中，联网后可重新发送。'
       : reason.startsWith('请等待') ? reason
-      : reason.startsWith('当前客户端') ? reason : '未能发送，笔迹已保留。请重试。';
+      : reason.startsWith('当前客户端') ? reason : '未能发送，笔迹已保留。请重试。');
     refresh();
     pageVisibility();
     return;
@@ -238,15 +239,15 @@ submit.onclick = async () => {
   await entry.store.clear();
   if (disposed) return;
   saving=false;
-  notice.textContent=entry.warning='';
+  ui.text(notice, entry.warning='');
   if (paired) {
     lastDrawing=page.strokes.splice(0);
     page.restore(page.strokes);
     sent=entry.sent=false;
-    message.textContent=route==='desktop'?'已从电脑发出 · 可以继续写':'已从此设备发出 · 可以继续写';
+    ui.text(message, route==='desktop'?'已从电脑发出 · 可以继续写':'已从此设备发出 · 可以继续写');
     byId('pages').querySelector('.paper').scrollTop=0;
   } else {
-    message.textContent='已发送到当前对话';
+    ui.text(message, '已发送到当前对话');
     page.preview();
   }
   refresh();

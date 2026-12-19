@@ -135,8 +135,8 @@ function foldTray() {
   const before = handle.getBoundingClientRect();
   const folded = tray.classList.toggle('folded');
   handle.setAttribute('aria-expanded', String(!folded));
-  handle.setAttribute('aria-label', folded ? '展开工具栏' : '收起工具栏');
-  handle.title = folded ? '轻点展开，拖动移动' : '轻点收起，拖动移动';
+  ui.attr(handle,'aria-label', folded ? '展开工具栏' : '收起工具栏');
+  ui.attr(handle,'title',folded ? '轻点展开，拖动移动' : '轻点收起，拖动移动');
   measureTray();
   if (!limits) return;
   const area = desk.getBoundingClientRect();

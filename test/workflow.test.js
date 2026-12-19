@@ -24,7 +24,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
 
   const drain = async () => Promise.all(background.splice(0));
   const rpc = async (method, params, owner = 'same-chatgpt-account') => {
-    const headers = { 'content-type': 'application/json' };
+    const headers = { 'content-type': 'application/json', 'accept-language': 'zh-CN' };
     if (owner) headers['oai-authenticated-user-id'] = owner;
     const result = await worker.fetch(new Request('https://practice.example/mcp', {
       method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
@@ -217,7 +217,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
   assert.equal(diagnosticResult.ttlMs, 0);
   assert.equal(diagnosticResult.cacheScope, 'private');
   const diagnosticResource = diagnosticResult.contents[0];
-  assert.match(diagnosticResource.text, /静态诊断卡已显示/);
+  assert.match(diagnosticResource.text, /diagnostic card loaded/);
   assert.doesNotMatch(diagnosticResource.text, /<script|<canvas/);
   assert.equal((await call('check_board_loading')).resultType, 'complete');
   assert.equal((await call('open_board')).resultType, 'complete');
@@ -344,7 +344,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
       assert.equal(restored._meta.submittedPage.image,page===2 ? image : '');
     }
     const answer = await run('get_submission',{submission_id});
-    assert.deepEqual(answer.content.map(c=>c.text||c.type),['1. a','未作答','2. b','image','3. c','未作答']);
+    assert.deepEqual(answer.content.map(c=>c.text||c.type),['1. a','Unanswered','2. b','image','3. c','Unanswered']);
   });
   await t.test('independent cards, atomic submission, retry and ordered worksheet review', async () => {
     const run = (name, args) => inThread(name, args, 'worksheet');
@@ -574,7 +574,7 @@ test('desktop question reaches iPad, and one submission reaches only its origina
     for (const key of ['a', 'b', 'c']) {
       const name = 'ipad_test_' + key;
       const descriptor = registered.tools.find(tool => tool.name === name);
-      assert.deepEqual(descriptor.inputSchema.properties, {});
+      assert.deepEqual(Object.keys(descriptor.inputSchema.properties), ['first_message_language']);
       assert.equal(descriptor._meta['openai/ui']?.entrypoints?.[0].type, key === 'b' ? 'global' : undefined);
       if (key === 'c') assert.equal(descriptor._meta.ui.resourceUri, soloCards[0]);
       for (const uri of [descriptor._meta.ui.resourceUri, descriptor._meta['openai/outputTemplate']]) {

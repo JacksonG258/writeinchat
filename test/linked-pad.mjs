@@ -31,7 +31,7 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
     assert.ok(!error,JSON.stringify(error));
     return result;
   };
-  const open=async()=>rpc('tools/call',{name:'open_writing_pad',arguments:{}});
+  const open=async()=>rpc('tools/call',{name:'open_writing_pad',arguments:{first_message_language:'zh'}});
   const {tools}=await rpc('tools/list');
   const uri=tools.find(t=>t.name==='open_writing_pad')._meta.ui.resourceUri;
   const html=(await rpc('resources/read',{uri})).contents[0].text;
@@ -42,7 +42,7 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
   const w=await webkit.launch();
   t.after(()=>w.close());
   const mount=async(mobile,initial=doc,virtualTime=false)=>{
-    const p=await (mobile?w:b).newPage({viewport:{width:820,height:1040},hasTouch:mobile,deviceScaleFactor:2});
+    const p=await (mobile?w:b).newPage({locale:'zh-CN',viewport:{width:820,height:1040},hasTouch:mobile,deviceScaleFactor:2});
     p.setDefaultTimeout(14000);
     if(virtualTime)await p.clock.install();
     p.on('pageerror',e=>errors.push(e.message));

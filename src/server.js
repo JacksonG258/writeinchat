@@ -285,7 +285,7 @@ const tools = [
   },
   {
     name: 'open_solo_board', title: '打开仅 iPad 全屏答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'For 单平板, 仅 iPad 直开 or 直接打开仅 iPad 全屏答题板, call this tool directly in the original conversation, without begin_practice or an expandable card. For new inline questions use create_worksheet instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise call with {} to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
+    description: 'For 单平板, 仅 iPad 直开 or 直接打开仅 iPad 全屏答题板, call this tool directly in the original conversation, without begin_practice or an expandable card. For new inline questions use create_worksheet instead. When explicitly asked to open 仅 iPad, iPad only, or the regular B-style solo handwriting board, open this board directly in fullscreen. Pass the current conversation’s real practice session_id if available. Otherwise omit session_id to open or start solo practice here. Reuse the returned session_id for publish_question, including when the user requests a question at launch. The user can write immediately and submit for feedback here. Never open on a question or feedback alone, on desktop, or for iPad＋显示屏. Do not ask the user to expand a card. Never display IDs. Use ipad_test_b only for an explicit 测试B request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloFullUri, visibility: ['model','app'] },
@@ -295,7 +295,7 @@ const tools = [
   },
   {
     name: 'open_solo_inline_board', title: '打开仅 iPad 内嵌答题板', inputSchema: { ...sessionSchema, required: [] },
-    description: 'For the legacy iPad-only solo mode (仅 iPad 内嵌答题板). For free handwriting use insert_canvas. For new inline questions use create_worksheet, or reopen_worksheet to continue an earlier problem here. Reuse this conversation’s practice session_id if available, otherwise pass {}. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
+    description: 'For the legacy iPad-only solo mode (仅 iPad 内嵌答题板). For free handwriting use insert_canvas. For new inline questions use create_worksheet, or reopen_worksheet to continue an earlier problem here. Reuse this conversation’s practice session_id if available, otherwise omit session_id. Reuse the returned session_id for publish_question. Keep IDs private. Do not call for feedback, questions alone or iPad＋显示屏. Use ipad_test_a only for an explicit 测试A request.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     _meta: {
       ui: { resourceUri: soloInlineUri, visibility: ['model','app'] },
@@ -424,7 +424,7 @@ const comparisonTools = comparisons.map(({ letter, title, mode }) => {
   return {
     name, title: label, inputSchema: objectSchema(),
     description: 'Only for an explicit iPad comparison request 测试' + letter + ' or 入口' + letter +
-      ' (' + title + '). Call this tool alone with {}. It creates a separate solo test with a sample question. ' +
+      ' (' + title + '). Call this tool alone. It creates a separate solo test with a sample question. ' +
       'Do not start, change or reuse a normal practice. Do not show IDs or solve the question. ' +
       (letter === 'C' ? 'Tell the user to tap 展开全屏.' : 'The board opens directly.'),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
@@ -436,6 +436,7 @@ const comparisonTools = comparisons.map(({ letter, title, mode }) => {
   };
 });
 tools.push(...comparisonTools);
+/* CHAT_LANGUAGE */
 
 async function createComparison(db, owner, letter) {
   const id = crypto.randomUUID();
@@ -681,7 +682,7 @@ async function submitSheet(db, owner, args, ctx) {
     return { ...toolContent('答卷图像或题目标识无效。'), isError: true };
   }
   const session = await sql(db, 'SELECT display_mode FROM sessions WHERE id=? AND owner=?', session_id, owner).first();
-  if (!session?.display_mode) return { ...toolContent('请先选择本次练习的使用方式。'), isError: true };
+  if (!session?.display_mode) return { ...toolContent('请先选择练习模式。'), isError: true };
   if (exercise_id && !await sql(db, 'SELECT id FROM exercises WHERE id=? AND session_id=? AND questions_json IS NULL', exercise_id, session_id).first()) {
     return { ...toolContent('这道题不属于当前练习。'), isError: true };
   }
@@ -850,22 +851,22 @@ async function cardAction(db, owner, name, args, meta) {
   }
 }
 
-async function callTool(db, owner, name, args, ctx, meta) {
+async function callTool(db, owner, name, args, ctx, meta, translate) {
   if (relayTools.some(tool=>tool.name===name)) return relayTool(db,owner,name,args,ctx);
   if (name === 'insert_canvases') {
     if (Object.keys(args).length!==1 || !Number.isInteger(args.count) || args.count<2 || args.count>10)
       throw new RpcError(-32602,'Expected 2 to 10 blank sheets');
-    return {...toolContent('已打开 '+args.count+' 张白纸。'),
+    return {...toolContent(translate('已打开 {count} 张白纸。').replace('{count}',args.count)),
       structuredContent:{mode:'freehand',canvas_id:crypto.randomUUID(),count:args.count}};
   }
   if (name === 'insert_canvas') {
-    if (Object.keys(args).length) throw new RpcError(-32602, 'A blank canvas takes no arguments');
+    if (Object.keys(args).length) throw new RpcError(-32602, 'Unexpected blank canvas argument');
     // One random key per tool result, stable across iframe remounts. No practice or D1 writes.
     return { ...toolContent('已打开空白画布。'), structuredContent:{ mode:'freehand', canvas_id:crypto.randomUUID() } };
   }
   const comparison = comparisonTools.find(t => t.name === name);
   if (comparison) {
-    if (Object.keys(args).length) throw new RpcError(-32602, 'Test cards take no arguments');
+    if (Object.keys(args).length) throw new RpcError(-32602, 'Unexpected test card argument');
     return createComparison(db, owner, name.slice(-1).toUpperCase());
   }
   if (name === 'save_review') {
@@ -1050,7 +1051,7 @@ async function callTool(db, owner, name, args, ctx, meta) {
     const pages = answer.questions_json ? [answer, ...await extraPages(db, answer.sheet_id)] : [answer];
     for (const [index, page] of pages.entries()) {
       if (questions[index]) content.push({ type: 'text', text: (pages.length > 1 ? (index + 1) + '. ' : '') + questions[index] });
-      content.push(page.image ? { type: 'image', data: page.image, mimeType: page.mime_type } : {type:'text',text:'未作答'});
+      content.push(page.image ? { type: 'image', data: page.image, mimeType: page.mime_type } : {type:'text',text:translate('未作答')});
     }
     if (answer.sheet_id) {
       await sql(db, 'UPDATE answer_sheets SET review_opened=? WHERE submission_id=? AND review_opened IS NULL',
@@ -1070,7 +1071,16 @@ const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
-async function dispatch(env, owner, method, params, ctx) {
+// Request-local metadata only. Never translate arbitrary model or student content.
+const serverMessages = /* SERVER_MESSAGES */ {};
+const chineseMessages = new Map(Object.entries(serverMessages).map(([zh,en])=>[en,zh]));
+function translator(locale) {
+  if (/^zh(?:[-_]|$)/i.test(locale)) return text => chineseMessages.get(text) ?? text;
+  return text => Object.hasOwn(serverMessages,text) ? serverMessages[text] : text;
+}
+
+async function dispatch(env, owner, method, params, ctx, translate) {
+  const named = resource => ({...resource,name:translate(resource.name)});
   switch (method) {
     case 'server/discover': return { supportedVersions: ['2026-07-28'], capabilities, serverInfo, ...privateCache };
     case 'initialize': return {
@@ -1078,13 +1088,17 @@ async function dispatch(env, owner, method, params, ctx) {
         ? params.protocolVersion : '2025-11-25', capabilities, serverInfo,
     };
     case 'ping': return {};
-    case 'tools/list': return { tools, ...privateCache };
-    case 'resources/list': return { resources, ...privateCache };
+    case 'tools/list': return { tools:tools.map(tool => ({...tool,title:translate(tool.title)})), ...privateCache };
+    case 'resources/list': return { resources:resources.map(named), ...privateCache };
     case 'resources/read': {
-      const resource = resources.find(item => item.uri === params.uri);
+      const entry = resources.find(item => item.uri === params.uri);
+      const resource = entry && named(entry);
       if (!resource) {
         recordStage(env.DB, ctx, 'unknown_resource');
         throw new RpcError(-32002, 'Resource not found');
+      }
+      if (params.uri === languageUri || params.uri === languageLegacy) {
+        return {contents:[{...resource,text:languageHtml}],...privateCache};
       }
       if (params.uri===linkUri || params.uri===linkLegacy) {
         return {contents:[{...resource,text:linkedHtml}],...privateCache};
@@ -1118,7 +1132,10 @@ async function dispatch(env, owner, method, params, ctx) {
         const text = cardHtml.replace('<html lang="zh-CN">','<html lang="zh-CN" data-slot="' + slot.page + '">');
         return {contents:[{...resource,text}],...privateCache};
       }
-      const text = cardResources.has(params.uri) ? cardHtml : worksheets.has(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml : questionCards.has(params.uri) ? receiptHtml : boardHtml
+      const text = cardResources.has(params.uri) ? cardHtml : worksheets.has(params.uri) ? worksheetHtml : diagnostic ? diagnosticHtml
+        .replace('zh-CN',translate('答题板加载检查') === '答题板加载检查' ? 'zh-CN' : 'en')
+        .replaceAll('答题板加载检查',translate('答题板加载检查'))
+        .replace('静态诊断卡已显示。',translate('静态诊断卡已显示。')) : questionCards.has(params.uri) ? receiptHtml : boardHtml
         .replace('data-launch="false"', 'data-launch="' + launchers.has(params.uri) + '"')
         .replace('data-solo-card="false"', `data-solo-card="${soloCards.has(params.uri)}"`)
         .replace('data-start="false"', `data-start="${params.uri.includes('ink-practice-start-')}"`)
@@ -1127,35 +1144,70 @@ async function dispatch(env, owner, method, params, ctx) {
       const metadata = (solo || soloFullResources.has(params.uri)) && desktop ? boardMetadata : resource._meta;
       return { contents: [{ ...resource, _meta: metadata, text }], ...privateCache };
     }
-    case 'events/list': return { events: [event] };
+    case 'events/list': return { events: [{...event,title:translate(event.title)}] };
     case 'events/subscribe':
     case 'events/unsubscribe': return updateSubscription(env.DB, owner, method, params);
-    case 'tools/call': return callTool(env.DB, owner, params.name, params.arguments ?? {}, ctx, params._meta);
+    case 'tools/call': {
+      const args = {...params.arguments};
+      const change = params.name === 'set_writing_language';
+      let state;
+      if (change || languageTools.has(params.name)) {
+        const scope = await languageScope(owner,params._meta);
+        const language = change ? args.language : args.first_message_language ?? 'en';
+        state = await chatLanguage(env.DB,scope,language,change);
+        translate = translator(state.language);
+        delete args.first_message_language;
+        if (change) return {
+          ...toolContent(translate('已切换手写界面语言。')),
+          ...(!scope ? {_meta:{sessionUnavailable:true}} : {}),
+          structuredContent:{ui_language:state}
+        };
+      }
+      const result = await callTool(env.DB, owner, params.name, args, ctx, params._meta, translate);
+      if (state && !result.isError) result.structuredContent = {...result.structuredContent,ui_language:state};
+      if (result.isError || ['insert_canvas','open_writing_pad','open_board','check_board_loading'].includes(params.name)) {
+        for (const block of result.content ?? []) {
+          if (block.type === 'text') block.text = translate(block.text);
+        }
+      }
+      return result;
+    }
     default: throw new RpcError(-32601, 'Method not found');
   }
 }
 
 export default {
   async fetch(request, env, ctx) {
+    // No conversation is available before a valid MCP envelope.
+    let translate = translator('en');
     const { pathname } = new URL(request.url);
     if (pathname === '/health' && request.method === 'GET') return Response.json({ ok: true });
-    if (pathname !== '/mcp') return new Response('请在 ChatGPT 的插件侧栏打开 writeinchat。', { status: 404 });
+    if (pathname !== '/mcp') return new Response(translate('请在 ChatGPT 的插件侧栏打开 writeinchat。'), { status: 404 });
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
     let message;
     try { message = await request.json(); } catch {
-      return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Invalid JSON' } });
+      return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: translate('Invalid JSON') } });
     }
     if (message?.jsonrpc !== '2.0' || typeof message?.method !== 'string') {
-      return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid JSON-RPC request' } });
+      return Response.json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: translate('Invalid JSON-RPC request') } });
     }
     if (!Object.hasOwn(message, 'id')) return new Response(null, { status: 202 });
     const owner = request.headers.get('oai-authenticated-user-id');
+    const meta = message.params?._meta;
     const envelope = { jsonrpc: '2.0', id: message.id };
     try {
       if (!owner && /^(?:tools\/call|events\/(?:un)?subscribe)$/.test(message.method)) {
         throw new RpcError(-32001, 'Open the connected plugin from your ChatGPT account');
       }
-      const result = await dispatch(env, owner, message.method, message.params ?? {}, ctx);
+      if (['tools/list','resources/list','resources/read','events/list'].includes(message.method) ||
+          (message.method === 'tools/call' && ['get_submission','get_latest_submission'].includes(message.params?.name))) {
+        const scope = await languageScope(owner,meta);
+        if (scope) {
+          const state = await sql(env.DB,'SELECT language FROM chat_language WHERE scope=?',scope).first();
+          translate = translator(state?.language);
+        }
+      }
+      const result = await dispatch(env, owner, message.method, message.params ?? {}, ctx, translate);
       const response = message.method === 'initialize' ? result : { resultType: 'complete', ...result };
       if (message.method === 'resources/read' || message.params?.name === 'open_board') {
         console.info('writeinchat board opened:', message.method);
@@ -1164,8 +1216,8 @@ export default {
     } catch (error) {
       if (!(error instanceof RpcError)) console.error('writeinchat failed:', message.method, error.message);
       return Response.json({ ...envelope, error: error instanceof RpcError
-        ? { code: error.code, message: error.message, data: error.data }
-        : { code: -32603, message: 'The board could not complete this request' } });
+        ? { code: error.code, message: translate(error.message), data: error.data }
+        : { code: -32603, message: translate('The board could not complete this request') } });
     }
   },
 };
