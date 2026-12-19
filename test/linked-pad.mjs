@@ -41,9 +41,10 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
   t.after(()=>b.close());
   const w=await webkit.launch();
   t.after(()=>w.close());
-  const mount=async(mobile,initial=doc)=>{
+  const mount=async(mobile,initial=doc,virtualTime=false)=>{
     const p=await (mobile?w:b).newPage({viewport:{width:820,height:1040},hasTouch:mobile,deviceScaleFactor:2});
     p.setDefaultTimeout(14000);
+    if(virtualTime)await p.clock.install();
     p.on('pageerror',e=>errors.push(e.message));
     await p.route('https://example.org/**',r=>r.fulfill({contentType:'text/html',body:'<style>body{margin:0}iframe{width:100%;height:100dvh;border:0}</style><iframe></iframe>'}));
     await p.goto('https://example.org/');
@@ -61,6 +62,7 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
         if(method==='ui/notifications/initialized')return send({method:'ui/notifications/tool-result',params:initial});
         if(!id)return;
         if(method==='tools/call'){
+          (window.actions??=[]).push(params.arguments.action || 'status');
           const result=await window.relay(params);
           if(window.loseOffer && params.arguments.action==='offer') return send({id,error:{message:'Lost acknowledgement'}});
           return send({id,result});
@@ -140,6 +142,35 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
     await pad.f.getByText(/已从此设备发出/).waitFor();
     assert.equal(await pad.n(),1);
     assert.equal(await receivers(),3);
+  }
+  if(!remote){
+    // Realistic quiet chat: keep receiving below the fold, but park on pagehide
+    // and stop completely after 15 idle minutes. Advance only this browser's clock.
+    const idle=await mount(false,await open(),true);
+    const actions=()=>idle.p.evaluate(()=>window.actions);
+    const advance=ms=>idle.p.clock.fastForward(ms);
+    const lifecycle=name=>idle.f.locator('main').evaluate((el,name)=>{
+      window.dispatchEvent(new PageTransitionEvent(name,{persisted:true}));
+    },name);
+    assert.deepEqual(await actions(),['ready','status']);
+    await lifecycle('pagehide');
+    await advance(240000);
+    assert.deepEqual(await actions(),['ready','status']);
+    await lifecycle('pageshow');
+    await idle.p.waitForFunction(()=>window.actions.length>=4);
+    await idle.f.getByText('等待 iPad 发送').waitFor();
+    await advance(901000);
+    await idle.f.getByText('双屏已暂停').waitFor();
+    const asleep=await actions();
+    assert.deepEqual(asleep,['ready','status','ready','status']);
+    await advance(90000);
+    assert.deepEqual(await actions(),asleep);
+    await idle.f.getByRole('button',{name:'继续接收'}).click();
+    await idle.f.getByText('等待 iPad 发送').waitFor();
+    assert.deepEqual(await actions(),[...asleep,'ready','status']);
+    await idle.f.getByRole('button',{name:'暂停接收'}).click();
+    await advance(120000);
+    assert.deepEqual(await actions(),[...asleep,'ready','status']);
   }
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({remote:!!remote,delays,counts}));

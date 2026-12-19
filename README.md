@@ -8,7 +8,9 @@
 
 ## Freehand
 
-Select writeinchat with `@` in the conversation. Try “Give me a blank page. I’ll sketch a website layout for you to turn into HTML.” Draw right in the chat, then tap **Send** (发送). ChatGPT receives the drawing in the current conversation. Ask for another page whenever you need one.
+Select writeinchat with `@` in the conversation. Try “Give me a blank page. I’ll sketch a website layout for you to turn into HTML.” Draw right in the chat, then tap **Send** (发送). ChatGPT receives the drawing in the current conversation. In the Freehand beta, add up to ten pages, send each separately, or continue editing an earlier drawing. Choose **Save a local copy** (保存本机副本) after sending to keep editable strokes on this device.
+
+**Two devices, one chat (beta).** Ask “Open a two-screen writing pad.” Keep the chat open on your computer and open that same card on your iPad. Tap **Send** to pass the drawing to your computer. The next page opens automatically after confirmation. [Testing and data handling (Chinese)](docs/freehand-v032.zh-CN.md)
 
 Expand to fullscreen, drag or fold the palette, adjust pen and eraser sizes, and undo or redo strokes. Unsent drafts stay on the current device when storage is available. If sending fails, keep the page open and retry.
 
