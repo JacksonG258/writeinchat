@@ -11,7 +11,8 @@
     "preview:worksheet": "node test/worksheet-demo.mjs",
     "bench:sync": "node test/sync-benchmark.mjs",
     "test:browser": "npm run build && node --test --test-concurrency=1 test/card-lifecycle.mjs test/freehand.mjs test/freehand-storage.mjs test/math-layout.mjs test/notebook.mjs test/linked-pad.mjs test/sync-lifecycle.mjs test/three-frames.mjs test/i18n.mjs",
-    "test": "npm run build && node --disable-warning=ExperimentalWarning --test test/*.test.js"
+    "test": "npm run build && node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "site:stage": "node scripts/stage-site.mjs"
   },
   "license": "Apache-2.0",
   "repository": {
