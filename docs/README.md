@@ -12,9 +12,9 @@
 
 ## Preview the tour · 预览产品页
 
-Open [index.html](index.html) locally and use the language link. Publish the contents of this directory to a static host to serve the tour separately. All graphics are local. The guide links point to the beta branch on GitHub.
+Open [index.html](index.html) locally or visit the beta Worker root. Draw on the central canvas, switch paper and preview a PNG. The demo resets on reload and never sends ink to ChatGPT. Publish the contents of this directory to a static host to serve the tour separately. All graphics are local. The guide links point to the beta branch on GitHub.
 
-在本地打开 [index.html](index.html)，点右上角切换语言。也可以用静态托管服务发布本目录。介绍页不需要数据库或登录，不能代替手写应用。使用指南链接指向 GitHub 测试分支。
+打开本地 [index.html](index.html) 或测试版 Worker 根路径。在首页中央直接手写、换纸、预览和下载 PNG。笔迹不会发送给 ChatGPT，刷新后重置。也可以用静态托管服务发布本目录。介绍页不需要数据库或登录，不能代替手写应用。使用指南链接指向 GitHub 测试分支。
 
 ## Test records · 验证记录
 

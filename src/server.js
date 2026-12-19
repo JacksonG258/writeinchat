@@ -1207,6 +1207,19 @@ export default {
     // No conversation is available before a valid MCP envelope.
     let translate = translator('en');
     const { pathname } = new URL(request.url);
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const file = tourFiles[pathname === '/' ? '/index.html' : pathname];
+      if (file) {
+        const [type,data] = file;
+        const body = request.method === 'HEAD' ? null :
+          type === 'image/png' ? Uint8Array.from(atob(data), c=>c.charCodeAt(0)) : data;
+        return new Response(body,{headers:{
+          'content-type':type.startsWith('text/') ? type+'; charset=utf-8' : type,
+          'x-content-type-options':'nosniff',
+          'cache-control':'private, no-cache'
+        }});
+      }
+    }
     if (pathname === '/health' && request.method === 'GET') return Response.json({ ok: true });
     if (pathname !== '/mcp') return new Response(translate('请在 ChatGPT 的插件侧栏打开 writeinchat。'), { status: 404 });
     if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });

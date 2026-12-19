@@ -10,14 +10,14 @@ header{border-bottom:1px solid var(--line)}
 header a{text-decoration:none}
 .brand{gap:7px;font-size:22px;letter-spacing:-.04em;font-weight:730}
 #language{border:1px solid var(--line);border-radius:30px;padding:6px 12px}
-.intro{text-align:center;padding:clamp(40px,5.5vw,82px) 0 36px}
+.intro{text-align:center;padding:clamp(24px,4vh,52px) 0 24px}
 h1,h2{font-weight:660;line-height:1.12;letter-spacing:-.05em;margin:0;text-wrap:balance}
 h1{font-size:clamp(2.6rem,6vw,5.1rem)}
 h1 span{display:inline-block;white-space:nowrap}
 h2{font-size:clamp(1.9rem,3.5vw,3rem)}
 :lang(zh-CN):is(h1,h2){letter-spacing:-.025em;line-height:1.24}
 p{color:var(--soft);text-wrap:pretty}
-.intro p{font-size:clamp(17px,2vw,21px);max-width:665px;margin:20px auto 0}
+.intro p{font-size:clamp(17px,2vw,21px);max-width:665px;margin:12px auto 0}
 figure,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:center}
 figure{background:var(--tray);padding:24px;margin:0;border-radius:24px;align-items:stretch}
 figure>div{display:flex;flex-direction:column;gap:14px}
@@ -45,4 +45,63 @@ footer{border-top:1px solid var(--line);flex-wrap:wrap}
   .poster{aspect-ratio:1.47;flex:auto}
   section{padding:38px 1%}
   .note{margin-bottom:32px}
+}
+
+/* The local demo occupies the first screen. Keep its controls outside the ink. */
+#demo,dialog{
+  --page:#fff;--track:#ccc4bb;--grid-line:#eae4dd;--action:var(--accent);
+  width:min(900px,100%);margin:auto;border-radius:24px;padding:12px;
+  color:var(--ink);background:var(--tray);border:1px solid var(--line);
+  box-shadow:0 16px 44px -24px #3c271533
+}
+#demo{position:relative;scroll-margin-top:12px}
+@media(prefers-color-scheme:dark){
+  #demo,dialog{--page:#1e1e1d;--track:#615d57;--grid-line:#393633}
+  #pad{filter:invert(1) hue-rotate(180deg)}
+}
+.demo-top,.controls,#demo button,dialog button,#download{display:flex;align-items:center;justify-content:center;gap:6px}
+.demo-top{justify-content:space-between;margin:0 2px 10px 10px}
+#try-title{color:var(--ink);font-size:17px}
+#demo button,dialog button,#download{
+  min-width:42px;min-height:42px;padding:0 13px;font:600 14px/1.2 system-ui;
+  border:0;border-radius:30px;cursor:pointer;color:inherit;background:transparent;text-decoration:none
+}
+#demo button:hover:enabled,dialog button:hover,#demo button[aria-pressed=true],#demo button[aria-expanded=true]{background:var(--page);color:var(--accent)}
+#demo .primary,#download,#demo .primary:hover:enabled{background:#b83a14;color:white;padding-inline:19px}
+#demo button:disabled{opacity:.37;cursor:default}
+#demo svg{height:20px;width:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#paper-toggle svg{width:15px}
+#demo [data-pattern]{border:1px solid var(--line);background-color:var(--page);background-position:center top;--grid-line:var(--track)}
+#paper-toggle i{width:16px;height:20px;border-radius:3px;--grid:6px}
+#papers:not([hidden]){position:absolute;top:60px;right:12px;z-index:2;width:min(340px,100% - 24px);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:8px;border-radius:18px;background:var(--tray);border:1px solid var(--line);box-shadow:0 10px 34px #20181029}
+#papers button{flex-direction:column;border-radius:10px;padding:7px 4px;font-size:13px}
+#papers i{width:100%;height:31px;--grid:10px;border-radius:5px}
+#papers [aria-pressed=true] i{outline:2px solid var(--accent)}
+#demo .paper{border-radius:15px;border:1px solid var(--line);background-color:var(--page);background-position:center top;--grid:28px;overflow:hidden}
+#pad{display:block;width:100%;height:clamp(235px,37vh,390px);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.tools{padding-top:10px;gap:3px}
+.tools input{width:clamp(50px,16vw,140px);accent-color:var(--accent);cursor:pointer;margin-inline:9px}
+.tools output{font:500 14px system-ui;width:28px}
+#undo,#redo{padding:0!important}
+dialog{width:min(740px,94vw);padding:22px}
+dialog::backdrop{background:#12100e99}
+dialog h2{font-size:25px}
+dialog p{font-size:16px}
+#image{display:block;width:100%;max-height:52dvh;object-fit:contain;margin:14px auto;border-radius:10px;background:white}
+dialog .controls{justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:620px){
+  #demo{padding:7px;border-radius:18px}
+  .demo-top{margin:0 0 6px}
+  .demo-top strong,.tools span,.tools output{display:none}
+  #demo button,#demo .primary{padding-inline:9px}
+  #demo .primary{min-width:62px}
+  .demo-top .controls{width:100%;gap:2px}
+  #paper-toggle{margin-right:auto}
+  #demo .tools button{padding:0}
+  .tools{padding-top:6px}
+  .tools input{margin:0 4px;flex:1;min-width:40px}
+  #papers:not([hidden]){top:51px;width:100%;right:0}
+  #papers button{font-size:12px;padding:6px 2px}
+  #pad{height:clamp(235px,34vh,350px)}
+  dialog{padding:12px}
 }

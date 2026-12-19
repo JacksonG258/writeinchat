@@ -64,7 +64,7 @@ npm test
 npm run preview:worksheet
 ```
 
-在本地打开 `dist/worksheet-demo.html` 体验独立题卡，打开 [docs/index.html](docs/index.html) 查看可切换中英文的产品介绍页。向真实对话发送图片需要连接支持的宿主。
+在本地打开 `dist/worksheet-demo.html` 体验独立题卡，打开 [docs/index.html](docs/index.html) 在首页试写、换纸并下载 PNG。演示笔迹会在刷新后重置。向真实对话发送图片需要连接支持的宿主。
 
 [文档索引](docs/README.md) · [开发指南](docs/development.md) · [参与贡献](CONTRIBUTING.md) · [报告问题](https://github.com/JacksonG258/writeinchat/issues/new/choose) · [安全说明](SECURITY.md) · [Apache 2.0](LICENSE)
 

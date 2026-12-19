@@ -1,0 +1,64 @@
+/* Shared by the website and the embedded writing widgets. */
+.paper, [data-pattern] {
+  --unit:var(--grid,32px);
+  --guide:color-mix(in srgb,var(--track) 55%,var(--grid-line));
+  --row:linear-gradient(var(--grid-line) 1px,transparent 1px);
+  --col:linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
+  --vertical:linear-gradient(90deg,transparent calc(50% - .5px),var(--guide) 0 calc(50% + .5px),transparent 0);
+  --horizontal:linear-gradient(transparent calc(50% - .5px),var(--guide) 0 calc(50% + .5px),transparent 0);
+  background-size:var(--unit) var(--unit);
+}
+[data-paper=blank] .paper, [data-pattern=blank] { background-image:none; }
+[data-paper=grid] .paper, [data-pattern=grid] { background-image:var(--row),var(--col); }
+[data-paper=ruled] .paper, [data-pattern=ruled] { background-image:var(--row); }
+[data-paper=dotted] .paper, [data-pattern=dotted] {
+  background-image:radial-gradient(circle,var(--track) 1px,transparent 1.35px);
+  background-size:calc(var(--unit)*.75) calc(var(--unit)*.75);
+}
+[data-paper=fine] .paper, [data-pattern=fine] {
+  background-image:var(--row),var(--col); background-size:calc(var(--unit)/2) calc(var(--unit)/2);
+}
+[data-paper=graph] .paper, [data-pattern=graph] {
+  --guide:color-mix(in srgb,var(--text) 56%,var(--page));
+  background-image:var(--vertical),var(--horizontal),var(--row),var(--col);
+  background-size:100% 100%,100% 100%,var(--unit) var(--unit),var(--unit) var(--unit);
+  background-position:center,center,calc(50% + var(--unit)/2) calc(50% + var(--unit)/2);
+  background-repeat:no-repeat,no-repeat,repeat,repeat;
+}
+[data-paper=isometric] .paper, [data-pattern=isometric] {
+  background-image:linear-gradient(30deg,transparent calc(25% - .5px),var(--grid-line) 0 calc(25% + .5px),transparent 0 calc(75% - .5px),var(--grid-line) 0 calc(75% + .5px),transparent 0),
+    linear-gradient(-30deg,transparent calc(25% - .5px),var(--grid-line) 0 calc(25% + .5px),transparent 0 calc(75% - .5px),var(--grid-line) 0 calc(75% + .5px),transparent 0),var(--col);
+  background-size:calc(var(--unit)*1.73205) var(--unit),calc(var(--unit)*1.73205) var(--unit),calc(var(--unit)*.866025) var(--unit);
+  background-position:center top,center top,calc(50% + var(--unit)*.4330125) top;
+}
+[data-paper=cornell] .paper, [data-pattern=cornell] {
+  background-image:linear-gradient(90deg,transparent 26%,var(--guide) 26% calc(26% + 1px),transparent 0),
+    linear-gradient(transparent 80%,var(--guide) 80% calc(80% + 1px),transparent 0),var(--row);
+  background-size:100% 80%,100% 100%,100% var(--unit); background-repeat:no-repeat,no-repeat,repeat;
+}
+[data-paper=staff] .paper, [data-pattern=staff] {
+  background-image:linear-gradient(transparent 20%,var(--guide) 20% calc(20% + 1px),transparent 0 35%,
+    var(--guide) 35% calc(35% + 1px),transparent 0 50%,var(--guide) 50% calc(50% + 1px),transparent 0 65%,
+    var(--guide) 65% calc(65% + 1px),transparent 0 80%,var(--guide) 80% calc(80% + 1px),transparent 0);
+  background-size:100% calc(var(--unit)*2.8);
+}
+[data-paper=english] .paper, [data-pattern=english] {
+  background-image:linear-gradient(transparent 15%,var(--guide) 15% calc(15% + 1px),transparent 0 35%,
+    var(--guide) 35% calc(35% + 1px),transparent 0 55%,color-mix(in srgb,var(--action) 55%,var(--page)) 55% calc(55% + 1px),
+    transparent 0 75%,var(--guide) 75% calc(75% + 1px),transparent 0);
+  background-size:100% calc(var(--unit)*2.5);
+}
+[data-paper=tian] .paper, [data-pattern=tian], [data-paper=mi] .paper, [data-pattern=mi] {
+  --cell:calc(var(--unit)*2);
+  --guide:var(--grid-line);
+  --edge-ink:color-mix(in srgb,var(--text) 37%,var(--page));
+  --row:linear-gradient(var(--edge-ink) 1px,transparent 1px);
+  --col:linear-gradient(90deg,var(--edge-ink) 1px,transparent 1px);
+  background-size:var(--cell) var(--cell);
+  background-image:var(--vertical),var(--horizontal),var(--row),var(--col);
+}
+[data-paper=mi] .paper, [data-pattern=mi] {
+  background-image:linear-gradient(45deg,transparent calc(50% - .6px),var(--grid-line) 50%,transparent calc(50% + .6px)),
+    linear-gradient(-45deg,transparent calc(50% - .6px),var(--grid-line) 50%,transparent calc(50% + .6px)),
+    var(--vertical),var(--horizontal),var(--row),var(--col);
+}

@@ -70,7 +70,7 @@ writeinchat 让学生直接在 ChatGPT 原对话里手写解题，交卷时不�
 
 准备 Node.js 22.21 或更新版本。在仓库根目录先执行 `npm ci`，再执行 `npm test`。不需要登录 ChatGPT、访问生产数据库或配置 API 密钥。只需打包时运行 `npm run build`。
 
-构建脚本将 HTML、样式、脚本和图标内联到 `dist/server/index.js`。没有部署配置时，构建使用保留的 `.invalid` 示例域名，不生成部署清单。测试通过 Node 内置 SQLite 在内存中运行迁移，并模拟 ChatGPT 的请求与回调。直接打开 HTML 模板或访问 Worker 根路径无法启动答题板。
+构建脚本将 HTML、样式、脚本和图标内联到 `dist/server/index.js`。没有部署配置时，构建使用保留的 `.invalid` 示例域名，不生成部署清单。测试通过 Node 内置 SQLite 在内存中运行迁移，并模拟 ChatGPT 的请求与回调。Worker 根路径和本地 `docs/index.html` 提供可手写、换纸和下载 PNG 的浏览器原型。它不会发送消息、访问练习数据库或保留笔迹。真实手写应用仍通过 ChatGPT 的 MCP 接口启动。
 
 ## 部署到自己的 ChatGPT Site
 

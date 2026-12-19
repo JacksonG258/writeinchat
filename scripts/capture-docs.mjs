@@ -91,9 +91,9 @@ try {
     const url=pathToFileURL(resolve('docs/index.html'));
     url.searchParams.set('lang',language);
     await p.goto(url.href);
-    await p.evaluate(()=>Promise.all([...document.images].map(el=>el.decode())));
+    await p.evaluate(()=>Promise.all([...document.images].map(el=>{ el.loading="eager"; return el.decode(); })));
+    if(language==='en' && colorScheme==='light') await p.screenshot({path:assets+'cover.png',clip:{x:0,y:0,width:1300,height:Math.ceil(await p.locator('#demo').evaluate(el=>el.getBoundingClientRect().bottom))+12}});
     await p.locator('#story').screenshot({path:assets+'story-'+language+'-'+colorScheme+'.png'});
-    if(language==='en' && colorScheme==='light') await p.screenshot({path:assets+'cover.png',clip:{x:0,y:0,width:1300,height:Math.ceil(await p.locator('#story').evaluate(el=>el.getBoundingClientRect().bottom))+10}});
     await p.close();
   }
 } finally { await browser.close(); }

@@ -5,9 +5,10 @@
 <title>writeinchat · Sketch, write and solve in ChatGPT</title>
 <meta name="description" content="Sketch an idea, write a formula or solve a problem by hand. Send it back to the same ChatGPT conversation.">
 <link rel="icon" href="assets/writeinchat.png">
+<link rel="stylesheet" href="paper.css">
 <link rel="stylesheet" href="overview.css">
 <header>
-  <a class="brand" href="./index.html"><img src="assets/writeinchat.png" width="36" height="36" alt="">writeinchat</a>
+  <a class="brand" href="#demo"><img src="assets/writeinchat.png" width="36" height="36" alt="">writeinchat</a>
   <nav><a href="#start" data-zh="快速开始">Quick start</a><a href="https://github.com/JacksonG258/writeinchat/tree/codex/freehand-continuous">GitHub</a><a id="language" href="?lang=zh" lang="zh-CN">简体中文</a></nav>
 </header>
 <main>
@@ -15,8 +16,37 @@
     <h1 data-zh="在 ChatGPT 里，直接动笔。">Draw your idea in ChatGPT.</h1>
     <p data-zh="画个草图、写下公式，或把卡住的那一步发回原对话。">Sketch a layout, write a formula or show the step where you got stuck. Send it back to the same chat.</p>
   </div>
+  <div id="demo" data-paper="dotted" role="region" aria-labelledby="try-title">
+    <div class="demo-top">
+      <strong id="try-title" data-zh="试写一下">Try it</strong>
+      <div class="controls">
+        <button id="paper-toggle" aria-expanded="false" aria-controls="papers"><i data-pattern="dotted"></i><span>Dotted</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button id="clear" data-zh="清空">Clear</button>
+        <button id="preview" class="primary" data-zh="预览">Preview</button>
+      </div>
+    </div>
+    <div id="papers" hidden role="group" aria-label="Paper"></div>
+    <div class="paper">
+      <canvas id="pad" aria-label="Drawing area"></canvas>
+    </div>
+    <div class="controls tools">
+      <button id="pen" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="m4 15 12-12q1-1 2 0l3 3q1 1 0 2L9 20l-6 1zM14 5l5 5M4 15l5 5"/></svg><span data-zh="画笔">Pen</span></button>
+      <button id="eraser" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m3 13 10-10q1-1 2 0l6 6q1 1 0 2l-9 10H8l-5-5q-1-1 0-3ZM8 8l9 9M11 21h11"/></svg><span data-zh="橡皮">Eraser</span></button>
+      <input type="range" min="1" max="14" value="4" id="width" aria-label="Stroke width">
+      <output for="width">4</output>
+      <button id="undo"><svg viewBox="0 0 24 24"><path d="M4 9h10a6 6 0 0 1 0 12H9M10 3 4 9l6 6"/></svg></button>
+      <button id="redo"><svg viewBox="0 0 24 24"><path d="M20 9H10a6 6 0 0 0 0 12h5M14 3l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+  <p class="note" data-zh="用鼠标、手指或触控笔添几笔，或清空重画。仅在本页预览，刷新后重置。">Add a few strokes or clear the page to start fresh. This local demo resets on reload.</p>
+  <dialog aria-labelledby="preview-title">
+    <h2 id="preview-title" data-zh="笔迹预览">Ink preview</h2>
+    <p data-zh="已去除辅助线。图片仅在此设备生成，未发送给 ChatGPT。">Guides are hidden. This image stays on your device and has not been sent to ChatGPT.</p>
+    <canvas id="image" aria-label="Preview"></canvas>
+    <div class="controls"><button id="resume" data-zh="继续编辑">Keep drawing</button><a id="download" class="primary" download="writeinchat.png" data-zh="下载 PNG">Download PNG</a></div>
+  </dialog>
   <figure id="story">
-    <div><strong data-zh="手绘草图">Your sketch</strong><img data-shot="sketch" src="assets/sketch-en-light.png" alt="A handwritten RIDGE layout on dotted paper" data-alt="点阵纸上的 RIDGE 网页草图"></div>
+    <div><strong data-zh="手绘草图">Your sketch</strong><img data-shot="sketch" loading="lazy" src="assets/sketch-en-light.png" alt="A handwritten RIDGE layout on dotted paper" data-alt="点阵纸上的 RIDGE 网页草图"></div>
     <div><strong data-zh="网页设计示例">Example web design</strong>
       <div class="poster" role="img" aria-label="Ridge">
         <div>RIDGE</div>
@@ -37,13 +67,13 @@
     <div><h2 data-zh="每一页，选适合的纸">Pick a paper for each page</h2>
     <p data-zh="点全屏旁的纸张图标，预览十二种纸样。一本最多十页，每次只发送当前页的笔迹。">Preview twelve papers next to fullscreen. Use up to ten pages and send the ink from one page at a time.</p>
     <blockquote data-zh="给我三页等距网格纸。等我画好积木，再帮我数一数。">Give me three isometric pages. After I draw a stack of blocks, help me count them.</blockquote></div>
-    <img data-shot="papers" src="assets/papers-en-light.png" alt="Paper picker beside a cube drawing" data-alt="立方体草图和十二种纸样选单">
+    <img data-shot="papers" loading="lazy" src="assets/papers-en-light.png" alt="Paper picker beside a cube drawing" data-alt="立方体草图和十二种纸样选单">
   </section>
   <section class="pair">
     <div><h2 data-zh="把解题过程写给 ChatGPT 看">Show your working</h2>
     <p data-zh="手写解题后点「交卷」。多题练习会自动同步草稿，在最后一张题卡核对并统一交卷。">Write your steps and tap Submit. With multiple cards, drafts sync as you work. Confirm the whole set on the last card.</p>
     <blockquote data-zh="出三道一元一次方程。交卷后只提示第一处错误，先别告诉我答案。">Give me three linear equations. When I submit, hint at the first error without giving away the answer.</blockquote></div>
-    <img data-shot="practice" src="assets/practice-en-light.png" alt="A worked equation on grid paper" data-alt="方格纸上的手写解题步骤">
+    <img data-shot="practice" loading="lazy" src="assets/practice-en-light.png" alt="A worked equation on grid paper" data-alt="方格纸上的手写解题步骤">
   </section>
   <section><h2 data-zh="电脑看对话，平板接着写">Keep the chat in view</h2>
     <p data-zh="在电脑上说「开启双屏自由书写」。在平板用相同账号打开同一对话中的同一张卡。电脑保持前台，平板点「发送」后再传图。">Ask for a two-screen writing pad on your computer. Open the same card on your tablet with the same account. Keep the chat visible on your computer. The drawing transfers when you tap Send.</p>
@@ -69,7 +99,7 @@ if(zh){
   for(const el of document.querySelectorAll('.guide'))el.href=el.href.replace('english.md','guide.zh-CN.md').replace('#deploy-your-own-copy','#连接与部署');
   const language=document.getElementById('language');
   language.lang='en';language.href='?lang=en';language.textContent='English';
-  document.querySelector('.brand').href='?lang=zh';
+
 }
 if(location.protocol==='file:'){
   for(const el of document.querySelectorAll('.guide'))el.href=(zh?'guide.zh-CN.md':'english.md')+el.hash;
@@ -80,4 +110,5 @@ function setTheme(){
 }
 setTheme();media.addEventListener('change',setTheme);
 </script>
+<script src="demo.js"></script>
 </html>

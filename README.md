@@ -64,7 +64,7 @@ npm test
 npm run preview:worksheet
 ```
 
-Open `dist/worksheet-demo.html` to test practice cards offline. Open [docs/index.html](docs/index.html) locally for the bilingual product tour. Sending real messages requires a connected host.
+Open `dist/worksheet-demo.html` to test practice cards offline. Open [docs/index.html](docs/index.html) locally to draw, change paper and download a PNG. The homepage demo resets on reload. Sending real messages requires a connected host.
 
 [All documentation](docs/README.md) · [Developer guide](docs/development.en.md) · [Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/JacksonG258/writeinchat/issues/new/choose) · [Security](SECURITY.md) · [Apache 2.0](LICENSE)
 

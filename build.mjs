@@ -40,9 +40,10 @@ const isolated = oldScript
   .replace('{ inputProbe: kind, presentation }', '{ inputProbe: kind, presentation, session_id: boundSession }');
 const comparisonHtml = localized(oldHtml.replace('/* BOARD_CSS */', () => oldCss)
   .replace('/* BOARD_JS */', () => review + '\n' + isolated));
-const [mark, style, palette, controls, drawing, header, headerJs] = await Promise.all(
+const [mark, design, palette, controls, drawing, header, headerJs] = await Promise.all(
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
+const style = design + await readFile('docs/paper.css','utf8');
 const paperPicker = await readFile('src/paper-style.html','utf8');
 const paperScript = (await readFile('src/paper-style.js','utf8')).replace('/* PAPER_STYLES */ {}',()=>paperStyles);
 const paperInput = await readFile('src/paper-input.js', 'utf8');
@@ -129,12 +130,22 @@ if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) 
 }
 const markUrl = 'data:image/svg+xml;base64,' + Buffer.from(mark).toString('base64');
 await mkdir('dist/server', { recursive: true });
+// Ship only the public product tour. Never expose arbitrary repository files.
+const tourFiles = ['index.html','demo.js','overview.css','paper.css','assets/writeinchat.png','assets/ridge.svg'];
+for (const shot of ['sketch','papers','practice']) for (const lang of ['en','zh']) for (const theme of ['light','dark']) {
+  tourFiles.push('assets/'+shot+'-'+lang+'-'+theme+'.png');
+}
+const tour = {};
+for (const file of tourFiles) {
+  const type = {html:'text/html',js:'text/javascript',css:'text/css',svg:'image/svg+xml',png:'image/png'}[file.split('.').pop()];
+  tour['/'+file] = [type, await readFile('docs/'+file,type==='image/png'?'base64':'utf8')];
+}
 const settings = `const boardOrigin = ${JSON.stringify(origin)};\nconst markUrl = ${JSON.stringify(markUrl)};\n`;
 // Store the shared renderer once in the worker even though every iframe is standalone.
 const pack = html => JSON.stringify(html.replace(mathScript,'/*MATH_SCRIPT*/').replace(mathStyle,'/*MATH_STYLE*/'));
 const shared = 'const mathScript='+JSON.stringify(mathScript)+';\nconst mathStyle='+JSON.stringify(mathStyle)+';\n'+
   "const unpack = html => html.replace('/*MATH_SCRIPT*/',()=>mathScript).replace('/*MATH_STYLE*/',()=>mathStyle);\n";
-await writeFile('dist/server/index.js', settings + shared + `const languageHtml = ${JSON.stringify(languageHtml)};\nconst freehandHtml = ${JSON.stringify(freehand)};\nconst linkedHtml = freehandHtml.replace('/* INK_LINK */',()=>${JSON.stringify(statusPoll+'\n'+linkJs)});\nconst cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
+await writeFile('dist/server/index.js', settings + shared + `const tourFiles = ${JSON.stringify(tour)};\nconst languageHtml = ${JSON.stringify(languageHtml)};\nconst freehandHtml = ${JSON.stringify(freehand)};\nconst linkedHtml = freehandHtml.replace('/* INK_LINK */',()=>${JSON.stringify(statusPoll+'\n'+linkJs)});\nconst cardHtml = unpack(${pack(card)});\nconst worksheetHtml = unpack(${pack(worksheet)});\nconst soloHtml = unpack(${pack(soloHtml)});\nconst comparisonHtml = ${JSON.stringify(comparisonHtml)};\nconst receiptHtml = unpack(${pack(receipt)});\nconst boardHtml = unpack(${pack(board)});\n${server}`);
 if (configured !== null) {
   await mkdir('dist/.openai', { recursive: true });
   await cp(hosting, 'dist/.openai/hosting.json');
