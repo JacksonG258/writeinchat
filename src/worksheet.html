@@ -70,6 +70,26 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
   .freehand h1 { font-size:1rem; gap:.35rem; }
   .freehand .bar { gap:.25rem; }
 }
+#delete-dialog {
+  width:min(22rem, 100% - 24px); padding:1.25rem; border:1px solid var(--line);
+  border-radius:20px; color:var(--text); background:var(--surface); box-shadow:var(--shadow);
+}
+#delete-dialog::backdrop { background:#14100d66; }
+#delete-dialog h2 { margin:0; font-size:1.125rem; }
+#delete-dialog p { margin:.6rem 0 1.2rem; color:var(--sub); font-size:.94rem; }
+#delete-dialog div { display:flex; justify-content:flex-end; gap:.6rem; }
+#delete-dialog button { padding-inline:1rem; }
+#confirm-delete { background:#ad3020; color:white; }
+@media (max-width:30rem) {
+  .freehand .bar:has(#delete-sheet:not([hidden])) h1 {display:none}
+  .freehand .bar:has(#delete-sheet:not([hidden])) .bar-actions {width:100%;gap:2px;justify-content:space-between}
+  .freehand #sheets button {min-width:34px}
+}
+@media (max-width:22rem) {
+  .freehand .bar-actions:has(#delete-sheet:not([hidden])) {flex-wrap:wrap}
+  .freehand #sheets:has(#delete-sheet:not([hidden])) {width:100%;justify-content:space-evenly}
+  .freehand #sheets button {min-width:44px}
+}
 </style>
 <main>
   <header>

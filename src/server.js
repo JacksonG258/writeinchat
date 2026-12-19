@@ -1,8 +1,9 @@
 const linkUri='ui://widget/freehand-link-v2.html';
 const linkLegacy='ui://widget/freehand-link-v2-legacy.html';
-const canvasUri = 'ui://widget/freehand-v3.html';
-const canvasLegacy = 'ui://widget/freehand-v3-legacy.html';
+const canvasUri = 'ui://widget/freehand-v4.html';
+const canvasLegacy = 'ui://widget/freehand-v4-legacy.html';
 const oldCanvases = [
+  'ui://widget/freehand-v3.html','ui://widget/freehand-v3-legacy.html',
   'ui://widget/freehand-v2.html','ui://widget/freehand-v2-legacy.html','ui://widget/freehand-v1.html','ui://widget/freehand-v1-legacy.html'];
 const cardUri = 'ui://widget/question-card-v9.html';
 const cardLegacy = 'ui://widget/question-card-v9-legacy.html';

@@ -7,10 +7,41 @@ function labelPage() { return '自由书写画布'; }
 /* INK_LINK */
 let paired=false,link,lastDrawing;
 const sheets = [];
-let index=0, count=1, loading=false;
+let index=0, loading=false;
+let order=[], savedOrder=null, orderWarning='';
+const dialog=byId('delete-dialog');
 function copyKey() { return sheetKey(index)+':saved'; }
 function action(id,fn) { byId(id).onclick=fn; }
-function sheetKey(i) { return draftKey + (i ? ':page:'+(i+1) : ''); }
+// Old notebooks used the page number as a storage key. Keep those IDs even
+// after renumbering, and give new pages unique IDs so deleted data cannot return.
+function sheetKey(i) { return draftKey + (order[i]===1 ? '' : ':page:'+order[i]); }
+function loadOrder(initial) {
+  let count=Number.isInteger(initial) ? Math.max(1,Math.min(10,initial)) : 1;
+  try {
+    const local=Number(localStorage.getItem(draftKey+':count'));
+    if (Number.isInteger(local) && local>count && local<=10) count=local;
+    savedOrder=localStorage.getItem(draftKey+':order');
+    const ids=JSON.parse(savedOrder);
+    if (Array.isArray(ids) && ids.length && ids.length<=10 && new Set(ids).size===ids.length &&
+        ids.every(id=>Number.isInteger(id) ? id>=1 && id<=10 : typeof id==='string' && /^[a-f0-9-]{36}$/.test(id))) return ids;
+  } catch {}
+  return Array.from({length:count},(_,i)=>i+1);
+}
+function changeOrder(next) {
+  const key=draftKey+':order';
+  try {
+    if (localStorage.getItem(key)!==savedOrder) {
+      ui.text(notice,'其他窗口已更改页序，请重新打开手写本。');
+      return false;
+    }
+    const value=JSON.stringify(next);
+    localStorage.setItem(key,value);
+    savedOrder=value;
+    orderWarning='';
+  } catch { orderWarning='本机无法保存页序，重新打开后页码可能变化。'; }
+  order=next;
+  return true;
+}
 
 async function bindFromToolResult(result) {
   ui.bind(result);
@@ -31,11 +62,7 @@ async function bindFromToolResult(result) {
     }
     document.querySelector('main').classList.add('link-writer');
   }
-  count = Number.isInteger(data.count) ? Math.max(1,Math.min(10,data.count)) : 1;
-  try {
-    const local=Number(localStorage.getItem(draftKey+':count'));
-    if (Number.isInteger(local) && local>count && local<=10) count=local;
-  } catch {}
+  order=loadOrder(data.count);
   if (window.IntersectionObserver) {
     observer = new IntersectionObserver(entries => {
       if (!entries.length || disposed) return;
@@ -49,6 +76,7 @@ async function bindFromToolResult(result) {
 }
 
 function refresh() {
+  const count=order.length;
   const locked = saving || penDown || loading;
   submit.hidden = sent;
   submit.disabled = locked || !pages[0]?.answered();
@@ -66,11 +94,13 @@ function refresh() {
   byId('prev-sheet').disabled=locked || index===0;
   byId('next-sheet').disabled=locked || index+1===count;
   byId('new-sheet').disabled=locked || count>=10;
+  byId('delete-sheet').hidden=paired || count<=1;
+  byId('delete-sheet').disabled=locked;
   pages[0]?.update();
 }
 
 async function selectSheet(next,edit=false) {
-  if (loading || disposed || saving || penDown || next<0 || next>=count) return;
+  if (loading || disposed || saving || penDown || next<0 || next>=order.length) return;
   loading=true;
   clearTimeout(sleepTimer);
   sleepTimer=undefined;
@@ -80,17 +110,14 @@ async function selectSheet(next,edit=false) {
   paperStyle.open(sheetKey(index));
   let entry=sheets[index];
   if (!entry) {
-    const store=await openFreehandStore(sheetKey(index));
+    // A resumed draft may still have a saved copy from an earlier send.
+    const [store,copy]=await Promise.all([openFreehandStore(sheetKey(index)),openFreehandStore(copyKey())]);
+    copy.close();
     if (disposed) {store.close();return;}
-    entry=sheets[index]={store,version:0,sent:false,cached:true};
-    if (!store.strokes.length) {
-      const copy=await openFreehandStore(copyKey());
-      copy.close();
-      if (disposed) return;
-      if (copy.strokes.length) {
-        for (const stroke of copy.strokes) store.strokes.push(stroke);
-        entry.sent=entry.kept=true;
-      }
+    entry=sheets[index]={store,version:0,sent:false,cached:true,kept:copy.strokes.length>0};
+    if (!store.strokes.length && entry.kept) {
+      for (const stroke of copy.strokes) store.strokes.push(stroke);
+      entry.sent=true;
     }
   }
   if (edit && entry.sent) {
@@ -108,7 +135,7 @@ async function selectSheet(next,edit=false) {
   }
   pages=[entry.page];
   loading=false;
-  ui.text(notice, entry.warning || '');
+  ui.text(notice, [entry.warning,orderWarning]);
   ui.text(message, sent ? '已发送到当前对话' : entry.store.strokes.length ? '已恢复本机草稿' : '');
   if (sent && entry.kept) ui.text(message, '已恢复本机副本');
   if (edit) changed();
@@ -125,10 +152,42 @@ action('last-drawing',()=>{
 action('prev-sheet',()=>selectSheet(index-1));
 action('next-sheet',()=>selectSheet(index+1));
 action('new-sheet',()=>{
-  if (loading || disposed || saving || penDown || count>=10) return;
-  count++;
-  try { localStorage.setItem(draftKey+':count',String(count)); } catch {}
-  void selectSheet(count-1);
+  if (loading || disposed || saving || penDown || paired || order.length>=10) return;
+  if (changeOrder([...order,crypto.randomUUID()])) void selectSheet(order.length-1);
+});
+function canDelete() {
+  return !paired && !loading && !disposed && !saving && !penDown && order.length>1;
+}
+async function removeSheet() {
+  if (!canDelete()) return;
+  const id=sheetKey(index);
+  if (!changeOrder(order.filter((_,i)=>i!==index))) return;
+  const [removed]=sheets.splice(index,1);
+  removed.page.detach();
+  removed.page.dispose();
+  pages=[];
+  paperStyle.forget(id);
+  const selected=selectSheet(Math.min(index,order.length-1));
+  // Drain pending saves before closing. clear() protects newer edits from another view.
+  await removed.store.clear();
+  removed.store.close();
+  const copy=await openFreehandStore(id+':saved');
+  await copy.clear();
+  copy.close();
+  await selected;
+}
+action('delete-sheet',()=>{
+  if (!canDelete()) return;
+  const entry=sheets[index];
+  if (!entry.page.strokes.length && !entry.kept && !entry.sent) return removeSheet();
+  ui.text(byId('delete-title'),{id:'删除第 {page} 页？',args:{page:index+1}});
+  dialog.showModal();
+});
+action('cancel-delete',()=>dialog.close());
+action('confirm-delete',()=>{
+  if (!dialog.open) return;
+  dialog.close();
+  void removeSheet();
 });
 action('edit-sheet',()=>selectSheet(index,true));
 action('keep-copy',async()=>{
@@ -275,7 +334,7 @@ function pageVisibility() {
   }
 }
 function displayChanged() {
-  if (sent) pages[0].preview();
+  if (sent) pages[0]?.preview();
   else pageVisibility();
 }
 function hideSheet() { pageVisibility(); }

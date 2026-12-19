@@ -11,6 +11,8 @@ Start by deciding what you want ChatGPT to receive. **Send** adds the current dr
 3. **Continue editing** starts a new draft from the sent page. Sending again creates another message. The earlier image stays as it was.
 4. To edit after reopening, choose **Save a local copy** after sending. Return to the original card on the same client and device. Removing that copy leaves the chat message intact.
 
+Use the trash button to delete the current page. Blank pages disappear immediately. Pages with strokes or local copies ask for confirmation. Deleting a page removes its local copy and renumbers the others. At least one page remains. Images already sent to the chat stay there.
+
 Want to compare three designs? Ask for three pages in one notebook. The page controls add and switch pages, up to ten. Each page has its own strokes, undo history and paper choice. Send each one, then ask ChatGPT to compare them. For a new canvas lower down in a long chat, ask for a fresh page.
 
 ## Paper and controls

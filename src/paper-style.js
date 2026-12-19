@@ -66,6 +66,13 @@ const paperStyle = (() => {
     const chosen = read(key);
     show(valid(chosen) ? chosen : style ?? requested);
   }
+  function forget(id) {
+    const base='writeinchat:paper:'+id;
+    for (const name of [base,...Object.keys(labels).map(style=>base+':include:'+style)]) {
+      choices.delete(name);
+      try { localStorage.removeItem(name); } catch {}
+    }
+  }
   function bind(data) {
     if (valid(data?.paper_style)) requested = data.paper_style;
     if (data?.exercise_id) open(data.exercise_id + ':' + (data.page || 1));
@@ -119,5 +126,5 @@ const paperStyle = (() => {
   document.addEventListener('focusin',outside);
   window.addEventListener('resize',place);
   show(fallback);
-  return {bind,open,background, label:id=>ui.t(labels[id]), watch:fn=>{onChange=fn;}};
+  return {bind,open,forget,background, label:id=>ui.t(labels[id]), watch:fn=>{onChange=fn;}};
 })();
