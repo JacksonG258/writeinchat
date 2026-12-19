@@ -1,0 +1,14 @@
+{
+  "blank": "空白纸",
+  "grid": "方格纸",
+  "ruled": "横线纸",
+  "dotted": "点阵纸",
+  "fine": "细方格",
+  "graph": "坐标纸",
+  "isometric": "等距网格",
+  "cornell": "康奈尔笔记",
+  "staff": "五线谱",
+  "english": "英文四线格",
+  "tian": "田字格",
+  "mi": "米字格"
+}

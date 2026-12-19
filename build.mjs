@@ -17,7 +17,8 @@ function localized(html, extra = '') {
 }
 const relayServer = await readFile('src/relay-server.js','utf8');
 const chatLanguage = await readFile('src/chat-language.js','utf8');
-const workerSource = serverTemplate.replace('/* RELAY_SERVER */',()=>relayServer)
+const paperStyles = JSON.stringify(JSON.parse(await readFile('src/paper-styles.json','utf8')));
+const workerSource = serverTemplate.replace('/* PAPER_STYLES */ {}',()=>paperStyles).replace('/* RELAY_SERVER */',()=>relayServer)
   .replace('/* CHAT_LANGUAGE */',()=>chatLanguage);
 const errors = Object.entries(serverMessages).filter(([key,value]) =>
   workerSource.includes("'" + value + "'") ||
@@ -43,7 +44,7 @@ const [mark, style, palette, controls, drawing, header, headerJs] = await Promis
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
 const paperPicker = await readFile('src/paper-style.html','utf8');
-const paperScript = await readFile('src/paper-style.js','utf8');
+const paperScript = (await readFile('src/paper-style.js','utf8')).replace('/* PAPER_STYLES */ {}',()=>paperStyles);
 const paperInput = await readFile('src/paper-input.js', 'utf8');
 // Self-contained math in sandboxed frames, without requests to a CDN.
 const katexRoot = 'node_modules/katex/';

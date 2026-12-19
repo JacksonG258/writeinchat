@@ -34,27 +34,37 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
   },x);
   await page(1);
   const picker=f.locator('#paper-style');
-  assert.equal(await picker.inputValue(),'ruled');
-  assert.deepEqual(await picker.locator('option').allTextContents(),['空白纸','方格纸','横线纸','点阵纸']);
+  assert.equal(await picker.evaluate(el=>el.value),'ruled');
+  const menu=f.locator('#paper-menu');
+  assert.deepEqual(await menu.locator('button').allTextContents(),['空白纸','方格纸','横线纸','点阵纸','细方格','坐标纸','等距网格','康奈尔笔记','五线谱','英文四线格','田字格','米字格']);
+  await picker.click();
+  await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Escape');
+  assert.ok(await menu.isHidden());
+  assert.equal(await picker.evaluate(el=>el.value),'ruled');
   await stroke(100);
   const image=()=>f.locator('canvas').evaluate(()=>pages[0].export().image);
   const original=await image();
   assert.ok(original);
-  for(const [name,pattern] of Object.entries({blank:'none',grid:'linear-gradient',ruled:'linear-gradient',dotted:'radial-gradient'})) {
-    await picker.selectOption(name);
-    const bg=await f.locator('.paper').evaluate(e=>getComputedStyle(e).backgroundImage);
-    assert.ok(bg.startsWith(pattern),bg);
-    assert.equal((bg.match(/linear-gradient/g)||[]).length,name==='grid'?2:name==='ruled'?1:0);
+  const patterns=new Set();
+  for(const name of ['blank','grid','ruled','fine','graph','isometric','cornell','staff','english','tian','mi','dotted']) {
+    await picker.click();
+    await menu.locator('button[value="'+name+'"]').click();
+    assert.ok(await menu.isHidden());
+    assert.equal(await menu.locator('[aria-pressed=true]').evaluate(el=>el.value),name);
+    const style=await f.locator('.paper').evaluate(e=>getComputedStyle(e).background);
+    assert.ok(!patterns.has(style),'distinct guides for '+name);
+    patterns.add(style);
     assert.ok(await f.locator('#undo').isEnabled());
     assert.ok((await image())===original,'paper changes leave the exported ink intact');
   }
   await click('next-sheet');await page(2);
-  assert.equal(await picker.inputValue(),'ruled');
+  assert.equal(await picker.evaluate(el=>el.value),'ruled');
   assert.ok(await f.locator('#submit').isDisabled());
   await stroke(180);
   await click('undo');
   await click('prev-sheet');await page(1);
-  assert.equal(await picker.inputValue(),'dotted');
+  assert.equal(await picker.evaluate(el=>el.value),'dotted');
   assert.ok(await f.locator('#submit').isEnabled());
   await click('submit');
   await f.locator('#edit-sheet').waitFor();
@@ -72,7 +82,7 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
   assert.ok(await p.evaluate(()=>calls[0].params.content[0].data!==calls[1].params.content[0].data));
   await p.evaluate(()=>reopen());
   await f.getByText('已恢复本机副本').waitFor();
-  assert.equal(await picker.inputValue(),'dotted');
+  assert.equal(await picker.evaluate(el=>el.value),'dotted');
   await click('keep-copy');
   await f.getByText('已移除本机副本').waitFor();
   await click('next-sheet');await page(2);
@@ -89,6 +99,12 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
       document.querySelector('#submit').offsetTop,document.querySelector('#expand').offsetTop]);
     assert.ok(dims[0]<=dims[1],JSON.stringify(dims));
     assert.equal(dims[2],dims[3],'send and expand share one row');
+    await picker.click();
+    assert.ok(await menu.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.left>=0 && r.right<=innerWidth && r.bottom<=innerHeight && el.scrollWidth<=el.clientWidth;
+    }));
+    await p.keyboard.press('Escape');
   }
   await p.evaluate(()=>reopen());
   await f.getByText('1 / 4').waitFor();

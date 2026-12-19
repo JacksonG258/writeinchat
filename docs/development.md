@@ -6,7 +6,7 @@
 
 调用画布工具时，模型根据当前对话首条用户消息填写 `first_message_language`，只传 `zh` 或 `en`。模型无法确定时默认 `en`。插件不读取聊天记录。仅在用户明确要求切换界面语言时调用 `set_writing_language`。后续普通调用、系统语言和题目语言都不会覆盖已保存的选择。
 
-部署前按顺序执行尚未应用的迁移，包括 `drizzle/0009_chat_language.sql` 和 `drizzle/0010_paper_style.sql`。后者为 sessions 和 exercises 增加可选的 `paper_style` 字段，支持 `blank`、`grid`、`ruled`、`dotted`。手动切换仅保存在当前设备，优先于创建时指定的样式。
+部署前按顺序执行尚未应用的迁移，包括 `0009_chat_language`、`0010_paper_style` 和 `0011_paper_template`。MCP 的 `paper_style` 及预览菜单共用 `src/paper-styles.json`。新记录写入 `paper_template`，读取旧记录时回退至原有的 `paper_style`。手动切换仅保存在当前设备，优先于创建时指定的样式。
 
 D1 按用户与宿主会话标识的组合摘要保存语言和版本号，不保存消息原文。已打开的卡片通过同源本地存储通知切换，同设备的历史卡会优先使用较新的版本。存储受限或跨设备时，旧卡可能保留原语言，新卡以服务端为准。如果宿主未提供稳定的 `openai/session`，插件无法关联历史卡片，依赖模型在每次调用时沿用本对话的语言。
 

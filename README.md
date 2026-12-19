@@ -16,7 +16,7 @@ Select writeinchat with `@` in the conversation. Try “Give me a blank page. I�
 
 Expand to fullscreen, drag or fold the palette, adjust pen and eraser sizes, and undo or redo strokes. Unsent drafts stay on the current device when storage is available. If sending fails, keep the page open and retry.
 
-**Paper styles**　Try “Give me three sheets of dotted paper.” Use the paper icon next to fullscreen to switch between blank, grid, ruled and dotted paper. Freehand starts blank and exercises start with a grid. Each notebook page or independent card remembers its choice locally when storage is available. Guides stay out of the submitted image.
+**Paper styles**　Try “Give me three sheets of dotted paper.” Use the paper icon next to fullscreen to preview 12 options including blank, grid, ruled, dotted, fine grid, graph, isometric, Cornell notes, music staff, English handwriting, Tian grid and Mi grid. Freehand starts blank and exercises start with a grid. Each notebook page or independent card remembers its choice locally when storage is available. Guides stay out of the submitted image.
 
 ## Handwriting practice
 

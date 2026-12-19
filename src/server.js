@@ -438,7 +438,8 @@ const comparisonTools = comparisons.map(({ letter, title, mode }) => {
 tools.push(...comparisonTools);
 /* CHAT_LANGUAGE */
 
-const paperStyles = ['blank','grid','ruled','dotted'];
+const paperLabels = /* PAPER_STYLES */ {};
+const paperStyles = Object.keys(paperLabels);
 const freePapers = new Set(['insert_canvas','insert_canvases','open_writing_pad']);
 const paperTools = new Set([...freePapers, 'create_worksheet','prepare_three_cards','publish_question',
   'begin_practice','open_solo_board','open_solo_inline_board','open_fullscreen_board','open_inline_board']);
@@ -446,7 +447,7 @@ for (const tool of tools) {
   if (!paperTools.has(tool.name)) continue;
   tool.inputSchema.properties.paper_style = {
     type:'string', enum:paperStyles,
-    description:'Writing background only. blank = 空白纸, grid = 方格纸, ruled = 横线纸, dotted = 点阵纸. Omit unless requested.',
+    description:'Writing background only. '+paperStyles.map(id=>id+' = '+paperLabels[id]).join(', ')+'. Omit unless requested.',
   };
   tool.description += ' Use paper_style for requested paper backgrounds. ' +
     (freePapers.has(tool.name) ? 'Default blank.' : 'Default grid. A worksheet shares its initial style across all questions.');
@@ -639,7 +640,7 @@ async function readReceiver(db, owner, id, exerciseId) {
 
 async function readBoard(db, owner, ctx, sessionId = null) {
   if (sessionId !== null && !validateId(sessionId)) throw new RpcError(-32602, 'Invalid practice session');
-  const result = await sql(db, `SELECT s.id AS session_id,s.display_mode,COALESCE(e.paper_style,s.paper_style) AS paper_style,e.id,e.question,e.submission_id,e.submitted,e.delivered,
+  const result = await sql(db, `SELECT s.id AS session_id,s.display_mode,COALESCE(e.paper_template,e.paper_style,s.paper_template,s.paper_style) AS paper_style,e.id,e.question,e.submission_id,e.submitted,e.delivered,
     e.next_attempt,e.delivery_attempts,b.id AS hook_id,b.url,b.secret,b.expires
     FROM sessions s LEFT JOIN exercises e ON e.session_id=s.id AND e.questions_json IS NULL
     LEFT JOIN subscriptions b ON b.session_id=s.id
@@ -787,7 +788,7 @@ async function cardAction(db, owner, name, args, meta) {
   const questions = JSON.parse(e.questions_json);
   const count = questions.length;
   if (!Number.isInteger(page) || page < 1 || page > count) return cardError('题号无效。');
-  if (name === 'open_question_card') return worksheetResult(e.session_id, e.id, questions, e.display_mode, page, e.card_batch, e.paper_style);
+  if (name === 'open_question_card') return worksheetResult(e.session_id, e.id, questions, e.display_mode, page, e.card_batch, e.paper_template ?? e.paper_style);
   const batch = e.card_batch;
   const closed = () => sql(db, 'SELECT 1 FROM answer_sheets WHERE submission_id=?', batch).first();
   const completed = { submitted:true, submission_id:batch };
@@ -993,7 +994,7 @@ async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle)
   if (name === 'reopen_worksheet') {
     const e = await findWorksheet(db, owner, args.exercise_id, meta);
     if (!e) return { ...toolContent('找不到这条对话中的练习。'), isError: true };
-    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined, e.card_batch, e.paper_style);
+    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined, e.card_batch, e.paper_template ?? e.paper_style);
   }
   if (name === 'create_worksheet' || name === 'prepare_three_cards') {
     const q = args.questions;
@@ -1007,7 +1008,7 @@ async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle)
     await db.batch([
       sql(db, "INSERT INTO sessions (id,owner,created,host_conversation,display_mode) VALUES (?,?,?,?,'solo')",
         session, owner, now, await hostConversation(meta)),
-      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json,card_batch,sync_enabled,paper_style) VALUES (?,?,?,?,?,?,?,?)',
+      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json,card_batch,sync_enabled,paper_template) VALUES (?,?,?,?,?,?,?,?)',
         id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch, batch ? 1 : 0, paperStyle ?? null),
       ...(batch ? q.map((_,i) => sql(db,'INSERT INTO card_drafts (exercise_id,page) VALUES (?,?)',id,i+1)) : []),
     ]);
@@ -1016,7 +1017,7 @@ async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle)
   }
   if (name === 'begin_practice') {
     const id = crypto.randomUUID();
-    await sql(db, 'INSERT INTO sessions (id,owner,created,host_conversation,paper_style) VALUES (?,?,?,?,?)', id, owner, Date.now(), await hostConversation(meta), paperStyle ?? null).run();
+    await sql(db, 'INSERT INTO sessions (id,owner,created,host_conversation,paper_template) VALUES (?,?,?,?,?)', id, owner, Date.now(), await hostConversation(meta), paperStyle ?? null).run();
     return dataContent({ session_id: id, bound_session: id, event: eventName });
   }
   if (name === 'publish_question') {
@@ -1024,11 +1025,11 @@ async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle)
     if (!validateId(args.session_id) || !question || question.length > 4000) return { ...toolContent('需要有效的练习会话和完整题干。'), isError: true };
     const id = crypto.randomUUID();
     const thread = await hostConversation(meta);
-    const session = await sql(db, `SELECT display_mode,paper_style FROM sessions WHERE id=? AND owner=?
+    const session = await sql(db, `SELECT display_mode,COALESCE(paper_template,paper_style) AS paper_style FROM sessions WHERE id=? AND owner=?
       AND (host_conversation IS NULL OR ? IS NULL OR host_conversation=?)`, args.session_id, owner, thread, thread).first();
     if (!session) return { ...toolContent('练习会话无效。'), isError: true };
     const paper_style = paperStyle ?? session.paper_style ?? 'grid';
-    await sql(db, 'INSERT INTO exercises (id,session_id,question,created,paper_style) VALUES (?,?,?,?,?)',
+    await sql(db, 'INSERT INTO exercises (id,session_id,question,created,paper_template) VALUES (?,?,?,?,?)',
       id, args.session_id, question, Date.now(), paper_style).run();
     const subscription = await sql(db, 'SELECT expires FROM subscriptions WHERE session_id=?', args.session_id).first();
     return dataContent({ paper_style, bound_session: args.session_id, exercise_id: id, question, questions: [question], mode: session.display_mode, auto_review: subscription?.expires > Date.now() });

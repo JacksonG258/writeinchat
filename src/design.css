@@ -137,9 +137,7 @@ main.connected #connection::before { background: #28b765; }
   position: absolute; inset: 0; border-radius: inherit; overflow: hidden auto;
   overscroll-behavior: contain; overflow-anchor: none; touch-action: none;
   background-color: var(--page);
-  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
-  background-size: var(--grid,32px) var(--grid,32px);
+  background-image:var(--row),var(--col);
   background-position: center top; background-attachment: local;
   scrollbar-width: thin; scrollbar-color: var(--line) transparent;
 }
@@ -254,38 +252,109 @@ output { width: 2.5ch; text-align: right; font-variant-numeric: tabular-nums; co
 .palette.folded .grip { flex: none; margin: 0; width: 44px; min-width: 44px; height: 44px; color: var(--text); }
 .grip { -webkit-touch-callout: none; }
 
-/* Page guides scroll with the paper. The picker previews the same pattern. */
-[data-paper="blank"] .paper { background-image: none; }
-[data-paper="ruled"] .paper {
-  background-image: linear-gradient(var(--grid-line) 1px,transparent 1px);
-}
-[data-paper="dotted"] .paper {
-  background-image: radial-gradient(circle, var(--track) 1px, transparent 1.35px);
-  background-size: calc(var(--grid,32px)*.75) calc(var(--grid,32px)*.75);
-}
-.paper-picker {
-  position: relative; flex: none; display: grid; place-items: center;
-  width: 44px; height: 44px; border-radius: 50%; color: var(--action);
-}
-.paper-picker:hover, .paper-picker:focus-within { background: var(--selection); }
-.paper-picker:focus-within { outline: 2px solid var(--action); }
-.paper-picker span {
-  width: 17px; height: 21px; border-radius: 3px; border: 1.6px solid currentColor;
-  background-color: var(--page); background-position: center; background-size: 5px 5px;
-  --rule: linear-gradient(transparent 2px,currentColor 2px 3px,transparent 3px);
-}
-[data-paper="grid"] .paper-picker span {
-  background-image: var(--rule),linear-gradient(90deg,transparent 2px,currentColor 2px 3px,transparent 3px);
-}
-[data-paper="ruled"] .paper-picker span { background-image: var(--rule); }
-[data-paper="dotted"] .paper-picker span { background-image: radial-gradient(currentColor .8px,transparent 1px); }
-.paper-picker::after {
-  content: ""; position: absolute; right: 3px; bottom: 11px;
-  width: 4px; height: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
-}
-#paper-style { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
-.receiving .paper-picker { display: none; }
 @media (max-width: 40rem) {
   .bar, .bar-actions { flex-wrap: wrap; }
   .bar-actions { max-width: 100%; }
+}
+
+/* The menu and the writing surface share scalable guides. Ink is a separate layer. */
+#paper-style {
+  position:relative; padding:0 6px 0 0; width:44px; height:44px;
+  border-radius:50%; color:var(--action); box-shadow:none;
+}
+#paper-style[aria-expanded=true], #paper-style:hover { background:var(--selection); }
+#paper-style::after {
+  content:""; position:absolute; right:6px; top:18px; width:5px; height:5px;
+  border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:rotate(45deg);
+}
+#paper-style[aria-expanded=true]::after { transform:rotate(225deg); top:21px; }
+#paper-menu {
+  position:fixed; z-index:10000; display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px; padding:8px; width:min(338px,100vw - 16px); max-height:calc(100dvh - 16px);
+  background:var(--surface); border:1px solid var(--line); border-radius:18px;
+  box-shadow:0 12px 36px #130c0633,0 2px 6px #130c0614;
+  overflow:auto; overscroll-behavior:contain; touch-action:pan-y;
+}
+#paper-menu button {
+  position:relative; flex-direction:column; gap:4px; padding:6px 5px;
+  font-size:.875rem; font-weight:500; box-shadow:none; border-radius:12px;
+  color:var(--text); background:transparent; overflow-wrap:anywhere;
+}
+#paper-menu button:hover { background:var(--wash); }
+#paper-menu button[aria-pressed=true] { background:var(--selection); color:var(--action); font-weight:650; }
+#paper-menu button[aria-pressed=true]::after {
+  content:"✓"; position:absolute; top:3px; right:3px; width:18px; height:18px;
+  border-radius:50%; font: bold 13px/18px system-ui; color:var(--page); background:var(--action);
+}
+#paper-menu button:focus-visible { outline:2px solid var(--action); outline-offset:-2px; }
+[data-pattern] {
+  display:block; width:100%; height:clamp(24px,7vh,40px); border-radius:6px;
+  background-color:var(--page); border:1px solid var(--line); background-position:center top;
+  --grid:10px; --grid-line:color-mix(in srgb,var(--text) 24%,var(--page));
+}
+#paper-menu [aria-pressed=true] [data-pattern] { border-color:var(--action); }
+#paper-style span { width:16px; height:20px; border-radius:3px; border:1.6px solid currentColor;
+  --grid:5px; --grid-line:currentColor; --track:currentColor; }
+.paper, [data-pattern] {
+  --unit:var(--grid,32px);
+  --guide:color-mix(in srgb,var(--track) 55%,var(--grid-line));
+  --row:linear-gradient(var(--grid-line) 1px,transparent 1px);
+  --col:linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
+  --vertical:linear-gradient(90deg,transparent calc(50% - .5px),var(--guide) 0 calc(50% + .5px),transparent 0);
+  --horizontal:linear-gradient(transparent calc(50% - .5px),var(--guide) 0 calc(50% + .5px),transparent 0);
+  background-size:var(--unit) var(--unit);
+}
+[data-paper=blank] .paper, [data-pattern=blank] { background-image:none; }
+[data-paper=grid] .paper, [data-pattern=grid] { background-image:var(--row),var(--col); }
+[data-paper=ruled] .paper, [data-pattern=ruled] { background-image:var(--row); }
+[data-paper=dotted] .paper, [data-pattern=dotted] {
+  background-image:radial-gradient(circle,var(--track) 1px,transparent 1.35px);
+  background-size:calc(var(--unit)*.75) calc(var(--unit)*.75);
+}
+[data-paper=fine] .paper, [data-pattern=fine] {
+  background-image:var(--row),var(--col); background-size:calc(var(--unit)/2) calc(var(--unit)/2);
+}
+[data-paper=graph] .paper, [data-pattern=graph] {
+  --guide:color-mix(in srgb,var(--text) 56%,var(--page));
+  background-image:var(--vertical),var(--horizontal),var(--row),var(--col);
+  background-size:100% 100%,100% 100%,var(--unit) var(--unit),var(--unit) var(--unit);
+  background-position:center,center,calc(50% + var(--unit)/2) calc(50% + var(--unit)/2);
+  background-repeat:no-repeat,no-repeat,repeat,repeat;
+}
+[data-paper=isometric] .paper, [data-pattern=isometric] {
+  background-image:linear-gradient(30deg,transparent calc(25% - .5px),var(--grid-line) 0 calc(25% + .5px),transparent 0 calc(75% - .5px),var(--grid-line) 0 calc(75% + .5px),transparent 0),
+    linear-gradient(-30deg,transparent calc(25% - .5px),var(--grid-line) 0 calc(25% + .5px),transparent 0 calc(75% - .5px),var(--grid-line) 0 calc(75% + .5px),transparent 0),var(--col);
+  background-size:calc(var(--unit)*1.73205) var(--unit),calc(var(--unit)*1.73205) var(--unit),calc(var(--unit)*.866025) var(--unit);
+  background-position:center top,center top,calc(50% + var(--unit)*.4330125) top;
+}
+[data-paper=cornell] .paper, [data-pattern=cornell] {
+  background-image:linear-gradient(90deg,transparent 26%,var(--guide) 26% calc(26% + 1px),transparent 0),
+    linear-gradient(transparent 80%,var(--guide) 80% calc(80% + 1px),transparent 0),var(--row);
+  background-size:100% 80%,100% 100%,100% var(--unit); background-repeat:no-repeat,no-repeat,repeat;
+}
+[data-paper=staff] .paper, [data-pattern=staff] {
+  background-image:linear-gradient(transparent 20%,var(--guide) 20% calc(20% + 1px),transparent 0 35%,
+    var(--guide) 35% calc(35% + 1px),transparent 0 50%,var(--guide) 50% calc(50% + 1px),transparent 0 65%,
+    var(--guide) 65% calc(65% + 1px),transparent 0 80%,var(--guide) 80% calc(80% + 1px),transparent 0);
+  background-size:100% calc(var(--unit)*2.8);
+}
+[data-paper=english] .paper, [data-pattern=english] {
+  background-image:linear-gradient(transparent 15%,var(--guide) 15% calc(15% + 1px),transparent 0 35%,
+    var(--guide) 35% calc(35% + 1px),transparent 0 55%,color-mix(in srgb,var(--action) 55%,var(--page)) 55% calc(55% + 1px),
+    transparent 0 75%,var(--guide) 75% calc(75% + 1px),transparent 0);
+  background-size:100% calc(var(--unit)*2.5);
+}
+[data-paper=tian] .paper, [data-pattern=tian], [data-paper=mi] .paper, [data-pattern=mi] {
+  --cell:calc(var(--unit)*2);
+  --guide:var(--grid-line);
+  --edge-ink:color-mix(in srgb,var(--text) 37%,var(--page));
+  --row:linear-gradient(var(--edge-ink) 1px,transparent 1px);
+  --col:linear-gradient(90deg,var(--edge-ink) 1px,transparent 1px);
+  background-size:var(--cell) var(--cell);
+  background-image:var(--vertical),var(--horizontal),var(--row),var(--col);
+}
+[data-paper=mi] .paper, [data-pattern=mi] {
+  background-image:linear-gradient(45deg,transparent calc(50% - .6px),var(--grid-line) 50%,transparent calc(50% + .6px)),
+    linear-gradient(-45deg,transparent calc(50% - .6px),var(--grid-line) 50%,transparent calc(50% + .6px)),
+    var(--vertical),var(--horizontal),var(--row),var(--col);
 }

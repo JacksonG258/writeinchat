@@ -65,10 +65,11 @@ test('three MCP resources remain independently writable through submission',asyn
   const frame=i=>p.frameLocator('iframe').nth(i);
   const first=frame(0);
   await first.locator('#grip').waitFor();
-  assert.equal(await first.locator('#paper-style').inputValue(),'dotted');
-  await first.locator('#paper-style').selectOption('blank');
+  assert.equal(await first.locator('#paper-style').evaluate(el=>el.value),'dotted');
+  await first.locator('#paper-style').click();
+  await first.locator('#paper-menu button[value="blank"]').click();
   await frame(1).locator('html[data-paper="dotted"]').waitFor({state:'attached'});
-  assert.equal(await first.locator('#paper-style').inputValue(),'blank');
+  assert.equal(await first.locator('#paper-style').evaluate(el=>el.value),'blank');
   assert.equal(await first.getByText('开启整组同步').count(),0);
   await first.locator('#eraser').click();
   assert.equal(await first.locator('#eraser').getAttribute('aria-pressed'),'true');

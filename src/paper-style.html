@@ -1,9 +1,5 @@
-<label class="paper-picker">
+<button class="paper-picker" id="paper-style" type="button" aria-label="纸张样式"
+        aria-expanded="false" aria-controls="paper-menu">
   <span aria-hidden="true"></span>
-  <select id="paper-style" aria-label="纸张样式" title="纸张样式">
-    <option value="blank">空白纸</option>
-    <option value="grid">方格纸</option>
-    <option value="ruled">横线纸</option>
-    <option value="dotted">点阵纸</option>
-  </select>
-</label>
+</button>
+<div id="paper-menu" role="group" aria-label="纸张样式" hidden></div>

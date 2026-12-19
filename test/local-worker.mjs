@@ -15,6 +15,7 @@ export async function localWorker(t) {
   sqlite.exec(await readFile('drizzle/0008_handwriting_relay.sql','utf8'));
   sqlite.exec(await readFile('drizzle/0009_chat_language.sql','utf8'));
   sqlite.exec(await readFile('drizzle/0010_paper_style.sql','utf8'));
+  sqlite.exec(await readFile('drizzle/0011_paper_template.sql','utf8'));
   const DB = { async batch(statements) {
     sqlite.exec('BEGIN');
     try {
