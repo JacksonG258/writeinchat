@@ -15,7 +15,7 @@ writeinchat 在 ChatGPT 对话中嵌入手写组件。用户可以直接发送�
 | 恢复练习 | `reopen_worksheet` 使用原练习 ID，其他题卡按需逐张重新插入。 |
 | 双屏练习 | `begin_practice` 和 `publish_question` 关联电脑上的题目与平板上的答卷。 |
 
-例如 `insert_canvases` 可传 `{"count":3,"paper_style":"isometric","first_message_language":"zh"}`。纸张标识见[纸样表](../src/paper-styles.json)。[纸张选择器](../src/paper-style.js)切换 [CSS 辅助线](../src/design.css)，导出图像只包含笔迹。
+例如 `insert_canvases` 可传 `{"count":3,"paper_style":"isometric","first_message_language":"zh"}`。纸张标识见[纸样表](../src/paper-styles.json)。[纸张选择器](../src/paper-style.js)切换 [CSS 辅助线](../src/design.css)，导出时按页选择是否在笔迹下方合成[纸张背景](paper-export.js)，不改变笔迹历史。
 
 ## 对话语言
 

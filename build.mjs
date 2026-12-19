@@ -45,7 +45,7 @@ const [mark, design, palette, controls, drawing, header, headerJs] = await Promi
 );
 const style = design + await readFile('docs/paper.css','utf8');
 const paperPicker = await readFile('src/paper-style.html','utf8');
-const paperScript = (await readFile('src/paper-style.js','utf8')).replace('/* PAPER_STYLES */ {}',()=>paperStyles);
+const paperScript = await readFile('docs/paper-export.js','utf8') + '\n' + (await readFile('src/paper-style.js','utf8')).replace('/* PAPER_STYLES */ {}',()=>paperStyles);
 const paperInput = await readFile('src/paper-input.js', 'utf8');
 // Self-contained math in sandboxed frames, without requests to a CDN.
 const katexRoot = 'node_modules/katex/';
@@ -131,7 +131,7 @@ if (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) 
 const markUrl = 'data:image/svg+xml;base64,' + Buffer.from(mark).toString('base64');
 await mkdir('dist/server', { recursive: true });
 // Ship only the public product tour. Never expose arbitrary repository files.
-const tourFiles = ['index.html','demo.js','overview.css','paper.css','assets/writeinchat.png','assets/ridge.svg'];
+const tourFiles = ['index.html','demo.js','paper-export.js','overview.css','paper.css','assets/writeinchat.png','assets/ridge.svg'];
 for (const shot of ['sketch','papers','practice']) for (const lang of ['en','zh']) for (const theme of ['light','dark']) {
   tourFiles.push('assets/'+shot+'-'+lang+'-'+theme+'.png');
 }

@@ -77,7 +77,8 @@ footer{border-top:1px solid var(--line);flex-wrap:wrap}
 #papers button{flex-direction:column;border-radius:10px;padding:7px 4px;font-size:13px}
 #papers i{width:100%;height:31px;--grid:10px;border-radius:5px}
 #papers [aria-pressed=true] i{outline:2px solid var(--accent)}
-#demo .paper{border-radius:15px;border:1px solid var(--line);background-color:var(--page);background-position:center top;--grid:28px;overflow:hidden}
+:where(#demo) .paper{background-position:center top}
+#demo .paper{border-radius:15px;border:1px solid var(--line);background-color:var(--page);--grid:28px;overflow:hidden}
 #pad{display:block;width:100%;height:clamp(235px,37vh,390px);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .tools{padding-top:10px;gap:3px}
 .tools input{width:clamp(50px,16vw,140px);accent-color:var(--accent);cursor:pointer;margin-inline:9px}
@@ -105,3 +106,5 @@ dialog .controls{justify-content:flex-end;flex-wrap:wrap}
   #pad{height:clamp(235px,34vh,350px)}
   dialog{padding:12px}
 }
+#papers label {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px;font-size:14px;cursor:pointer}
+#papers input {width:18px;height:18px;accent-color:var(--accent)}

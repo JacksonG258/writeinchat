@@ -13,11 +13,13 @@ async function createInkLink(id) {
     for(let i=0;i<data.length;i+=8192)s+=String.fromCharCode(...data.subarray(i,i+8192));
     return btoa(s);
   }
+  // Stable wire IDs. Codes 1 and 2 remain the original unlined PNG and JPEG.
+  const papers=[null,'grid','ruled','dotted','fine','graph','isometric','cornell','staff','english','tian','mi'];
   async function seal(sheet,ticket) {
     const iv=crypto.getRandomValues(new Uint8Array(12));
     const image=bytes(sheet.image);
     const plain=new Uint8Array(1+image.length);
-    plain[0]=sheet.mime_type==='image/png'?1:2;
+    plain[0]=2*Math.max(0,papers.indexOf(sheet.paper))+(sheet.mime_type==='image/png'?1:2);
     plain.set(image,1);
     const encrypted=await crypto.subtle.encrypt(algorithm(iv,ticket),key,plain);
     const packet=new Uint8Array(12+encrypted.byteLength);
@@ -28,8 +30,8 @@ async function createInkLink(id) {
   async function unseal(packet,ticket) {
     const data=bytes(packet);
     const plain=new Uint8Array(await crypto.subtle.decrypt(algorithm(data.slice(0,12),ticket),key,data.slice(12)));
-    if(![1,2].includes(plain[0]))throw Error('Invalid image');
-    return {image:base64(plain.subarray(1)),mime_type:plain[0]===1?'image/png':'image/jpeg'};
+    if(!plain[0] || plain[0]>papers.length*2)throw Error('Invalid image');
+    return {image:base64(plain.subarray(1)),paper:papers[Math.floor((plain[0]-1)/2)],mime_type:plain[0]%2?'image/png':'image/jpeg'};
   }
   async function call(action,ticket,packet) {
     const name=action?'ink_link_action':'ink_link_status';

@@ -12,7 +12,7 @@ test('serve allowlisted homepage files without a user session or database',async
   }
   assert.equal((await get('/mcp')).status,405);
   assert.deepEqual(await (await get('/health')).json(),{ok:true});
-  const files=['index.html','demo.js','paper.css','overview.css','assets/ridge.svg','assets/writeinchat.png'];
+  const files=['index.html','demo.js','paper-export.js','paper.css','overview.css','assets/ridge.svg','assets/writeinchat.png'];
   for(const type of ['papers','practice','sketch'])for(const lang of ['en','zh'])for(const theme of ['dark','light']){
     files.push('assets/'+type+'-'+lang+'-'+theme+'.png');
   }

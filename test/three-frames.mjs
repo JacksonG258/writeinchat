@@ -134,6 +134,22 @@ test('three MCP resources remain independently writable through submission',asyn
     }
   }
   await frame(2).getByText(/已作答 3/).waitFor();
+  // A paper-only edit must replace the saved bitmap before the group submits.
+  const saved=()=>sqlite.prepare('SELECT revision,image,strokes FROM card_drafts WHERE exercise_id=? AND page=1').get(exercise_id);
+  const inkOnly=saved();
+  await first.locator('#paper-style').click();
+  await first.locator('#paper-menu button[value="staff"]').click();
+  await first.getByText(/已自动保存/).first().waitFor();
+  const staff=saved();
+  assert.ok(staff.revision>inkOnly.revision);
+  assert.equal(staff.strokes,inkOnly.strokes);
+  assert.ok(staff.image!==inkOnly.image);
+  assert.equal(await frame(1).locator('#include-paper').isChecked(),false);
+  await first.locator('#paper-style').click();
+  await first.locator('#include-paper').click();
+  await p.keyboard.press('Escape');
+  await first.getByText(/已自动保存/).first().waitFor();
+  assert.ok(saved().image===inkOnly.image);
   const pixels=()=>p.frames().slice(1).map(f=>f.evaluate(()=>document.querySelector('canvas').toDataURL()));
   const before=await Promise.all(pixels());
   assert.equal(new Set(before).size,3);

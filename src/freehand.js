@@ -172,7 +172,10 @@ function changed() {
 
 // Older ChatGPT clients may only accept text follow-ups. Attach the actual
 // file to widget state first. Never send a text-only request without the image.
-async function sendFile({image,mime_type},attempt) {
+function paperNote(style) {
+  return style ? ui.t({id:'纸张：{style}',args:{style:paperStyle.label(style)}}) : '';
+}
+async function sendFile({image,mime_type,paper},attempt) {
   const api = window.openai;
   if (!api?.uploadFile || !api.setWidgetState || !api.sendFollowUpMessage) {
     throw Error('当前客户端暂不支持发送手写图片。请更新 ChatGPT 后重试。');
@@ -182,7 +185,7 @@ async function sendFile({image,mime_type},attempt) {
   const {fileId} = await api.uploadFile(file,{library:false});
   if (!fileId || disposed || attempt.expired) throw Error('图片未上传，请重试。');
   api.setWidgetState({...api.widgetState,imageIds:[fileId]});
-  const result = await api.sendFollowUpMessage({prompt:ui.t('请结合上文看这张手写图。'),scrollToBottom:!mobile});
+  const result = await api.sendFollowUpMessage({prompt:[ui.t('请结合上文看这张手写图。'),paperNote(paper)].filter(Boolean).join(' '),scrollToBottom:!mobile});
   if (result?.isError) throw Error('消息未获批准。');
 }
 
@@ -194,7 +197,8 @@ async function sendImage(sheet,attempt) {
   try {
     const result = await rpc('ui/message', {
       role:'user',
-      content:[{type:'image',data:sheet.image,mimeType:sheet.mime_type}],
+      content:[{type:'image',data:sheet.image,mimeType:sheet.mime_type},
+        ...(sheet.paper ? [{type:'text',text:paperNote(sheet.paper)}] : [])],
       _meta:{'openai/message':{target:'active',send:true}},
     });
     if (!result || result.isError) throw Error('发送未获确认。');
@@ -217,6 +221,7 @@ submit.onclick = async () => {
   try {
     if (navigator.onLine === false) throw Error('网络已断开，请联网后重试。');
     const sheet = page.export();
+    sheet.paper = paperStyle.background();
     route=await Promise.race([
       link ? link.send(sheet,attempt) : sendImage(sheet,attempt),
       new Promise((_,reject)=>{ timeout = setTimeout(()=>reject(Error('发送超时')),link?50000:30000); }),

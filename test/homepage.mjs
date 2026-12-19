@@ -58,6 +58,14 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   assert.ok(await bitmap()===line);
   await click('preview');
   assert.ok(await p.locator('dialog').isVisible());
+  const result=()=>p.locator('#image').evaluate(c=>c.toDataURL());
+  const withPaper=await result();
+  await click('resume');
+  await click('paper-toggle');
+  await click('include-paper');
+  await p.keyboard.press('Escape');
+  await click('preview');
+  assert.ok(withPaper!==await result());
   const download=p.waitForEvent('download');
   await click('download');
   const png=await readFile(await (await download).path());

@@ -95,11 +95,16 @@ function bindCard({page, total, questions, card_key}) {
     } catch { cacheFailed = true; }
   }
 
+  paperStyle.watch(() => {
+    if (board?.answered() && !closed && !disposed && !saving) markDirty();
+  });
+
   async function flush() {
     if (!dirty || uploading || closed || disposed || penDown) return;
     clearTimeout(timer);
     uploading = true;
     failure = '';
+    const paperBefore = paperStyle.background();
     const strokes = JSON.stringify(board.strokes);
     try {
       const result = await tool('save_card_draft', {...ref, revision, strokes,
@@ -108,7 +113,7 @@ function bindCard({page, total, questions, card_key}) {
       if (result.submitted) return finish();
       const base = revision;
       revision = result.revision;
-      dirty = penDown || strokes !== JSON.stringify(board.strokes);
+      dirty = penDown || paperBefore !== paperStyle.background() || strokes !== JSON.stringify(board.strokes);
       if (dirty) cache();
       else try {
         // Another mounted copy may have written a different draft during this upload.

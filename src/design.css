@@ -295,3 +295,28 @@ output { width: 2.5ch; text-align: right; font-variant-numeric: tabular-nums; co
 #paper-menu [aria-pressed=true] [data-pattern] { border-color:var(--action); }
 #paper-style span { width:16px; height:20px; border-radius:3px; border:1.6px solid currentColor;
   --grid:5px; --grid-line:currentColor; --track:currentColor; }
+#paper-menu label {
+  grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;
+  position:sticky; bottom:0; background:var(--surface); gap:8px; min-height:46px;
+  border-top:1px solid var(--line); padding:8px; font-size:.9rem; cursor:pointer;
+}
+#paper-menu label:has(:disabled) { color:var(--sub); cursor:default; }
+#include-paper {
+  appearance:none; flex:none; width:40px; height:24px; margin:0; padding:3px;
+  border:0; border-radius:20px; background:var(--track); cursor:inherit;
+}
+#include-paper:checked { background:var(--action); }
+#include-paper::before {
+  content:""; display:block; background:#fff; width:18px; height:18px;
+  border-radius:50%; box-shadow:0 1px 3px #0003;
+}
+#include-paper:checked::before { transform:translateX(16px); }
+#include-paper:focus-visible { outline:2px solid var(--action); outline-offset:3px; }
+/* The palette adds scroll space after the canvas. Keep guide anchors on the sheet. */
+:root[data-paper=graph] .paper {
+  background-size:100% var(--sheet-height),100% var(--sheet-height),var(--unit) var(--unit),var(--unit) var(--unit);
+  background-position:left top,left top,calc(50% + var(--unit)/2) calc(var(--sheet-height)/2);
+}
+:root[data-paper=cornell] .paper {
+  background-size:100% calc(var(--sheet-height)*.8),100% var(--sheet-height),100% var(--unit);
+}

@@ -132,6 +132,8 @@
     preview.width=pad.width;preview.height=pad.height;
     const out=preview.getContext('2d');
     out.fillStyle='white';out.fillRect(0,0,pad.width,pad.height);
+    if(include.checked) paperExport.draw(out,el('demo').dataset.paper,pad.width,pad.height,
+      parseFloat(getComputedStyle(pad.parentElement).getPropertyValue('--grid'))*pad.width/pad.clientWidth);
     out.drawImage(pad,0,0);
     el('download').href=preview.toDataURL();
     document.querySelector('dialog').showModal();
@@ -148,11 +150,19 @@
     fine:['Fine grid','细方格'],graph:['Graph','坐标纸'],isometric:['Isometric','等距网格'],cornell:['Cornell','康奈尔笔记'],
     staff:['Music staff','五线谱'],english:['Handwriting','英文四线格'],tian:['Tian grid','田字格'],mi:['Mi grid','米字格']
   };
+  const option=document.createElement('label'), include=document.createElement('input');
+  include.type='checkbox';
+  include.id='include-paper';
+  option.append(local('Include paper in preview and download','预览和下载时包含背景'),include);
+  const overrides=new Map();
+  include.onchange=()=>overrides.set(el('demo').dataset.paper,include.checked);
   function select(id){
+    include.disabled=id==='blank';
+    include.checked=overrides.get(id)??paperExport.enabled(id);
     el('demo').dataset.paper=toggle.querySelector('i').dataset.pattern=id;
     toggle.querySelector('span').textContent=local(...options[id]);
     toggle.setAttribute('aria-label',local(...labels.papers)+' · '+local(...options[id]));
-    for(const button of menu.children)button.setAttribute('aria-pressed',String(id===button.value));
+    for(const button of menu.querySelectorAll("button"))button.setAttribute('aria-pressed',String(id===button.value));
   }
   for(const [id,names] of Object.entries(options)){
     const button=document.createElement('button'), tile=document.createElement('i');
@@ -161,6 +171,7 @@
     button.onclick=()=>{select(id);reveal(false);toggle.focus({preventScroll:true});};
     menu.append(button);
   }
+  menu.append(option);
   select('dotted');
   toggle.onclick=()=>reveal(menu.hidden);
   document.addEventListener('pointerdown',e=>{

@@ -31,7 +31,7 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
     assert.ok(!error,JSON.stringify(error));
     return result;
   };
-  const open=async()=>rpc('tools/call',{name:'open_writing_pad',arguments:{first_message_language:'zh'}});
+  const open=async()=>rpc('tools/call',{name:'open_writing_pad',arguments:{first_message_language:'zh',paper_style:'staff'}});
   const {tools}=await rpc('tools/list');
   const uri=tools.find(t=>t.name==='open_writing_pad')._meta.ui.resourceUri;
   const html=(await rpc('resources/read',{uri})).contents[0].text;
@@ -69,7 +69,7 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
         }
         if(method==='ui/message'){
           if(window.reject)return send({id,result:{isError:true}});
-          if(params.role!=='user'||params.content.length!==1||params.content[0].type!=='image')throw Error('Wrong message');
+          if(params.role!=='user'||params.content[1]?.text!=='纸张：五线谱'||params.content[0].type!=='image')throw Error('Wrong message');
           const img=new Image();
           img.src='data:'+params.content[0].mimeType+';base64,'+params.content[0].data;
           await img.decode();

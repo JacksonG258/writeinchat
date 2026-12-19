@@ -56,7 +56,34 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
     assert.ok(!patterns.has(style),'distinct guides for '+name);
     patterns.add(style);
     assert.ok(await f.locator('#undo').isEnabled());
-    assert.ok((await image())===original,'paper changes leave the exported ink intact');
+    const enabled=['graph','isometric','staff','english','tian','mi'].includes(name);
+    const include=menu.locator('#include-paper');
+    assert.equal(await include.isChecked(),enabled);
+    assert.equal(await include.isDisabled(),name==='blank');
+    assert.equal((await image())!==original,enabled,name);
+    if (name==='staff') {
+      const lines=await f.locator('canvas').evaluate(async()=>{
+        const image=new Image();
+        image.src='data:image/png;base64,'+pages[0].export().image;
+        await image.decode();
+        const c=document.createElement('canvas');
+        c.width=image.width;
+        c.height=Math.round(c.width/20*2.8);
+        const ctx=c.getContext('2d');
+        ctx.drawImage(image,0,0);
+        const pixels=ctx.getImageData(c.width-8,0,1,c.height).data;
+        const rows=[];
+        for(let y=0;y<c.height;y++) if(pixels[y*4]<245 && (!y || pixels[y*4-4]>=245)) rows.push(y);
+        return rows;
+      });
+      assert.equal(lines.length,5);
+    }
+    if (name!=='blank') {
+      await picker.click();
+      await include.click();
+      assert.equal((await image())===original,enabled,name+' override');
+      await p.keyboard.press('Escape');
+    }
   }
   await click('next-sheet');await page(2);
   assert.equal(await picker.evaluate(el=>el.value),'ruled');
@@ -65,6 +92,7 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
   await click('undo');
   await click('prev-sheet');await page(1);
   assert.equal(await picker.evaluate(el=>el.value),'dotted');
+  assert.ok(await menu.locator('#include-paper').isChecked());
   assert.ok(await f.locator('#submit').isEnabled());
   await click('submit');
   await f.locator('#edit-sheet').waitFor();
@@ -78,11 +106,13 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
   await click('submit');
   await click('keep-copy');
   await f.getByText('已在此设备保留副本').waitFor();
+  assert.match(await p.evaluate(()=>calls[0].params.content[1].text),/点阵纸/);
   assert.deepEqual(await p.evaluate(()=>calls.map(c=>c.method)),['ui/message','ui/message']);
   assert.ok(await p.evaluate(()=>calls[0].params.content[0].data!==calls[1].params.content[0].data));
   await p.evaluate(()=>reopen());
   await f.getByText('已恢复本机副本').waitFor();
   assert.equal(await picker.evaluate(el=>el.value),'dotted');
+  assert.ok(await menu.locator('#include-paper').isChecked());
   await click('keep-copy');
   await f.getByText('已移除本机副本').waitFor();
   await click('next-sheet');await page(2);

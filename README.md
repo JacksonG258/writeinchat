@@ -39,7 +39,7 @@ Draw with a stylus or mouse and tap **Send**. Follow up in the same chat, for ex
   <img width="720" src="docs/assets/papers-en-light.png" alt="A sketched cube on isometric paper with all twelve paper previews open.">
 </picture>
 
-Use the paper icon beside fullscreen to switch guides without changing ink. Move or fold the palette using its dotted handle. Only the ink goes into the image. If your explanation depends on a grid or axis, draw it too.
+Use the paper icon beside fullscreen to switch guides without changing ink. Move or fold the palette using its dotted handle. Use **Include paper when sending** to keep or hide guides. Staff lines, calligraphy grids and graph axes are included by default.
 
 [All twelve papers](docs/english.md#paper-and-controls) · [Keep an editable copy](docs/english.md#freehand) · [Two devices](docs/english.md#two-devices)
 

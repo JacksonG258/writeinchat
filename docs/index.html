@@ -41,7 +41,7 @@
   <p class="note" data-zh="用鼠标、手指或触控笔添几笔，或清空重画。仅在本页预览，刷新后重置。">Add a few strokes or clear the page to start fresh. This local demo resets on reload.</p>
   <dialog aria-labelledby="preview-title">
     <h2 id="preview-title" data-zh="笔迹预览">Ink preview</h2>
-    <p data-zh="已去除辅助线。图片仅在此设备生成，未发送给 ChatGPT。">Guides are hidden. This image stays on your device and has not been sent to ChatGPT.</p>
+    <p data-zh="图片仅在此设备生成，未发送给 ChatGPT。">This image stays on your device and has not been sent to ChatGPT.</p>
     <canvas id="image" aria-label="Preview"></canvas>
     <div class="controls"><button id="resume" data-zh="继续编辑">Keep drawing</button><a id="download" class="primary" download="writeinchat.png" data-zh="下载 PNG">Download PNG</a></div>
   </dialog>
@@ -65,7 +65,7 @@
   </section>
   <section class="pair">
     <div><h2 data-zh="每一页，选适合的纸">Pick a paper for each page</h2>
-    <p data-zh="点全屏旁的纸张图标，预览十二种纸样。一本最多十页，每次只发送当前页的笔迹。">Preview twelve papers next to fullscreen. Use up to ten pages and send the ink from one page at a time.</p>
+    <p data-zh="点全屏旁的纸张图标，预览十二种纸样。一本最多十页，每页可选是否随笔迹发送背景。">Preview twelve papers next to fullscreen. Use up to ten pages and choose whether to send the guides on each page.</p>
     <blockquote data-zh="给我三页等距网格纸。等我画好积木，再帮我数一数。">Give me three isometric pages. After I draw a stack of blocks, help me count them.</blockquote></div>
     <img data-shot="papers" loading="lazy" src="assets/papers-en-light.png" alt="Paper picker beside a cube drawing" data-alt="立方体草图和十二种纸样选单">
   </section>
@@ -110,5 +110,6 @@ function setTheme(){
 }
 setTheme();media.addEventListener('change',setTheme);
 </script>
+<script src="paper-export.js"></script>
 <script src="demo.js"></script>
 </html>

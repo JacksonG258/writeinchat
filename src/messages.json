@@ -1,4 +1,6 @@
 {
+  "发送时包含背景": "Include paper when sending",
+  "纸张：{style}": "Paper: {style}",
   "纸张样式": "Paper style",
   "纸张样式 · {style}": "Paper style · {style}",
   "空白纸": "Blank",

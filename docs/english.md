@@ -31,7 +31,7 @@ Ask for the paper by name or open the paper icon next to fullscreen. Select a th
 | Music staff · Handwriting | Five-line music notation or four-line English letter practice |
 | Tian grid · Mi grid | Chinese characters with center guides or added diagonals |
 
-Freehand opens on blank paper and practice opens on grid paper unless requested otherwise. Guides are visual aids. **Draw any essential axes, staff lines or labels yourself** so they appear in the sent image.
+Freehand opens on blank paper and practice opens on grid paper unless requested otherwise. Use **Include paper when sending** in the paper menu. Music staff, Tian grid, Mi grid, isometric, graph and handwriting paper include guides by default. Other styles start with guides off. Blank paper has no guides. Your device remembers each page’s choice for each style.
 
 - Drag the six-dot handle to move the toolbar. Tap it to collapse or expand.
 - Select the pen or eraser, then adjust its width. Undo and redo affect the current page.

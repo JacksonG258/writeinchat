@@ -26,7 +26,9 @@ function resizeInk() {
     ink.setTransform(pixelWidth / logicalWidth, 0, 0, pixelHeight / logicalHeight, 0, 0);
     redraw();
   }
-  paperScroll.style.setProperty('--grid', width / Math.max(10, Math.round(width / 32)) + 'px');
+  // A constant column count keeps staff notes and grid positions stable in fullscreen.
+  paperScroll.style.setProperty('--grid', width / 20 + 'px');
+  paperScroll.style.setProperty('--sheet-height', width * pixelHeight / pixelWidth + 'px');
   if (previousWidth && previousWidth !== width) paperScroll.scrollTop = top * width / previousWidth;
   previousWidth = width;
 }
@@ -111,6 +113,10 @@ function imageForSubmission() {
       for (const stroke of strokes) paintStroke(context, stroke);
       context.resetTransform();
       context.globalCompositeOperation = 'destination-over';
+      const style=paperStyle.background();
+      if (style) {
+        paperExport.draw(context,style,exported.width,exported.height,exported.width/20);
+      }
       context.fillStyle = '#fff';
       context.fillRect(0, 0, exported.width, exported.height);
       for (const mime_type of ['image/png', 'image/jpeg']) {
