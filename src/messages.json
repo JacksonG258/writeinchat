@@ -1,4 +1,11 @@
 {
+  "纸张样式": "Paper style",
+  "纸张样式 · {style}": "Paper style · {style}",
+  "空白纸": "Blank",
+  "方格纸": "Grid",
+  "横线纸": "Ruled",
+  "点阵纸": "Dotted",
+  "可上下滚动的书写纸": "Vertically scrollable writing paper",
   "手写答题板": "Writing board",
   "手写练习": "Handwriting practice",
   "练习题": "Exercise",

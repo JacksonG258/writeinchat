@@ -104,6 +104,7 @@ function bindFromToolResult(result) {
     try { data = JSON.parse(result.content[0].text); } catch { return; }
   }
   if (exerciseId || !data?.exercise_id || !data.bound_session || !data.questions?.length) return;
+  paperStyle.bind(data);
   boundSession = data.bound_session;
   exerciseId = data.exercise_id;
   if (data.page && typeof bindCard === 'function') {

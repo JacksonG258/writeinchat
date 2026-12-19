@@ -19,7 +19,7 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
       if(e.source!==frame.contentWindow)return;
       const {method,params,id}=e.data;
       const send=data=>e.source.postMessage({jsonrpc:'2.0',...data},'*');
-      if(method==='ui/notifications/initialized')send({method:'ui/notifications/tool-result',params:{mode:'freehand',canvas_id,count:3,ui_language:{language:'zh',revision:1}}});
+      if(method==='ui/notifications/initialized')send({method:'ui/notifications/tool-result',params:{mode:'freehand',canvas_id,paper_style:"ruled",count:3,ui_language:{language:'zh',revision:1}}});
       if(method==='ui/message'||method==='tools/call')calls.push({method,params});
       if(id)send({id,result:{hostContext:{platform:'mobile'},mode:params?.mode}});
     };
@@ -33,12 +33,28 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
       el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerType:'pen',pointerId:1,clientX:x+b.x,clientY:y+b.y}));
   },x);
   await page(1);
+  const picker=f.locator('#paper-style');
+  assert.equal(await picker.inputValue(),'ruled');
+  assert.deepEqual(await picker.locator('option').allTextContents(),['空白纸','方格纸','横线纸','点阵纸']);
   await stroke(100);
+  const image=()=>f.locator('canvas').evaluate(()=>pages[0].export().image);
+  const original=await image();
+  assert.ok(original);
+  for(const [name,pattern] of Object.entries({blank:'none',grid:'linear-gradient',ruled:'linear-gradient',dotted:'radial-gradient'})) {
+    await picker.selectOption(name);
+    const bg=await f.locator('.paper').evaluate(e=>getComputedStyle(e).backgroundImage);
+    assert.ok(bg.startsWith(pattern),bg);
+    assert.equal((bg.match(/linear-gradient/g)||[]).length,name==='grid'?2:name==='ruled'?1:0);
+    assert.ok(await f.locator('#undo').isEnabled());
+    assert.ok((await image())===original,'paper changes leave the exported ink intact');
+  }
   await click('next-sheet');await page(2);
+  assert.equal(await picker.inputValue(),'ruled');
   assert.ok(await f.locator('#submit').isDisabled());
   await stroke(180);
   await click('undo');
   await click('prev-sheet');await page(1);
+  assert.equal(await picker.inputValue(),'dotted');
   assert.ok(await f.locator('#submit').isEnabled());
   await click('submit');
   await f.locator('#edit-sheet').waitFor();
@@ -56,6 +72,7 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
   assert.ok(await p.evaluate(()=>calls[0].params.content[0].data!==calls[1].params.content[0].data));
   await p.evaluate(()=>reopen());
   await f.getByText('已恢复本机副本').waitFor();
+  assert.equal(await picker.inputValue(),'dotted');
   await click('keep-copy');
   await f.getByText('已移除本机副本').waitFor();
   await click('next-sheet');await page(2);

@@ -18,6 +18,7 @@ async function bindFromToolResult(result) {
   if (disposed || isBound() || data?.mode !== 'freehand' ||
       !/^[a-f0-9-]{36}$/i.test(data.canvas_id)) return;
   clearTimeout(connectTimer);
+  paperStyle.bind(data);
   draftKey = 'writeinchat:freehand:' + data.canvas_id;
   paired=data.paired===true && typeof createInkLink==='function';
   if (paired) {
@@ -76,6 +77,7 @@ async function selectSheet(next,edit=false) {
   pages[0]?.detach();
   pages=[];
   index=next;
+  paperStyle.open(sheetKey(index));
   let entry=sheets[index];
   if (!entry) {
     const store=await openFreehandStore(sheetKey(index));

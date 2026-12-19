@@ -57,14 +57,14 @@ test('UI strings have English translations and matching placeholders',()=>{
     assert.ok(value.trim());
     assert.deepEqual(tokens(id),tokens(value),id);
   }
-  for (const file of ['board','header','palette','freehand-nav','receipt','worksheet','solo/board','ipad-test-v020/board']) {
+  for (const file of ['board','header','paper-style','palette','freehand-nav','receipt','worksheet','solo/board','ipad-test-v020/board']) {
     const source=readFileSync('src/'+file+'.html','utf8');
     for (const [,key] of source.matchAll(/(?:>|(?:aria-label|title|alt)=")([^<>"\n]*\p{Script=Han}[^<>"\n]*)(?:<|")/gu)) {
       assert.ok(Object.hasOwn(messages,key.trim()),file+' / '+key);
     }
   }
   for (const file of ['board','solo/board','ipad-test-v020/board','card','worksheet','sheet','palette',
-    'bridge','transport','freehand','freehand-link','paper-input','ink','review','receipt','header']) {
+    'bridge','transport','paper-style','freehand','freehand-link','paper-input','ink','review','receipt','header']) {
     const source=readFileSync('src/'+file+'.js','utf8');
     for (const [,key] of source.matchAll(/'([^'\n]*\p{Script=Han}[^'\n]*)'/gu)) {
       if (!['请等待','当前客户端'].includes(key)) assert.ok(Object.hasOwn(messages,key),file+' / '+key);

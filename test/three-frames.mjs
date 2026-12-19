@@ -20,7 +20,7 @@ test('three MCP resources remain independently writable through submission',asyn
   const invoke = (name,args) => rpc('tools/call',{name,arguments:args,_meta:{'openai/session':'test-thread'}});
   const {tools} = await rpc('tools/list');
   const questions = ['解方程 2x + 5 = 13','解方程 3(x − 2) = 15','解方程 5x − 4 = 2x + 11'];
-  const {exercise_id,render_tools} = (await invoke('prepare_three_cards',{questions,first_message_language:'zh'})).structuredContent;
+  const {exercise_id,render_tools} = (await invoke('prepare_three_cards',{questions,first_message_language:'zh',paper_style:'dotted'})).structuredContent;
   const cards = [];
   for (const name of render_tools) {
     const uri = tools.find(tool=>tool.name===name)._meta.ui.resourceUri;
@@ -65,6 +65,10 @@ test('three MCP resources remain independently writable through submission',asyn
   const frame=i=>p.frameLocator('iframe').nth(i);
   const first=frame(0);
   await first.locator('#grip').waitFor();
+  assert.equal(await first.locator('#paper-style').inputValue(),'dotted');
+  await first.locator('#paper-style').selectOption('blank');
+  await frame(1).locator('html[data-paper="dotted"]').waitFor({state:'attached'});
+  assert.equal(await first.locator('#paper-style').inputValue(),'blank');
   assert.equal(await first.getByText('开启整组同步').count(),0);
   await first.locator('#eraser').click();
   assert.equal(await first.locator('#eraser').getAttribute('aria-pressed'),'true');

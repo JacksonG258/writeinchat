@@ -53,7 +53,7 @@ for (const engine of ['chromium','webkit']) test(engine+' locks language per cha
   await button(paper,'发送');
   await button(practice,'统一交卷');
   await button(other,'Send');
-  assert.equal(await paper.locator('select').count(),0);
+  assert.equal(await paper.locator('select.language').count(),0);
   assert.equal(await practice.locator('#progress').textContent(),'已作答 0 / 2');
   await paper.locator('canvas').evaluate(canvas=>{
     window.originalCanvas=canvas;

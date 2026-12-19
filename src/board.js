@@ -42,6 +42,7 @@ const sizes = { pen: 5, eraser: 32 };
 
 function bindFromToolResult(result) {
   ui.bind(result);
+  paperStyle.bind(result?.structuredContent ?? result);
   if (!chatBoard) return;
   let data = result?.structuredContent ?? result;
   if (Array.isArray(result?.content) && !data?.bound_session) {
@@ -286,6 +287,7 @@ const poll = createStatusPoll(async () => {
       session = board.session;
       exercise = incoming;
       if (changed) {
+        paperStyle.open(incoming ? incoming.id + ':1' : session?.id,board.paper_style);
         ({ strokes, submissionId } = restoreDraft(incoming?.id, session?.id));
         haltPan();
         future.length = 0;

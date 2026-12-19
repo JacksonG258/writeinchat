@@ -31,7 +31,7 @@ const ui = (() => {
   }
   function visit(root, initial) {
     const walker = document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,{
-      acceptNode: node => ['SCRIPT','STYLE','SVG','SELECT'].includes(node.nodeName.toUpperCase())
+      acceptNode: node => ['SCRIPT','STYLE','SVG'].includes(node.nodeName.toUpperCase())
         ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
     });
     function render(node) {

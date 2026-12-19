@@ -53,14 +53,11 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
   .freehand:has(#sheet-number:not([hidden])) h1 {display:none}
   .freehand .bar-actions {gap:.25rem}
   .freehand .bar:has(#sheet-number:not([hidden])) .bar-actions {width:100%;justify-content:space-between}
-}
-@media(max-width:22rem) {
   .freehand .bar {padding-inline:0}
   .freehand #submit .symbol {display:none}
   .freehand #submit,.freehand #edit-sheet {min-width:3.5rem;padding-inline:.4rem;font-size:.875rem}
   .freehand #sheet-number {min-width:2.9em}
 }
-.freehand .paper { background-image:none; }
 .freehand .feedback:has(#status:empty) { display:none; }
 .freehand .bar:has(#submit[hidden]) #expand { margin-left:auto; }
 .freehand #submit:enabled::before { content:none; }
@@ -68,6 +65,8 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
 .freehand #submit .symbol { width:1.08rem; height:1.08rem; }
 .freehand #workspace { box-shadow:0 0 0 1px var(--line),0 2px 6px #38291b08; }
 @media (max-width:23rem) {
+  .freehand #sheets button { min-width:34px; }
+  .freehand .bar-actions { gap:2px; }
   .freehand h1 { font-size:1rem; gap:.35rem; }
   .freehand .bar { gap:.25rem; }
 }
@@ -79,6 +78,7 @@ html:not(.fullscreen) .bar { cursor:zoom-in; }
       <div class="problem"><p id="question" role="region" aria-label="题目" hidden></p></div>
       <div class="bar-actions">
         <span id="progress"></span>
+        <!-- PAPER_STYLE -->
         <button id="expand" type="button" title="全屏" aria-label="全屏">
           <svg class="symbol" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6 M15 3h6v6 M3 15v6h6 M21 15v6h-6"/></svg>
         </button>

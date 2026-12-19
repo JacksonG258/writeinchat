@@ -42,6 +42,8 @@ const comparisonHtml = localized(oldHtml.replace('/* BOARD_CSS */', () => oldCss
 const [mark, style, palette, controls, drawing, header, headerJs] = await Promise.all(
   ['src/mark.svg', 'src/design.css', 'src/palette.html', 'src/palette.js', 'src/ink.js', 'src/header.html', 'src/header.js'].map(file => readFile(file, 'utf8')),
 );
+const paperPicker = await readFile('src/paper-style.html','utf8');
+const paperScript = await readFile('src/paper-style.js','utf8');
 const paperInput = await readFile('src/paper-input.js', 'utf8');
 // Self-contained math in sandboxed frames, without requests to a CDN.
 const katexRoot = 'node_modules/katex/';
@@ -70,8 +72,9 @@ function renderBoard(html, layout, logic) {
     .replace('<!-- HEADER -->', () => header.trim())
     .replaceAll('<!-- MARK -->', () => mark.trim())
     .replace('<!-- PALETTE -->', () => palette)
+  .replace('<!-- PAPER_STYLE -->', () => paperPicker)
     .replace('/* BOARD_CSS */', () => style + '\n' + layout)
-    .replace('/* BOARD_JS */', () => headerJs + '\n' + logic.replace('/* PAPER_INPUT_JS */', () => paperInput).replace('/* PALETTE_JS */', () => controls)
+    .replace('/* BOARD_JS */', () => paperScript + '\n' + headerJs + '\n' + logic.replace('/* PAPER_INPUT_JS */', () => paperInput).replace('/* PALETTE_JS */', () => controls)
       .replace('/* INK_JS */', () => drawing)));
 }
 const soloHtml = renderBoard(soloTemplate, soloCss, soloJs);
@@ -83,8 +86,9 @@ const sheetJs = (await readFile('src/sheet.js','utf8'))
 const sheetTemplate = (await readFile('src/worksheet.html', 'utf8'))
   .replace('<!-- MARK -->', () => mark.trim())
   .replace('<!-- PALETTE -->', () => palette)
+  .replace('<!-- PAPER_STYLE -->', () => paperPicker)
   .replace('/* BOARD_CSS */', () => style)
-  .replace('/* WORKSHEET_JS */', () => sheetJs);
+  .replace('/* WORKSHEET_JS */', () => paperScript + '\n' + sheetJs);
 function sheetMarkup(labels) {
   return sheetTemplate.replace(/\{\{(title|cancel|submit|loading|area)\}\}/g, (_,key) => labels[key]);
 }

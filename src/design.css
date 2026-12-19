@@ -253,3 +253,39 @@ output { width: 2.5ch; text-align: right; font-variant-numeric: tabular-nums; co
 .palette.folded > :not(.grip) { display: none; }
 .palette.folded .grip { flex: none; margin: 0; width: 44px; min-width: 44px; height: 44px; color: var(--text); }
 .grip { -webkit-touch-callout: none; }
+
+/* Page guides scroll with the paper. The picker previews the same pattern. */
+[data-paper="blank"] .paper { background-image: none; }
+[data-paper="ruled"] .paper {
+  background-image: linear-gradient(var(--grid-line) 1px,transparent 1px);
+}
+[data-paper="dotted"] .paper {
+  background-image: radial-gradient(circle, var(--track) 1px, transparent 1.35px);
+  background-size: calc(var(--grid,32px)*.75) calc(var(--grid,32px)*.75);
+}
+.paper-picker {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 44px; height: 44px; border-radius: 50%; color: var(--action);
+}
+.paper-picker:hover, .paper-picker:focus-within { background: var(--selection); }
+.paper-picker:focus-within { outline: 2px solid var(--action); }
+.paper-picker span {
+  width: 17px; height: 21px; border-radius: 3px; border: 1.6px solid currentColor;
+  background-color: var(--page); background-position: center; background-size: 5px 5px;
+  --rule: linear-gradient(transparent 2px,currentColor 2px 3px,transparent 3px);
+}
+[data-paper="grid"] .paper-picker span {
+  background-image: var(--rule),linear-gradient(90deg,transparent 2px,currentColor 2px 3px,transparent 3px);
+}
+[data-paper="ruled"] .paper-picker span { background-image: var(--rule); }
+[data-paper="dotted"] .paper-picker span { background-image: radial-gradient(currentColor .8px,transparent 1px); }
+.paper-picker::after {
+  content: ""; position: absolute; right: 3px; bottom: 11px;
+  width: 4px; height: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+#paper-style { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.receiving .paper-picker { display: none; }
+@media (max-width: 40rem) {
+  .bar, .bar-actions { flex-wrap: wrap; }
+  .bar-actions { max-width: 100%; }
+}

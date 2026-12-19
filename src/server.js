@@ -438,6 +438,20 @@ const comparisonTools = comparisons.map(({ letter, title, mode }) => {
 tools.push(...comparisonTools);
 /* CHAT_LANGUAGE */
 
+const paperStyles = ['blank','grid','ruled','dotted'];
+const freePapers = new Set(['insert_canvas','insert_canvases','open_writing_pad']);
+const paperTools = new Set([...freePapers, 'create_worksheet','prepare_three_cards','publish_question',
+  'begin_practice','open_solo_board','open_solo_inline_board','open_fullscreen_board','open_inline_board']);
+for (const tool of tools) {
+  if (!paperTools.has(tool.name)) continue;
+  tool.inputSchema.properties.paper_style = {
+    type:'string', enum:paperStyles,
+    description:'Writing background only. blank = 空白纸, grid = 方格纸, ruled = 横线纸, dotted = 点阵纸. Omit unless requested.',
+  };
+  tool.description += ' Use paper_style for requested paper backgrounds. ' +
+    (freePapers.has(tool.name) ? 'Default blank.' : 'Default grid. A worksheet shares its initial style across all questions.');
+}
+
 async function createComparison(db, owner, letter) {
   const id = crypto.randomUUID();
   const question = '测试 ' + letter + ' · 解方程 2x + 3 = 9，并写出步骤。';
@@ -625,7 +639,7 @@ async function readReceiver(db, owner, id, exerciseId) {
 
 async function readBoard(db, owner, ctx, sessionId = null) {
   if (sessionId !== null && !validateId(sessionId)) throw new RpcError(-32602, 'Invalid practice session');
-  const result = await sql(db, `SELECT s.id AS session_id,s.display_mode,e.id,e.question,e.submission_id,e.submitted,e.delivered,
+  const result = await sql(db, `SELECT s.id AS session_id,s.display_mode,COALESCE(e.paper_style,s.paper_style) AS paper_style,e.id,e.question,e.submission_id,e.submitted,e.delivered,
     e.next_attempt,e.delivery_attempts,b.id AS hook_id,b.url,b.secret,b.expires
     FROM sessions s LEFT JOIN exercises e ON e.session_id=s.id AND e.questions_json IS NULL
     LEFT JOIN subscriptions b ON b.session_id=s.id
@@ -640,7 +654,7 @@ async function readBoard(db, owner, ctx, sessionId = null) {
     AND review_channel='event' AND delivered IS NULL AND next_attempt<=? ORDER BY submitted, rowid LIMIT 1`, result.session_id, Date.now()).first();
   if (pendingSheet) ctx.waitUntil(deliver(db, pendingSheet, subscription, true));
   const review = await latestReview(db, result.session_id);
-  return dataContent({ connected, review, session: { id: result.session_id, mode: result.display_mode },
+  return dataContent({ connected, review, ...(result.paper_style ? {paper_style:result.paper_style} : {}), session: { id: result.session_id, mode: result.display_mode },
     exercise: result.id ? {
       id: result.id, question: result.question, submitted: Boolean(result.submission_id), delivered: Boolean(result.delivered),
     } : null });
@@ -706,13 +720,14 @@ async function submitSheet(db, owner, args, ctx) {
 // Widget callbacks may carry a different host session. Bind proof to this page only.
 const cardKey = (batch,id,page) => sha256(JSON.stringify(['card-v1',batch,id,page]));
 
-async function worksheetResult(session, id, questions, mode, page, batch) {
-  if (page) return dataContent({session_id:session, bound_session:session, exercise_id:id,
+async function worksheetResult(session, id, questions, mode, page, batch, paper_style) {
+  paper_style ??= 'grid';
+  if (page) return dataContent({paper_style, session_id:session, bound_session:session, exercise_id:id,
     card_key:await cardKey(batch,id,page), questions:[questions[page - 1]], page, total:questions.length,
     ...(page === 1 ? { remaining_pages:questions.slice(1).map((_, i) => i + 2),
       next_action:'Call open_question_card separately for each remaining page, in order.' } : {})});
 
-  return dataContent({ session_id: session, bound_session: session, exercise_id: id, questions, mode });
+  return dataContent({ paper_style, session_id: session, bound_session: session, exercise_id: id, questions, mode });
 }
 
 async function findWorksheet(db, owner, id, meta, widget) {
@@ -772,7 +787,7 @@ async function cardAction(db, owner, name, args, meta) {
   const questions = JSON.parse(e.questions_json);
   const count = questions.length;
   if (!Number.isInteger(page) || page < 1 || page > count) return cardError('题号无效。');
-  if (name === 'open_question_card') return worksheetResult(e.session_id, e.id, questions, e.display_mode, page, e.card_batch);
+  if (name === 'open_question_card') return worksheetResult(e.session_id, e.id, questions, e.display_mode, page, e.card_batch, e.paper_style);
   const batch = e.card_batch;
   const closed = () => sql(db, 'SELECT 1 FROM answer_sheets WHERE submission_id=?', batch).first();
   const completed = { submitted:true, submission_id:batch };
@@ -851,7 +866,7 @@ async function cardAction(db, owner, name, args, meta) {
   }
 }
 
-async function callTool(db, owner, name, args, ctx, meta, translate) {
+async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle) {
   if (relayTools.some(tool=>tool.name===name)) return relayTool(db,owner,name,args,ctx);
   if (name === 'insert_canvases') {
     if (Object.keys(args).length!==1 || !Number.isInteger(args.count) || args.count<2 || args.count>10)
@@ -978,7 +993,7 @@ async function callTool(db, owner, name, args, ctx, meta, translate) {
   if (name === 'reopen_worksheet') {
     const e = await findWorksheet(db, owner, args.exercise_id, meta);
     if (!e) return { ...toolContent('找不到这条对话中的练习。'), isError: true };
-    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined, e.card_batch);
+    return worksheetResult(e.session_id, e.id, e.questions_json ? JSON.parse(e.questions_json) : [e.question], e.display_mode, e.card_batch ? 1 : undefined, e.card_batch, e.paper_style);
   }
   if (name === 'create_worksheet' || name === 'prepare_three_cards') {
     const q = args.questions;
@@ -992,16 +1007,16 @@ async function callTool(db, owner, name, args, ctx, meta, translate) {
     await db.batch([
       sql(db, "INSERT INTO sessions (id,owner,created,host_conversation,display_mode) VALUES (?,?,?,?,'solo')",
         session, owner, now, await hostConversation(meta)),
-      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json,card_batch,sync_enabled) VALUES (?,?,?,?,?,?,?)',
-        id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch, batch ? 1 : 0),
+      sql(db, 'INSERT INTO exercises (id,session_id,question,created,questions_json,card_batch,sync_enabled,paper_style) VALUES (?,?,?,?,?,?,?,?)',
+        id, session, q.join('\n'), now, batch ? JSON.stringify(q) : null, batch, batch ? 1 : 0, paperStyle ?? null),
       ...(batch ? q.map((_,i) => sql(db,'INSERT INTO card_drafts (exercise_id,page) VALUES (?,?)',id,i+1)) : []),
     ]);
     if (name === 'prepare_three_cards') return dataContent({exercise_id:id, render_tools:slots.map(t => t.name)});
-    return worksheetResult(session, id, q, 'solo', batch ? 1 : undefined, batch);
+    return worksheetResult(session, id, q, 'solo', batch ? 1 : undefined, batch, paperStyle);
   }
   if (name === 'begin_practice') {
     const id = crypto.randomUUID();
-    await sql(db, 'INSERT INTO sessions (id,owner,created,host_conversation) VALUES (?,?,?,?)', id, owner, Date.now(), await hostConversation(meta)).run();
+    await sql(db, 'INSERT INTO sessions (id,owner,created,host_conversation,paper_style) VALUES (?,?,?,?,?)', id, owner, Date.now(), await hostConversation(meta), paperStyle ?? null).run();
     return dataContent({ session_id: id, bound_session: id, event: eventName });
   }
   if (name === 'publish_question') {
@@ -1009,13 +1024,14 @@ async function callTool(db, owner, name, args, ctx, meta, translate) {
     if (!validateId(args.session_id) || !question || question.length > 4000) return { ...toolContent('需要有效的练习会话和完整题干。'), isError: true };
     const id = crypto.randomUUID();
     const thread = await hostConversation(meta);
-    const session = await sql(db, `SELECT display_mode FROM sessions WHERE id=? AND owner=?
+    const session = await sql(db, `SELECT display_mode,paper_style FROM sessions WHERE id=? AND owner=?
       AND (host_conversation IS NULL OR ? IS NULL OR host_conversation=?)`, args.session_id, owner, thread, thread).first();
     if (!session) return { ...toolContent('练习会话无效。'), isError: true };
-    await sql(db, 'INSERT INTO exercises (id,session_id,question,created) VALUES (?,?,?,?)',
-      id, args.session_id, question, Date.now()).run();
+    const paper_style = paperStyle ?? session.paper_style ?? 'grid';
+    await sql(db, 'INSERT INTO exercises (id,session_id,question,created,paper_style) VALUES (?,?,?,?,?)',
+      id, args.session_id, question, Date.now(), paper_style).run();
     const subscription = await sql(db, 'SELECT expires FROM subscriptions WHERE session_id=?', args.session_id).first();
-    return dataContent({ bound_session: args.session_id, exercise_id: id, question, questions: [question], mode: session.display_mode, auto_review: subscription?.expires > Date.now() });
+    return dataContent({ paper_style, bound_session: args.session_id, exercise_id: id, question, questions: [question], mode: session.display_mode, auto_review: subscription?.expires > Date.now() });
   }
   if (name === 'get_submission' || name === 'get_latest_submission') {
     const bySession = name === 'get_latest_submission';
@@ -1149,6 +1165,11 @@ async function dispatch(env, owner, method, params, ctx, translate) {
     case 'events/unsubscribe': return updateSubscription(env.DB, owner, method, params);
     case 'tools/call': {
       const args = {...params.arguments};
+      const paperStyle = args.paper_style;
+      if (paperStyle !== undefined) {
+        if (!paperTools.has(params.name) || !paperStyles.includes(paperStyle)) throw new RpcError(-32602,'Invalid paper style');
+        delete args.paper_style;
+      }
       const change = params.name === 'set_writing_language';
       let state;
       if (change || languageTools.has(params.name)) {
@@ -1163,7 +1184,11 @@ async function dispatch(env, owner, method, params, ctx, translate) {
           structuredContent:{ui_language:state}
         };
       }
-      const result = await callTool(env.DB, owner, params.name, args, ctx, params._meta, translate);
+      const result = await callTool(env.DB, owner, params.name, args, ctx, params._meta, translate, paperStyle);
+      if (!result.isError && paperTools.has(params.name)) {
+        const style = paperStyle ?? (freePapers.has(params.name) ? 'blank' : undefined);
+        if (style) result.structuredContent = {...result.structuredContent,paper_style:style};
+      }
       if (state && !result.isError) result.structuredContent = {...result.structuredContent,ui_language:state};
       if (result.isError || ['insert_canvas','open_writing_pad','open_board','check_board_loading'].includes(params.name)) {
         for (const block of result.content ?? []) {
