@@ -21,7 +21,7 @@ In a supported ChatGPT conversation, type `@`, select **writeinchat** and try th
 
 Draw with a stylus or mouse and tap **Send**. Follow up in the same chat, for example, “Move the title below the mountains.” Ask for another page whenever you need one.
 
-**Beta** · This guide describes [codex/freehand-continuous](https://github.com/JacksonG258/writeinchat/tree/codex/freehand-continuous). The default branch and other installations may have different features. If writeinchat is missing from your menu, [connect an existing app or deploy a private copy](docs/english.md#deploy-your-own-copy).
+[Website and interactive demo](https://writeinchat.app/) · If writeinchat is missing from your menu, [connect an existing app or deploy a private copy](docs/english.md#deploy-your-own-copy).
 
 ## Choose a workflow
 
@@ -57,7 +57,7 @@ Use **Submit** for a worked answer. Ask for a hint, a check of one step or a ful
 Use Node.js 22.21 or newer. Tests use in-memory SQLite and a simulated ChatGPT host.
 
 ```sh
-git clone --branch codex/freehand-continuous https://github.com/JacksonG258/writeinchat.git
+git clone --branch main https://github.com/JacksonG258/writeinchat.git
 cd writeinchat
 npm ci
 npm test

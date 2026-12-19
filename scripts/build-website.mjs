@@ -1,0 +1,13 @@
+import { copyFile, mkdir, readdir } from 'node:fs/promises';
+
+const output = 'dist/website';
+await mkdir(output + '/assets', { recursive: true });
+// Ship only the public product tour. Never expose arbitrary repository files.
+const tourFiles = ['index.html','demo.js','overview.css','paper.css','assets/writeinchat.png','assets/ridge.svg'];
+for (const shot of ['sketch','papers','practice']) for (const lang of ['en','zh']) for (const theme of ['light','dark']) {
+  tourFiles.push('assets/'+shot+'-'+lang+'-'+theme+'.png');
+}
+for (const file of await readdir(output, { recursive: true })) {
+  if (file !== 'assets' && !tourFiles.includes(file)) throw new Error('Unexpected website file: ' + file);
+}
+for (const file of tourFiles) await copyFile('docs/' + file, output + '/' + file);

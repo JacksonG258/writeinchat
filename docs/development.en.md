@@ -6,7 +6,7 @@ The project packages a Worker with MCP tools and embedded HTML widgets. ChatGPT 
 
 ## Local checks
 
-Use Node.js 22.21 or newer. From a checkout of `codex/freehand-continuous` run the following commands.
+Use Node.js 22.21 or newer. From a checkout of `main` run the following commands.
 
 ```sh
 npm ci

@@ -58,7 +58,7 @@ For one question, tap **Submit** on its card. For a guided exercise across devic
 
 If you already have access to a connected instance, select it in the chat. A repository ZIP contains source code. A private Site belongs to its owner. Neither alone connects a new account.
 
-For a separate instance you need a workspace that supports Sites, MCP and D1. Download the [beta source ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/codex/freehand-continuous.zip), attach it to a new conversation with Sites and ask:
+For a separate instance you need a workspace that supports Sites, MCP and D1. Download the [main branch ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip), attach it to a new conversation with Sites and ask:
 
 > Create a new private writeinchat Site from this source. Follow docs/development.en.md. Enable MCP, bind D1 as DB, set the new origin and project ID, run npm test and apply pending migrations. Publish privately and show me the connection entry. Leave other Sites unchanged.
 

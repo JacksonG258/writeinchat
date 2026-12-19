@@ -78,7 +78,7 @@ writeinchat 让学生直接在 ChatGPT 原对话里手写解题，交卷时不�
 
 ### 用 ChatGPT 创建副本
 
-在电脑上的 ChatGPT 新对话中，上传 [GitHub 源码 ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/codex/freehand-continuous.zip)，选择 Sites 并发送下面的请求。这个 ZIP 包含完整项目，不能直接导入「添加插件 ZIP」入口。
+在电脑上的 ChatGPT 新对话中，上传 [GitHub 源码 ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip)，选择 Sites 并发送下面的请求。这个 ZIP 包含完整项目，不能直接导入「添加插件 ZIP」入口。
 
 > 请检查压缩包里的 writeinchat 项目，按 docs/development.md 在我的账号下创建一个新的私有 ChatGPT Site。使用支持 MCP 和 D1 的 Worker 托管，配置新项目的 ID 和源站，保留 DB 绑定和 drizzle 迁移，运行 npm test。测试通过后私有发布，并给我这个实例的插件安装或连接入口。不要覆盖已有项目。
 

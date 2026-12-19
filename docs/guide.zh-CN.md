@@ -58,7 +58,7 @@
 
 已有可用实例时，在 ChatGPT 里选中已连接的 writeinchat 即可。源码 ZIP 需要先部署。个人私有 Site 的地址也不能直接给另一个账号安装。
 
-如果工作区支持 Sites、MCP 和 D1，可下载[测试分支源码 ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/codex/freehand-continuous.zip)，在新对话里选中 Sites、附上源码并发送以下请求。
+如果工作区支持 Sites、MCP 和 D1，可下载[主分支源码 ZIP](https://github.com/JacksonG258/writeinchat/archive/refs/heads/main.zip)，在新对话里选中 Sites、附上源码并发送以下请求。
 
 > 请用附件里的源码创建新的私有 writeinchat Site。按 docs/development.md 配置 MCP、D1 的 DB 绑定、新项目 ID 和源站。运行 npm test，应用待执行的迁移，私有发布后给我连接入口。保留其他 Site 不变。
 

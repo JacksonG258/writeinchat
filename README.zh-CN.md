@@ -21,7 +21,7 @@
 
 用触控笔或鼠标画好后，点**发送**。想调整布局，可以在原对话里接着说「把标题移到山峰下方」。需要继续画时，直接让它再插入一张纸。
 
-**测试版说明**　本页介绍 [codex/freehand-continuous](https://github.com/JacksonG258/writeinchat/tree/codex/freehand-continuous) 分支。默认分支和其他部署的功能可能不同。菜单里找不到 writeinchat 时，可先[连接已有应用或部署自己的私有副本](docs/guide.zh-CN.md#连接与部署)。
+[官网与交互演示](https://writeinchat.app/?lang=zh) · 菜单里找不到 writeinchat 时，可先[连接已有应用或部署自己的私有副本](docs/guide.zh-CN.md#连接与部署)。
 
 ## 怎么选用法
 
@@ -57,7 +57,7 @@
 使用 Node.js 22.21 或更高版本。测试使用内存 SQLite 和模拟的 ChatGPT 宿主。
 
 ```sh
-git clone --branch codex/freehand-continuous https://github.com/JacksonG258/writeinchat.git
+git clone --branch main https://github.com/JacksonG258/writeinchat.git
 cd writeinchat
 npm ci
 npm test
