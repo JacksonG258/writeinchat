@@ -90,6 +90,7 @@ function createPage(question, index, strokes) {
   function sleep() {
     if (active || grab || scroll || readOnly || asleep) return;
     haltPan();
+    footprint.hide();
     asleep = true;
     savedTop = paperScroll.scrollTop;
     // Preserve intrinsic layout while releasing just the raster, not the vectors/history.
@@ -109,6 +110,7 @@ function createPage(question, index, strokes) {
   // A submitted page is read-only. Never substitute a thumbnail for export.
   function preview(image, large = fullscreen) {
     tools.close();
+    footprint.hide();
     readOnly = true;
     haltPan();
     tray.hidden = true;
@@ -143,6 +145,7 @@ function createPage(question, index, strokes) {
   return {
     sleep, wake, preview, dispose, restore, update,
     detach() {
+      footprint.hide();
       tools.close();
       if (readOnly) preview(undefined,false);
       else sleep();

@@ -143,6 +143,7 @@ function eraseCrossing(a,b) {
 }
 
 function finishInk() {
+  footprint.hide();
   const {stroke,group}=active;
   if (group) return;
   if (stroke.marker) redraw();

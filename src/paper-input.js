@@ -1,3 +1,16 @@
+const footprint=inkTools.eraserCursor(paper,paperScroll.parentElement,onWindow);
+function showEraser(event,frame=paper.getBoundingClientRect()){
+  footprint.show(event,(active?.stroke.size ?? sizes.eraser)*frame.width/logicalWidth,frame);
+}
+paper.addEventListener('pointerenter',hoverEraser);
+paper.addEventListener('pointermove',hoverEraser);
+function hoverEraser(event){
+  if(active)return;
+  if(mode==='eraser' && !saving && !tray.hidden && !scroll && !event.buttons &&
+      (event.pointerType==='pen' || (event.pointerType==='mouse' && !event.shiftKey))) showEraser(event);
+  else footprint.hide();
+}
+
 paper.addEventListener('pointerdown', (event) => {
   let started;
   switch (event.pointerType) {
@@ -23,6 +36,8 @@ paper.addEventListener('pointerdown', (event) => {
   }
   event.preventDefault();
   if (!started) return;
+  if(active?.id===event.pointerId && mode==='eraser') showEraser(event);
+  else if(scroll) footprint.hide();
   try { paper.setPointerCapture(event.pointerId); }
   catch { /* Window listeners still track the stroke if capture is unavailable. */ }
 });
@@ -32,6 +47,7 @@ onWindow('pointermove', (event) => {
   if (active?.source !== 'pointer' || active.id !== event.pointerId) return;
   const samples = event.getCoalescedEvents?.() ?? [];
   const frame = paper.getBoundingClientRect();
+  if(mode==='eraser') showEraser(event,frame);
   for (const sample of samples.length ? samples : [event]) extendStroke(sample, frame);
 });
 
@@ -52,7 +68,7 @@ paper.addEventListener('touchstart', (event) => {
   const stylus = touches.find(item => item.touchType === 'stylus');
   if (stylus) {
     noteInput('touch-event', '触控笔书写');
-    startStroke('touch', stylus.identifier, stylus);
+    if(startStroke('touch', stylus.identifier, stylus) && mode==='eraser') showEraser(stylus);
   } else if (touches.length && !active) {
     noteInput('touch-event', '手指滚动');
     startScroll('touch', touches[0].identifier, touches[0]);
@@ -65,7 +81,10 @@ paper.addEventListener('touchmove', (event) => {
   if (gesture?.source !== 'touch') return;
   const touch = Array.from(event.changedTouches).find(item => item.identifier === gesture.id);
   if (!touch) return;
-  if (active) extendStroke(touch);
+  if (active) {
+    if(mode==='eraser') showEraser(touch);
+    extendStroke(touch);
+  }
   else moveScroll(touch);
 }, { passive: false });
 

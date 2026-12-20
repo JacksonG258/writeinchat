@@ -52,9 +52,43 @@ for(const engine of ['chromium','webkit']) test(engine+' pen colors, highlighter
   });
   assert.deepEqual(pixels[0],[35,96,206,255]);
   assert.ok(pixels[1][0]>240 && pixels[1][2]<50 && pixels[1][3]>90 && pixels[1][3]<130);
-  await click('ink-options');await option('whole');
+  const ring=f.locator('.eraser-preview > div');
+  const checkRing=async(x,y,size)=>{
+    const b=await ring.boundingBox(), c=await canvas.boundingBox();
+    assert.ok(b && Math.abs(b.width-c.width*size/1200)<.2 && Math.abs(b.height-b.width)<.02);
+    assert.ok(Math.abs(b.x+b.width/2-x)<1 && Math.abs(b.y+b.height/2-y)<1);
+  };
+  await click('eraser');
+  const box=await canvas.boundingBox();
+  const x=Math.round(box.x+110), y=Math.round(box.y+120);
+  await p.mouse.move(x,y);
+  await checkRing(x,y,32);
+  assert.ok(await image()===both);
+  await p.keyboard.down('Shift');
+  await p.mouse.down();
+  assert.ok(await ring.isHidden());
+  await p.mouse.up();
+  await p.keyboard.up('Shift');
+  await p.mouse.move(x+10,y);
+  await checkRing(x+10,y,32);
+  await p.mouse.move(2,2);
+  assert.ok(await ring.isHidden());
+  await click('ink-options');
+  await f.locator('#eraser-size').evaluate(el=>{el.value=64; el.dispatchEvent(new Event('input'));});
+  await option('whole');
   await p.keyboard.press('Escape');
-  await draw(140,30,140,105);
+  await canvas.evaluate(c=>{
+    const rect=c.getBoundingClientRect();
+    c.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'pen',pointerId:5,
+      clientX:rect.left+140,clientY:rect.top+30}));
+  });
+  await checkRing(box.x+140,box.y+30,64);
+  await canvas.evaluate(c=>{
+    const rect=c.getBoundingClientRect();
+    c.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerType:'pen',pointerId:5,
+      clientX:rect.left+140,clientY:rect.top+105}));
+  });
+  assert.ok(await ring.isHidden());
   assert.deepEqual(await sizes(),[['#ffcd18',44,true]]);
   assert.ok(await f.locator('#submit').isEnabled());
   await click('undo');assert.ok(await image()===both);

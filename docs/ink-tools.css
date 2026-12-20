@@ -28,3 +28,12 @@
 .ink-menu #clear {color:var(--danger,var(--accent));background:transparent;border-top:1px solid var(--line);border-radius:0;padding-top:6px}
 .ink-menu #clear:disabled {opacity:.4;cursor:default}
 .ink-menu button:hover:enabled {background:var(--selection,var(--page))}
+
+.eraser-preview {
+  position:absolute;inset:0;overflow:clip;border-radius:inherit;pointer-events:none;
+}
+.eraser-preview > div {
+  position:absolute;top:0;left:0;box-sizing:border-box;border-radius:50%;
+  border:1px solid #302924db;box-shadow:0 0 0 1px #fffe; background:#ffffff24;
+}
+canvas#ink.erasing,canvas#pad.erasing {cursor:none}

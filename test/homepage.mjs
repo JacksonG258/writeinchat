@@ -48,7 +48,12 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   const line=await bitmap();
   assert.ok(line!==blank);
   await click('eraser');
+  await p.mouse.move(box.x+80,box.y+70);
+  const ring=p.locator('.eraser-preview > div');
+  assert.equal((await ring.boundingBox()).width,26);
+  assert.ok(await bitmap()===line);
   await draw();
+  assert.ok(await ring.isHidden());
   assert.ok(await bitmap()!==line);
   await click('undo');
   assert.ok(await bitmap()===line);

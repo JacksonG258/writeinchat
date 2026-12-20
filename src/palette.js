@@ -69,6 +69,7 @@ const tools=inkTools.mount({
     ui.attr(pen,'title',marker?'荧光笔':'笔');
     ui.attr(eraser,'title',rubber==='whole'?'整笔擦除':'橡皮');
     eraser.classList.toggle('whole',rubber==='whole');
+    footprint.hide();
     setTool(name);
     updateControls();
   }

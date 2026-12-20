@@ -78,7 +78,7 @@ footer{border-top:1px solid var(--line);flex-wrap:wrap}
 #papers i{width:100%;height:31px;--grid:10px;border-radius:5px}
 #papers [aria-pressed=true] i{outline:2px solid var(--accent)}
 :where(#demo) .paper{background-position:center top}
-#demo .paper{border-radius:15px;border:1px solid var(--line);background-color:var(--page);--grid:28px;overflow:hidden}
+#demo .paper{position:relative;border-radius:15px;border:1px solid var(--line);background-color:var(--page);--grid:28px;overflow:hidden}
 #pad{display:block;width:100%;height:clamp(235px,37vh,390px);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
 .tools{padding-top:10px;gap:3px}
 .tools input{width:clamp(50px,16vw,140px);accent-color:var(--accent);cursor:pointer;margin-inline:9px}

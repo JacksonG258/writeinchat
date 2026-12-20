@@ -1,26 +1,29 @@
-const linkUri='ui://widget/freehand-link-v3.html';
-const linkLegacy='ui://widget/freehand-link-v3-legacy.html';
-const canvasUri = 'ui://widget/freehand-v5.html';
-const canvasLegacy = 'ui://widget/freehand-v5-legacy.html';
+const linkUri='ui://widget/freehand-link-v4.html';
+const linkLegacy='ui://widget/freehand-link-v4-legacy.html';
+const canvasUri = 'ui://widget/freehand-v6.html';
+const canvasLegacy = 'ui://widget/freehand-v6-legacy.html';
 const oldCanvases = [
+  'ui://widget/freehand-v5.html','ui://widget/freehand-v5-legacy.html',
   'ui://widget/freehand-v4.html','ui://widget/freehand-v4-legacy.html',
   'ui://widget/freehand-v3.html','ui://widget/freehand-v3-legacy.html',
   'ui://widget/freehand-v2.html','ui://widget/freehand-v2-legacy.html','ui://widget/freehand-v1.html','ui://widget/freehand-v1-legacy.html'];
-const cardUri = 'ui://widget/question-card-v10.html';
-const cardLegacy = 'ui://widget/question-card-v10-legacy.html';
+const cardUri = 'ui://widget/question-card-v11.html';
+const cardLegacy = 'ui://widget/question-card-v11-legacy.html';
 const cardWidget = { ui: { resourceUri: cardUri }, 'openai/outputTemplate': cardLegacy };
-const worksheetUri = 'ui://widget/worksheet-v6.html';
-const worksheetLegacy = 'ui://widget/worksheet-v6-legacy.html';
+const worksheetUri = 'ui://widget/worksheet-v7.html';
+const worksheetLegacy = 'ui://widget/worksheet-v7-legacy.html';
 const worksheets = new Set([worksheetUri, worksheetLegacy,
+  'ui://widget/worksheet-v6.html','ui://widget/worksheet-v6-legacy.html',
   'ui://widget/worksheet-v5.html','ui://widget/worksheet-v5-legacy.html',
   'ui://widget/worksheet-v4.html','ui://widget/worksheet-v4-legacy.html',
   'ui://widget/worksheet-v3.html','ui://widget/worksheet-v3-legacy.html',
   'ui://widget/worksheet-v2.html','ui://widget/worksheet-v2-legacy.html',
   'ui://widget/worksheet-v1.html','ui://widget/worksheet-v1-legacy.html']);
 const worksheetWidget = { ui: { resourceUri: worksheetUri }, 'openai/outputTemplate': worksheetLegacy };
-const questionUri = 'ui://widget/ink-question-v22-sync6.html';
-const questionLegacy = 'ui://widget/ink-question-v22-sync6-legacy.html';
+const questionUri = 'ui://widget/ink-question-v22-sync7.html';
+const questionLegacy = 'ui://widget/ink-question-v22-sync7-legacy.html';
 const cardResources = new Set([cardUri, cardLegacy,
+  'ui://widget/question-card-v10.html','ui://widget/question-card-v10-legacy.html',
   'ui://widget/question-card-v9.html','ui://widget/question-card-v9-legacy.html',
   'ui://widget/question-card-v8.html','ui://widget/question-card-v8-legacy.html',
   'ui://widget/question-card-v7.html','ui://widget/question-card-v7-legacy.html',
@@ -31,12 +34,12 @@ const cardResources = new Set([cardUri, cardLegacy,
   'ui://widget/question-card-v2.html', 'ui://widget/question-card-v2-legacy.html']);
 // Three static resources let hosts distinguish render tools even with template caching.
 const slots = [1,2,3].map(page => {
-  for (let version=1; version<=7; version++) {
+  for (let version=1; version<=8; version++) {
     const old = 'ui://widget/independent-v' + version + '-' + page;
     cardResources.add(old + '.html');
     cardResources.add(old + '-legacy.html');
   }
-  const base = 'ui://widget/independent-v8-' + page;
+  const base = 'ui://widget/independent-v9-' + page;
   const resourceUri = base + '.html', legacy = base + '-legacy.html';
   cardResources.add(resourceUri);
   cardResources.add(legacy);
@@ -44,13 +47,15 @@ const slots = [1,2,3].map(page => {
     widget:{ui:{resourceUri}, 'openai/outputTemplate':legacy}};
 });
 const questionCards = new Set([...cardResources, ...worksheets, questionUri, questionLegacy,
+  'ui://widget/ink-question-v22-sync6.html','ui://widget/ink-question-v22-sync6-legacy.html',
   'ui://widget/ink-question-v22-sync5.html','ui://widget/ink-question-v22-sync5-legacy.html',
   'ui://widget/ink-question-v22-sync4.html','ui://widget/ink-question-v22-sync4-legacy.html',
   'ui://widget/ink-question-v22-sync3.html', 'ui://widget/ink-question-v22-sync3-legacy.html',
   'ui://widget/ink-question-v22-sync2.html', 'ui://widget/ink-question-v22-sync2-legacy.html']);
-const soloFullUri = 'ui://widget/ink-practice-solo-b-v12.html';
-const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v12-legacy.html';
+const soloFullUri = 'ui://widget/ink-practice-solo-b-v13.html';
+const soloFullLegacy = 'ui://widget/ink-practice-solo-b-v13-legacy.html';
 const soloFullResources = new Set([soloFullUri, soloFullLegacy,
+  'ui://widget/ink-practice-solo-b-v12.html','ui://widget/ink-practice-solo-b-v12-legacy.html',
   'ui://widget/ink-practice-solo-b-v11.html','ui://widget/ink-practice-solo-b-v11-legacy.html',
   'ui://widget/ink-practice-solo-b-v10.html','ui://widget/ink-practice-solo-b-v10-legacy.html',
   'ui://widget/ink-practice-solo-b-v9.html', 'ui://widget/ink-practice-solo-b-v9-legacy.html',
@@ -62,9 +67,10 @@ const soloFullResources = new Set([soloFullUri, soloFullLegacy,
   'ui://widget/ink-practice-solo-b-v3.html', 'ui://widget/ink-practice-solo-b-v3-legacy.html',
   'ui://widget/ink-practice-solo-b-v2.html', 'ui://widget/ink-practice-solo-b-v2-legacy.html',
   'ui://widget/ink-practice-solo-b-v1.html', 'ui://widget/ink-practice-solo-b-v1-legacy.html']);
-const soloInlineUri = 'ui://widget/ink-practice-solo-a-v10.html';
-const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v10-legacy.html';
+const soloInlineUri = 'ui://widget/ink-practice-solo-a-v11.html';
+const soloInlineLegacy = 'ui://widget/ink-practice-solo-a-v11-legacy.html';
 const soloInlineResources = new Set([soloInlineUri, soloInlineLegacy,
+  'ui://widget/ink-practice-solo-a-v10.html','ui://widget/ink-practice-solo-a-v10-legacy.html',
   'ui://widget/ink-practice-solo-a-v9.html','ui://widget/ink-practice-solo-a-v9-legacy.html',
   'ui://widget/ink-practice-solo-a-v8.html','ui://widget/ink-practice-solo-a-v8-legacy.html',
   'ui://widget/ink-practice-solo-a-v7.html', 'ui://widget/ink-practice-solo-a-v7-legacy.html',
@@ -128,6 +134,7 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const oldLinks=[
+  'ui://widget/freehand-link-v3.html','ui://widget/freehand-link-v3-legacy.html',
   'ui://widget/freehand-link-v2.html','ui://widget/freehand-link-v2-legacy.html','ui://widget/freehand-link-v1.html','ui://widget/freehand-link-v1-legacy.html'];
 const resources = [
   ...oldLinks.map((uri,i)=>({...boardResource,uri,name:'双屏自由书写',...(i%2?{mimeType:'text/html+skybridge'}:{})})),
