@@ -69,7 +69,7 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
         }
         if(method==='ui/message'){
           if(window.reject)return send({id,result:{isError:true}});
-          if(params.role!=='user'||params.content[1]?.text!=='纸张：五线谱'||params.content[0].type!=='image')throw Error('Wrong message');
+          if(params.role!=='user'||params.content.length!==1||params.content[0].type!=='image')throw Error('Wrong message');
           const img=new Image();
           img.src='data:'+params.content[0].mimeType+';base64,'+params.content[0].data;
           await img.decode();
@@ -171,6 +171,31 @@ test('paired sending, competing receivers, confirmation loss and idle fallback',
     await idle.f.getByRole('button',{name:'暂停接收'}).click();
     await advance(120000);
     assert.deepEqual(await actions(),[...asleep,'ready','status']);
+  }
+  if (!remote) {
+    const paired=await open();
+    const receiver=await mount(false,paired),writer=await mount(true,paired);
+    const update=async(template,caption)=>rpc('tools/call',{name:'update_writing_pad',
+      arguments:{canvas_id:paired.structuredContent.canvas_id,guide:{template,caption}}});
+    await update('web','圈出导航的位置');
+    await writer.f.getByText('圈出导航的位置').waitFor();
+    assert.ok(await writer.f.locator('#submit').isDisabled(),'underlay alone is not a drawing');
+    await draw(writer,185);
+    await update('motion','画出移动方向');
+    await writer.f.getByText(/有新底稿/).waitFor();
+    assert.equal(await writer.f.locator('#guide-caption').textContent(),'圈出导航的位置');
+    await writer.p.evaluate(()=>{const el=document.querySelector('iframe');el.srcdoc=el.srcdoc});
+    await writer.f.getByText(/已恢复本机草稿/).waitFor();
+    await writer.f.getByText(/有新底稿/).waitFor();
+    assert.equal(await writer.f.locator('#guide-caption').textContent(),'圈出导航的位置');
+    await writer.f.locator('#submit').click();
+    await writer.f.getByText('画出移动方向').waitFor();
+    assert.equal(await receiver.n(),1);
+    assert.equal(await writer.n(),0);
+    assert.equal(await receiver.f.locator('canvas').count(),0);
+    await writer.f.locator('#last-drawing').click();
+    await writer.f.getByText('圈出导航的位置').waitFor();
+    assert.ok(await writer.f.locator('#submit').isEnabled());
   }
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({remote:!!remote,delays,counts}));

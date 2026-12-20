@@ -13,6 +13,7 @@
     { "idx": 8, "version": "6", "when": 1797314700003, "tag": "0008_handwriting_relay", "breakpoints": true },
     { "idx": 9, "version": "6", "when": 1797314700004, "tag": "0009_chat_language", "breakpoints": true },
     { "idx": 10, "version": "6", "when": 1797314700005, "tag": "0010_paper_style", "breakpoints": true },
-    { "idx": 11, "version": "6", "when": 1797314700006, "tag": "0011_paper_template", "breakpoints": true }
+    { "idx": 11, "version": "6", "when": 1797314700006, "tag": "0011_paper_template", "breakpoints": true },
+    { "idx": 12, "version": "6", "when": 1797314700007, "tag": "0012_canvas_guide", "breakpoints": true }
   ]
 }

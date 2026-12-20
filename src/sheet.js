@@ -6,7 +6,7 @@ let connectTimer, disposed = false, suspended = false, connecting = false, hostC
 /* CONTROLLER_JS */
 
 // Each instance owns its own canvas, coordinate system, pressure samples and history.
-function createPage(question, index, strokes) {
+function createPage(question, index, strokes, guide=null) {
   // Each removable sheet owns its window-level pointer handlers.
   const listeners = new AbortController();
   const onWindow = (type,handler) => window.addEventListener(type,handler,{signal:listeners.signal});
@@ -32,12 +32,17 @@ function createPage(question, index, strokes) {
   /* PALETTE_JS */
   /* INK_JS */
   ui.attr(paper,'aria-label',label);
+  function setGuide(value) {
+    guide=value;
+    if (!asleep) guideBackground(paper,guide);
+  }
   let asleep = false, readOnly = false, savedTop = 0;
   function fitPaper() {
     if (asleep || readOnly) return;
     resizeInk();
     paperScroll.style.setProperty('--covered', (tray.offsetHeight + 28) + 'px');
   }
+  if (guide) setGuide(guide);
   fitPaper();
   redraw();
   const observer = new ResizeObserver(fitPaper);
@@ -92,6 +97,7 @@ function createPage(question, index, strokes) {
     haltPan();
     footprint.hide();
     asleep = true;
+    if (guide) paper.style.background='';
     savedTop = paperScroll.scrollTop;
     // Preserve intrinsic layout while releasing just the raster, not the vectors/history.
     paper.style.aspectRatio = paper.width + ' / ' + paper.height;
@@ -101,6 +107,7 @@ function createPage(question, index, strokes) {
   function wake() {
     if (!asleep) return;
     asleep = false;
+    if (guide) setGuide(guide);
     const width = previousWidth;
     fitPaper();
     paper.style.aspectRatio = '';
@@ -143,7 +150,7 @@ function createPage(question, index, strokes) {
     observer.disconnect();
   }
   return {
-    sleep, wake, preview, dispose, restore, update,
+    sleep, wake, preview, dispose, restore, update, setGuide,
     detach() {
       footprint.hide();
       tools.close();

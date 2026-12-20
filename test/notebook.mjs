@@ -106,7 +106,7 @@ for (const engine of ['chromium','webkit']) test(engine+' independent sheets, ed
   await click('submit');
   await click('keep-copy');
   await f.getByText('已在此设备保留副本').waitFor();
-  assert.match(await p.evaluate(()=>calls[0].params.content[1].text),/点阵纸/);
+  assert.equal(await p.evaluate(()=>calls[0].params.content.length),1);
   assert.deepEqual(await p.evaluate(()=>calls.map(c=>c.method)),['ui/message','ui/message']);
   assert.ok(await p.evaluate(()=>calls[0].params.content[0].data!==calls[1].params.content[0].data));
   await p.evaluate(()=>reopen());

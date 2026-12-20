@@ -33,8 +33,8 @@ test('first message locks the chat UI, only explicit requests change it',async t
   const cn=await request('tools/list',{_meta:chat},'en',env);
   assert.deepEqual(en.tools.map(t=>t.name),cn.tools.map(t=>t.name));
   for (const tool of en.tools) assert.doesNotMatch(tool.title,/\p{Script=Han}/u);
-  assert.equal(cn.tools.find(t=>t.name==='insert_canvas').title,'插入空白画布');
-  assert.equal(en.tools.find(t=>t.name==='insert_canvas').title,'Insert blank canvas');
+  assert.equal(cn.tools.find(t=>t.name==='insert_canvas').title,'打开手写画布');
+  assert.equal(en.tools.find(t=>t.name==='insert_canvas').title,'Open sketch pad');
   assert.equal((await call('insert_canvases',{count:3})).content[0].text,'已打开 3 张白纸。');
   const change=await call('set_writing_language',{language:'en'});
   assert.equal(change.structuredContent.ui_language.revision,2);

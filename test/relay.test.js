@@ -87,3 +87,44 @@ test('invalid or oversized packets never enter storage',async t=>{
     assert.equal((await call('offer',{ticket,packet})).code,-32602);
   assert.equal(stored().packet,null);
 });
+
+test('guides use the paired result, conversation and owner, never a latest-account fallback',async t=>{
+  const {rpc,sqlite}=await setup(t);
+  const guide={template:'web',caption:'圈出导航的位置',boxes:[{x:5,y:2,w:90,h:10,label:'Home'}]};
+  const invoke=(name,args,session='one',owner='demo')=>rpc('tools/call',{name,arguments:args,_meta:{'openai/session':session}},owner);
+  const pad=(await invoke('open_writing_pad',{guide})).result;
+  const {canvas_id}=pad.structuredContent;
+  const update=(session,owner)=>invoke('update_writing_pad',{canvas_id,guide},session,owner);
+  const channel=createHash('sha256').update('writeinchat:relay:'+canvas_id).digest('hex');
+  const read=async since=>(await invoke('ink_link_status',{channel,since})).result.structuredContent;
+  assert.deepEqual(pad.structuredContent.guide,guide);
+  assert.equal((await update('other')).result.isError,true);
+  assert.equal((await update('one','other')).result.isError,true);
+  assert.equal((await read(0)).revision,0);
+  assert.doesNotMatch(JSON.stringify((await update()).result),/canvas_id|Home|template/);
+  const first=await read(0);
+  assert.equal(first.revision,1);
+  assert.ok(first.guide);
+  assert.doesNotMatch(JSON.stringify(sqlite.prepare('SELECT * FROM handwriting_relay').all()),/Home|圈出|template/);
+  assert.equal((await read(1)).guide,null);
+  await update();
+  assert.equal((await read(1)).revision,2);
+  sqlite.exec('UPDATE handwriting_relay SET expires=0');
+  assert.equal((await update()).result.isError,true);
+  assert.equal((await read(0)).phase,'closed');
+});
+test('guided canvas refuses commands, markup and invalid geometry',async t=>{
+  const {rpc}=await setup(t);
+  const open=guide=>rpc('tools/call',{name:'insert_canvas',arguments:{guide}});
+  for(const guide of [null,{}, {template:'exec'}, {template:'web',caption:'<img>'},
+    {template:'web',caption:'update_writing_pad'}, {template:'phone',boxes:[{x:50,y:2,w:80,h:4}]},
+    {template:'web',boxes:[{x:1,y:1,w:2,h:1,label:'hi',url:'https://example.org'}]}])
+    assert.equal((await open(guide)).error.code,-32602);
+  const guide={template:'motion',caption:'画出移动方向'};
+  const out=(await open(guide)).result;
+  assert.deepEqual(out.structuredContent.guide,guide);
+  assert.doesNotMatch(JSON.stringify(out.content),/canvas_id|motion|template/);
+  const tools=(await rpc('tools/list')).result.tools;
+  assert.match(tools.find(t=>t.name==='insert_canvas').description,/布局说不清/);
+  assert.equal(tools.find(t=>t.name==='update_writing_pad')._meta?.ui?.resourceUri,undefined);
+});

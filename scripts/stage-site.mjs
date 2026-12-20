@@ -14,7 +14,7 @@ const files = ['src','drizzle','test','scripts','package.json','package-lock.jso
 const tree = (dir,rev) => git(dir,'ls-tree',rev,'--',...files);
 const read = name => readFileSync(join(site,'.openai',name),'utf8').trim();
 assert.notEqual(root,site);
-assert.equal(git(site,'rev-parse','--show-toplevel'),site);
+assert.equal(realpathSync(git(site,'rev-parse','--show-toplevel')),site);
 assert.match(git(root,'branch','--show-current'),/^(dev|codex\/.+)$/);
 const manifest = JSON.parse(read('hosting.json'));
 assert.equal(manifest.project_id,project);
@@ -30,7 +30,12 @@ if (current === tree(root,head)) {
   process.exit(0);
 }
 // The two Git repositories have separate histories. Match their tree IDs.
-const base = git(root,'rev-list',head).split('\n').find(rev=>tree(root,rev)===current);
+// The first Freehand release excluded docs and README files. Accept only
+// that exact, audited six-entry snapshot, never arbitrary missing files.
+const legacy = '38f6ff7faab62203b02934495be31c09c979c7cb';
+const earlyFiles=['src','drizzle','test','package.json','package-lock.json','build.mjs'];
+const base = git(root,'rev-list',head).split('\n').find(rev=>tree(root,rev)===current) ??
+  (git(root,'ls-tree',legacy,'--',...earlyFiles)===current ? legacy : null);
 assert(base,'Site source diverged. Review remote changes before publishing.');
 const list = (dir,rev) => git(dir,'ls-tree','-r','-z','--name-only',rev,'--',...files).split('\0').filter(Boolean);
 const next = new Set(list(root,head));

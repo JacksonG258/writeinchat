@@ -1,4 +1,8 @@
 {
+  "手写图": "Sketch",
+  "有新底稿，发送本页后切换": "New guide ready after you send",
+  "底稿同步中断，正在重试": "Reconnecting to the guide",
+  "底稿同步已结束": "Guide sync ended",
   "书写选项": "Writing options",
   "荧光笔": "Highlighter",
   "局部擦除": "Pixel eraser",
