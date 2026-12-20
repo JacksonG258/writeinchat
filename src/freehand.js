@@ -6,6 +6,24 @@ function labelPage() { return '自由书写画布'; }
 
 /* INK_LINK */
 let paired=false,link,lastDrawing;
+// Freeze a draft together with the exact guide it was written on. A new
+// guide waits while a stroke, a local draft or a send is in progress.
+let currentGuide={revision:0}, pendingGuide;
+function showGuide() {
+  byId('guide-caption').textContent=order[index]===1 ? currentGuide.guide?.caption??'' : '';
+  ui.text(byId('guide-state'),pendingGuide?'有新底稿，发送本页后切换':'');
+}
+function receiveGuide(next) {
+  if (disposed || !next || next.revision<=currentGuide.revision) return;
+  if (!pendingGuide || next.revision>pendingGuide.revision) pendingGuide=next;
+  if (!loading && !saving && !penDown && pages[0] && !pages[0].answered()) {
+    currentGuide=pendingGuide;
+    pendingGuide=null;
+    pages[0].setGuide(currentGuide.guide);
+    byId('pages').querySelector('.paper').scrollTop=0;
+  }
+  showGuide();
+}
 const sheets = [];
 let index=0, loading=false;
 let order=[], savedOrder=null, orderWarning='';
@@ -50,6 +68,7 @@ async function bindFromToolResult(result) {
       !/^[a-f0-9-]{36}$/i.test(data.canvas_id)) return;
   clearTimeout(connectTimer);
   paperStyle.bind(data);
+  currentGuide={revision:0,guide:data.guide};
   draftKey = 'writeinchat:freehand:' + data.canvas_id;
   paired=data.paired===true && typeof createInkLink==='function';
   if (paired) {
@@ -72,6 +91,7 @@ async function bindFromToolResult(result) {
     observer.observe(document.querySelector('main'));
   }
   await selectSheet(0);
+  if (paired && link && !disposed) link.watchGuides(currentGuide.revision);
   if (paired && !disposed && !pages[0]?.answered()) ui.text(message, '双屏书写 · 发送后自动换纸');
 }
 
@@ -102,6 +122,7 @@ function refresh() {
 async function selectSheet(next,edit=false) {
   if (loading || disposed || saving || penDown || next<0 || next>=order.length) return;
   loading=true;
+  refresh();
   clearTimeout(sleepTimer);
   sleepTimer=undefined;
   pages[0]?.detach();
@@ -114,6 +135,7 @@ async function selectSheet(next,edit=false) {
     const [store,copy]=await Promise.all([openFreehandStore(sheetKey(index)),openFreehandStore(copyKey())]);
     copy.close();
     if (disposed) {store.close();return;}
+    if (paired && store.strokes.length && store.guide) currentGuide=store.guide;
     entry=sheets[index]={store,version:0,sent:false,cached:true,kept:copy.strokes.length>0};
     if (!store.strokes.length && entry.kept) {
       for (const stroke of copy.strokes) store.strokes.push(stroke);
@@ -130,10 +152,11 @@ async function selectSheet(next,edit=false) {
   cached=entry.cached;
   if (entry.page) entry.page.attach();
   else {
-    entry.page=createPage(null,index,entry.store.strokes);
+    entry.page=createPage(null,index,entry.store.strokes,order[index]===1 ? currentGuide.guide : null);
     if (sent) entry.page.preview();
   }
   pages=[entry.page];
+  showGuide();
   loading=false;
   ui.text(notice, [entry.warning,orderWarning]);
   ui.text(message, sent ? '已发送到当前对话' : entry.store.strokes.length ? '已恢复本机草稿' : '');
@@ -144,7 +167,11 @@ async function selectSheet(next,edit=false) {
 
 action('last-drawing',()=>{
   if (!lastDrawing || pages[0]?.strokes.length || penDown || saving || disposed) return;
-  pages[0].strokes.push(...lastDrawing);
+  if (lastDrawing.guide.revision<currentGuide.revision && !pendingGuide) pendingGuide=currentGuide;
+  currentGuide=lastDrawing.guide;
+  pages[0].setGuide(currentGuide.guide);
+  showGuide();
+  pages[0].strokes.push(...lastDrawing.strokes);
   pages[0].restore(pages[0].strokes);
   lastDrawing=null;
   changed();
@@ -216,7 +243,8 @@ function changed() {
   message.textContent = notice.textContent = entry.warning = '';
   cached = entry.cached = false;
   const edit = ++entry.version;
-  entry.store.save(entry.page.strokes).then(saved=>{
+  if (pendingGuide) receiveGuide(pendingGuide);
+  entry.store.save(entry.page.strokes,paired ? currentGuide : undefined).then(saved=>{
     if (disposed || entry.sent || edit !== entry.version) return;
     entry.cached = saved;
     if (!saved) entry.warning = '本机无法保存草稿，发送前请勿关闭此页。';
@@ -231,10 +259,7 @@ function changed() {
 
 // Older ChatGPT clients may only accept text follow-ups. Attach the actual
 // file to widget state first. Never send a text-only request without the image.
-function paperNote(style) {
-  return style ? ui.t({id:'纸张：{style}',args:{style:paperStyle.label(style)}}) : '';
-}
-async function sendFile({image,mime_type,paper},attempt) {
+async function sendFile({image,mime_type},attempt) {
   const api = window.openai;
   if (!api?.uploadFile || !api.setWidgetState || !api.sendFollowUpMessage) {
     throw Error('当前客户端暂不支持发送手写图片。请更新 ChatGPT 后重试。');
@@ -244,7 +269,7 @@ async function sendFile({image,mime_type,paper},attempt) {
   const {fileId} = await api.uploadFile(file,{library:false});
   if (!fileId || disposed || attempt.expired) throw Error('图片未上传，请重试。');
   api.setWidgetState({...api.widgetState,imageIds:[fileId]});
-  const result = await api.sendFollowUpMessage({prompt:[ui.t('请结合上文看这张手写图。'),paperNote(paper)].filter(Boolean).join(' '),scrollToBottom:!mobile});
+  const result = await api.sendFollowUpMessage({prompt:ui.t('手写图'),scrollToBottom:!mobile});
   if (result?.isError) throw Error('消息未获批准。');
 }
 
@@ -256,8 +281,7 @@ async function sendImage(sheet,attempt) {
   try {
     const result = await rpc('ui/message', {
       role:'user',
-      content:[{type:'image',data:sheet.image,mimeType:sheet.mime_type},
-        ...(sheet.paper ? [{type:'text',text:paperNote(sheet.paper)}] : [])],
+      content:[{type:'image',data:sheet.image,mimeType:sheet.mime_type}],
       _meta:{'openai/message':{target:'active',send:true}},
     });
     if (!result || result.isError) throw Error('发送未获确认。');
@@ -307,8 +331,9 @@ submit.onclick = async () => {
   saving=false;
   ui.text(notice, entry.warning='');
   if (paired) {
-    lastDrawing=page.strokes.splice(0);
+    lastDrawing={strokes:page.strokes.splice(0),guide:currentGuide};
     page.restore(page.strokes);
+    if (pendingGuide) receiveGuide(pendingGuide);
     sent=entry.sent=false;
     ui.text(message, route==='desktop'?'已从电脑发出 · 可以继续写':'已从此设备发出 · 可以继续写');
     byId('pages').querySelector('.paper').scrollTop=0;
@@ -320,6 +345,7 @@ submit.onclick = async () => {
 };
 
 function pageVisibility() {
+  if (paired && mobile) link?.visibility();
   if (disposed || sent || !pages.length) return;
   if (fullscreen || (visible && !document.hidden && !suspended)) {
     clearTimeout(sleepTimer);

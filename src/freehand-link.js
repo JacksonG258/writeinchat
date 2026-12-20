@@ -33,9 +33,9 @@ async function createInkLink(id) {
     if(!plain[0] || plain[0]>papers.length*2)throw Error('Invalid image');
     return {image:base64(plain.subarray(1)),paper:papers[Math.floor((plain[0]-1)/2)],mime_type:plain[0]%2?'image/png':'image/jpeg'};
   }
-  async function call(action,ticket,packet) {
+  async function call(action,ticket,packet,since) {
     const name=action?'ink_link_action':'ink_link_status';
-    const args={channel,...(action?{action}:{}),...(ticket?{ticket}:{}),...(packet?{packet}:{})};
+    const args={channel,...(since===undefined?{}:{since}),...(action?{action}:{}),...(ticket?{ticket}:{}),...(packet?{packet}:{})};
     const result=legacyBridge?await window.openai.callTool(name,args):
       await rpc('tools/call',{name,arguments:args},6000);
     if(result?.isError)throw Error('Link error');
@@ -76,6 +76,45 @@ async function createInkLink(id) {
       catch { /* Query this ticket again. Never re-offer it. */ }
     }
     throw Error('发送超时');
+  }
+
+  let pollGuides, watching=false;
+  function visibility() {
+    if (!pollGuides) return;
+    const active=!disposed && !suspended && !document.hidden && (visible || fullscreen);
+    if (active && !watching) void pollGuides();
+    watching=active;
+  }
+  function watchGuides(since) {
+    const guideKey=digest('writeinchat:guide:').then(hash=>crypto.subtle.importKey('raw',hash,'AES-GCM',false,['decrypt']));
+    let idle=0,failed=false;
+    pollGuides=createStatusPoll(async()=>{
+      if (disposed || suspended || (!visible && !fullscreen)) return;
+      try {
+        const state=await call(null,null,null,since);
+        if (disposed) return;
+        if (state.phase==='closed') {
+          ui.text(byId('guide-state'),'底稿同步已结束');
+          return;
+        }
+        if (failed) {failed=false;showGuide();}
+        if (state.guide && state.revision>since) {
+          const data=bytes(state.guide);
+          const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},await guideKey,data.slice(12));
+          receiveGuide({revision:state.revision,guide:JSON.parse(new TextDecoder().decode(raw))});
+          since=state.revision;
+          idle=0;
+        }
+        return ++idle<24?2500:10000;
+      } catch(error) {
+        if (!disposed && !pendingGuide) {
+          failed=true;
+          ui.text(byId('guide-state'),'底稿同步中断，正在重试');
+        }
+        throw error;
+      }
+    });
+    visibility();
   }
 
   function listen() {
@@ -162,5 +201,5 @@ async function createInkLink(id) {
     state('正在连接…');
     void run();
   }
-  return {listen,send};
+  return {listen,send,watchGuides,visibility};
 }

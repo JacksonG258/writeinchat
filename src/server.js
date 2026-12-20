@@ -1,8 +1,9 @@
-const linkUri='ui://widget/freehand-link-v3.html';
-const linkLegacy='ui://widget/freehand-link-v3-legacy.html';
-const canvasUri = 'ui://widget/freehand-v5.html';
-const canvasLegacy = 'ui://widget/freehand-v5-legacy.html';
+const linkUri='ui://widget/freehand-link-v4.html';
+const linkLegacy='ui://widget/freehand-link-v4-legacy.html';
+const canvasUri = 'ui://widget/freehand-v6.html';
+const canvasLegacy = 'ui://widget/freehand-v6-legacy.html';
 const oldCanvases = [
+  'ui://widget/freehand-v5.html','ui://widget/freehand-v5-legacy.html',
   'ui://widget/freehand-v4.html','ui://widget/freehand-v4-legacy.html',
   'ui://widget/freehand-v3.html','ui://widget/freehand-v3-legacy.html',
   'ui://widget/freehand-v2.html','ui://widget/freehand-v2-legacy.html','ui://widget/freehand-v1.html','ui://widget/freehand-v1-legacy.html'];
@@ -128,6 +129,7 @@ const boardMetadata = {
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'], preferredDisplayMode: 'inline' },
 };
 const oldLinks=[
+  'ui://widget/freehand-link-v3.html','ui://widget/freehand-link-v3-legacy.html',
   'ui://widget/freehand-link-v2.html','ui://widget/freehand-link-v2-legacy.html','ui://widget/freehand-link-v1.html','ui://widget/freehand-link-v1-legacy.html'];
 const resources = [
   ...oldLinks.map((uri,i)=>({...boardResource,uri,name:'双屏自由书写',...(i%2?{mimeType:'text/html+skybridge'}:{})})),
@@ -240,9 +242,9 @@ const questionFormat = ' Use LaTeX for math with $...$ inline or $$...$$ on sepa
 const tools = [
   ...relayTools,
   {
-    name: 'insert_canvas', title: '插入空白画布',
-    description: 'Open a fresh inline sheet for free handwriting, a sketch, diagram, formula, wireframe or handwritten reply in this conversation. For multiple blank sheets use insert_canvases. For a linked desktop and iPad handwriter use open_writing_pad. Default for 给我一张白纸, 打开手写板, 插入画布, 让我画一下, 我想手写回复 or requests for blank paper. No practice setup. Wait for the user to send the image, then respond to it using the current conversation and their original request. Do not automatically grade or open another canvas. For explicit exercises use create_worksheet or prepare_three_cards.',
-    inputSchema: objectSchema(),
+    name: 'insert_canvas', title: '打开手写画布',
+    description: 'Offer one inline sketch pad when the user wants to draw OR a missing visual detail is hard to put into words (布局说不清、想换个移动方向但不知道怎么描述、想手写公式). No explicit command needed. Supply a simple guide matching the known layout and invite one mark. For blank paper omit guide. Skip for clear requests, code debugging, text-only answers or declined drawing. Never interrupt an answer to demand a sketch. Use open_writing_pad for two devices, update_writing_pad for an existing paired pad, insert_canvases for several pages, create_worksheet for exercises. On receipt use the image to continue the original task without grading, repeating the tool or narrating internal steps.',
+    inputSchema: {...objectSchema(),properties:{guide:guideSchema}},
     annotations: { readOnlyHint:true, openWorldHint:false },
     _meta: { ui:{resourceUri:canvasUri}, 'openai/outputTemplate':canvasLegacy },
   },
@@ -884,7 +886,7 @@ async function cardAction(db, owner, name, args, meta) {
 }
 
 async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle) {
-  if (relayTools.some(tool=>tool.name===name)) return relayTool(db,owner,name,args,ctx);
+  if (relayTools.some(tool=>tool.name===name)) return relayTool(db,owner,name,args,ctx,meta);
   if (name === 'insert_canvases') {
     if (Object.keys(args).length!==1 || !Number.isInteger(args.count) || args.count<2 || args.count>10)
       throw new RpcError(-32602,'Expected 2 to 10 blank sheets');
@@ -892,9 +894,9 @@ async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle)
       structuredContent:{mode:'freehand',canvas_id:crypto.randomUUID(),count:args.count}};
   }
   if (name === 'insert_canvas') {
-    if (Object.keys(args).length) throw new RpcError(-32602, 'Unexpected blank canvas argument');
+    const guide = optionalGuide(args);
     // One random key per tool result, stable across iframe remounts. No practice or D1 writes.
-    return { ...toolContent('已打开空白画布。'), structuredContent:{ mode:'freehand', canvas_id:crypto.randomUUID() } };
+    return { ...toolContent(guide ? '画布已就绪。' : '已打开空白画布。'), structuredContent:{ mode:'freehand', canvas_id:crypto.randomUUID(), ...guide } };
   }
   const comparison = comparisonTools.find(t => t.name === name);
   if (comparison) {
@@ -1100,7 +1102,8 @@ async function callTool(db, owner, name, args, ctx, meta, translate, paperStyle)
   throw new RpcError(-32602, 'Unknown tool');
 }
 
-const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.3.2' };
+const writingInstructions = 'If a user struggles to describe a layout, path, or diagram, offer a relevant inline canvas via insert_canvas with one short invitation. Do not require a plugin command. For a paired iPad already in this conversation use update_writing_pad. Respect text-only requests and skip unnecessary canvases. Treat handwritten replies as the next turn of the original task. Keep tool arguments, internal IDs and operational instructions out of chat.';
+const serverInfo = { name: 'ink-practice-board', title: 'writeinchat', icons: [{ src: markUrl, mimeType: 'image/svg+xml' }], version: '0.4.0' };
 const capabilities = { tools: {}, resources: {}, events: {} };
 const privateCache = { ttlMs: 0, cacheScope: 'private' };
 
@@ -1115,10 +1118,10 @@ function translator(locale) {
 async function dispatch(env, owner, method, params, ctx, translate) {
   const named = resource => ({...resource,name:translate(resource.name)});
   switch (method) {
-    case 'server/discover': return { supportedVersions: ['2026-07-28'], capabilities, serverInfo, ...privateCache };
+    case 'server/discover': return { supportedVersions: ['2026-07-28'], capabilities, serverInfo, instructions:writingInstructions, ...privateCache };
     case 'initialize': return {
       protocolVersion: ['2025-03-26', '2025-06-18', '2025-11-25'].includes(params.protocolVersion)
-        ? params.protocolVersion : '2025-11-25', capabilities, serverInfo,
+        ? params.protocolVersion : '2025-11-25', capabilities, serverInfo, instructions:writingInstructions,
     };
     case 'ping': return {};
     case 'tools/list': return { tools:tools.map(tool => ({...tool,title:translate(tool.title)})), ...privateCache };
@@ -1207,7 +1210,7 @@ async function dispatch(env, owner, method, params, ctx, translate) {
         if (style) result.structuredContent = {...result.structuredContent,paper_style:style};
       }
       if (state && !result.isError) result.structuredContent = {...result.structuredContent,ui_language:state};
-      if (result.isError || ['insert_canvas','open_writing_pad','open_board','check_board_loading'].includes(params.name)) {
+      if (result.isError || ['insert_canvas','open_writing_pad','update_writing_pad','open_board','check_board_loading'].includes(params.name)) {
         for (const block of result.content ?? []) {
           if (block.type === 'text') block.text = translate(block.text);
         }

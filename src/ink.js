@@ -179,6 +179,10 @@ function imageForSubmission() {
       if (!context) break;
       context.setTransform(exported.width / logicalWidth, 0, 0, exported.height / logicalHeight, 0, 0);
       for (const stroke of strokes) paintStroke(context, stroke);
+      if (typeof guide!=='undefined' && guide) {
+        context.globalCompositeOperation='destination-over';
+        drawGuide(context,guide);
+      }
       context.resetTransform();
       context.globalCompositeOperation = 'destination-over';
       const style=paperStyle.background();

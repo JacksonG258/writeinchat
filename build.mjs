@@ -103,7 +103,7 @@ export const worksheet = localized(withBridge(sheetMarkup({
 })).replace('/* CONTROLLER_JS */', () => worksheetJs),cardJs);
 // Blank paper needs neither a math bundle nor the grading bridge.
 const paperNav = await readFile('src/freehand-nav.html','utf8');
-const freehandJs = (await Promise.all(['src/freehand-store.js','src/freehand.js']
+const freehandJs = (await Promise.all(['src/freehand-store.js','src/canvas-guide.js','src/freehand.js']
   .map(path => readFile(path,'utf8')))).join('\n');
 const freehandSource = localized(sheetMarkup({
   title:'自由书写', cancel:'取消', loading:'正在准备画布…', area:'自由书写区',
@@ -111,6 +111,8 @@ const freehandSource = localized(sheetMarkup({
 })
   .replace('<html lang="zh-CN">','<html lang="zh-CN" class="freehand">')
   .replace('<span id="progress"></span>',()=>paperNav)
+  .replace('</header>','<p id="guide-caption" dir="auto" aria-live="polite"></p><p id="guide-state" role="status"></p></header>')
+  .replace('</style>','#guide-caption:not(:empty),#guide-state:not(:empty){padding:0 var(--edge) .6rem;overflow-wrap:anywhere}#guide-state{font-size:.9rem;color:var(--sub)}.receiving #guide-state,.receiving #guide-caption{display:none}</style>')
   .replace(/(<p id="status"[^>]*>.*?<\/p>)/, '$1<button id="keep-copy" hidden>保存本机副本</button>')
   .replace('/* BRIDGE_JS */', () => transport)
   .replace('/* CONTROLLER_JS */', () => freehandJs),linkJs);

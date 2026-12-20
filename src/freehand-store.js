@@ -43,9 +43,9 @@ async function openFreehandStore(key) {
   function removeJournal(raw) {
     try { if (raw && localStorage.getItem(key) === raw) localStorage.removeItem(key); } catch {}
   }
-  function save(strokes) {
+  function save(strokes,guide) {
     // Stringify once at pen-up. No references to mutable live points cross the async boundary.
-    const record = {revision:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),strokes};
+    const record = {revision:Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),strokes,guide};
     const raw = JSON.stringify(record);
     let local = false;
     try { localStorage.setItem(key,raw); journal = raw; local = true; } catch {}
@@ -89,7 +89,7 @@ async function openFreehandStore(key) {
     if (stored) committed = JSON.parse(stored).revision;
   } catch {}
   try { journal = localStorage.getItem(key); } catch {}
-  let strokes = [];
+  let strokes = [], guide;
   for (const raw of [journal,stored]) {
     if (!raw) continue;
     try {
@@ -97,9 +97,10 @@ async function openFreehandStore(key) {
       const draft = Array.isArray(value) ? value : value?.strokes;
       if (!validDraft(draft)) continue;
       strokes = draft;
-      if (raw === journal && db) await save(strokes);
+      guide=value.guide;
+      if (raw === journal && db) await save(strokes,guide);
       break;
     } catch { /* A corrupt old entry must not block the other copy. */ }
   }
-  return {strokes,save,clear,close};
+  return {strokes,guide,save,clear,close};
 }

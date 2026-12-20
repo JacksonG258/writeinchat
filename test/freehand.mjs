@@ -12,7 +12,7 @@ async function rpc(method,params={}){
 }
 const tool=(await rpc('tools/list')).tools.find(t=>t.name==='insert_canvas');
 const html=(await rpc('resources/read',{uri:tool._meta.ui.resourceUri})).contents[0].text;
-const insert=()=>rpc('tools/call',{name:tool.name,arguments:{first_message_language:'zh'}});
+const insert=guide=>rpc('tools/call',{name:tool.name,arguments:{first_message_language:'zh',guide}});
 for(const engine of ['chromium','webkit']) test(engine+' sends the drawing, protects edits and skips grading',async t=>{
   const browser=await drivers[engine].launch();
   t.after(()=>browser.close());
@@ -68,14 +68,18 @@ for(const engine of ['chromium','webkit']) test(engine+' sends the drawing, prot
         const pixels=ctx.getImageData(0,0,img.width,img.height).data;
         state.hd=img.width>=1200 && pixels[0]===255 && pixels[3]===255 &&
           pixels.some((v,i)=>i%4===0 && v<100 && pixels[i+3]===255);
+        // The web frame top is y=32 on 1200-wide paper, far from the test strokes.
+        state.hasGuide=ctx.getImageData(img.width/2,Math.round(img.width*32/1200),1,1).data[0]<200;
         state.images++;
       } else state.calls++;
       send({id,result:{}});
     };
     mount();
-  },{html,first:await insert(),second:await insert()});
+  },{html,first:await insert({template:'web',caption:'画出新的位置'}),second:await insert()});
   const f=p.frameLocator('iframe'),canvas=f.locator('canvas'),send=f.locator('#submit');
   await canvas.waitFor();
+  await f.getByText('画出新的位置').waitFor();
+  assert.match(await canvas.evaluate(c=>c.style.backgroundImage),/data:image/);
   assert.equal(await send.textContent(),'发送');
   assert.ok(await send.isDisabled());
   assert.equal(await f.getByText(/交卷|练习|点评/).count(),0);
@@ -123,6 +127,7 @@ for(const engine of ['chromium','webkit']) test(engine+' sends the drawing, prot
   assert.deepEqual(await p.evaluate(()=>[state.attempts,state.images,state.calls,state.valid,state.hd,localStorage.length]),
     [2,1,0,true,true,0]);
   assert.equal(await p.evaluate(()=>readDraft()),null);
+  assert.ok(await p.evaluate(()=>state.hasGuide));
   assert.ok(await canvas.evaluate(c=>c.width<=480));
   assert.deepEqual(errors,[]);
 });
