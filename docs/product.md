@@ -6,7 +6,7 @@
 
 **Short description**
 
-Sketch ideas, write formulas and solve problems by hand in ChatGPT. Send a page back to the same conversation.
+Handwrite in ChatGPT. Sketch on iPad and send a page to the same conversation on your computer without taking a screenshot.
 
 **App description**
 
@@ -14,6 +14,7 @@ Show ChatGPT what is easier to draw than type. Sketch a website, map out a proce
 
 **Example requests**
 
+- Let me trace the movement of a button on a motion guide.
 - Give me a dotted page. Turn my sketch into HTML after I send it.
 - Open three pages for floor plans. Wait for all three images before comparing them.
 - Give me three equations and point out my first mistake after I submit.
@@ -22,7 +23,7 @@ Show ChatGPT what is easier to draw than type. Sketch a website, map out a proce
 
 **一句话介绍**
 
-在 ChatGPT 里画草图、写公式、手写解题，把笔迹直接发回原对话。
+在 ChatGPT 对话里直接手写，省去截图和手动上传。电脑看对话，iPad 动笔。
 
 **应用介绍**
 
@@ -30,6 +31,7 @@ Show ChatGPT what is easier to draw than type. Sketch a website, map out a proce
 
 **示例提示**
 
+- 给我一张运动路径画板，我来画按钮的移动轨迹。
 - 给我一张点阵纸，等我发送草图后再写成 HTML。
 - 开三页纸让我画户型。等三张图都收到，再比较方案。
 - 出三道方程，等我交卷后指出第一个错误。

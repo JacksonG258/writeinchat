@@ -24,6 +24,18 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
       body:Buffer.from(await response.arrayBuffer())});
   });
   await p.goto('https://example.org/');
+  const prompts=p.locator('[data-example]');
+  assert.equal(await prompts.count(),4);
+  await prompts.nth(2).click();
+  assert.match(await p.locator('#example').innerText(),/two-screen/);
+  assert.equal(await p.locator('[data-example][aria-pressed=true]').count(),1);
+  assert.match(await p.locator('.open').getAttribute('href'),/^https:\/\/chatgpt\.com\/plugins\//);
+  await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{
+    writeText:async text=>{window.copied=text;}
+  }}));
+  await p.locator('#copy').click();
+  await p.waitForFunction(()=>window.copied===document.getElementById('example').textContent);
+  await p.evaluate(()=>window.scrollTo(0,0));
   const pad=p.locator('#pad');
   const bitmap=()=>pad.evaluate(el=>el.toDataURL());
   const click=id=>p.locator('#'+id).click();
@@ -48,7 +60,12 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   const line=await bitmap();
   assert.ok(line!==blank);
   await click('eraser');
+  await p.mouse.move(box.x+80,box.y+100);
+  const ring=p.locator('.eraser-preview');
+  assert.ok(await ring.isVisible());
+  assert.equal(await bitmap(),line);
   await draw();
+  assert.ok(await ring.isHidden());
   assert.ok(await bitmap()!==line);
   await click('undo');
   assert.ok(await bitmap()===line);
@@ -95,6 +112,12 @@ for (const engine of ['chromium','webkit']) test(engine+' interactive homepage w
   const small=await pad.boundingBox();
   await p.touchscreen.tap(small.x+65,small.y+93);
   assert.ok(await p.locator('#preview').isEnabled());
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await prompts.nth(1).click();
+  assert.match(await p.locator('#example').innerText(),/移动轨迹/);
+  await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:null}));
+  await click('copy');
+  assert.equal(await p.evaluate(()=>getSelection().toString()),await p.locator('#example').innerText());
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.ok(requests.includes('/demo.js'));
   assert.deepEqual(errors,[]);

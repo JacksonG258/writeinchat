@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [简体中文](guide.zh-CN.md) · [Connect](#deploy-your-own-copy) · [Troubleshooting](#troubleshooting) · [Developers](development.en.md)
 
-Start by deciding what you want ChatGPT to receive. **Send** adds the current drawing to the conversation. **Submit** requests feedback on a solution. **Submit all** turns in a set of answers together. These instructions cover the Freehand beta.
+Start by deciding what you want ChatGPT to receive. **Send** adds the current drawing to the conversation. **Submit** requests feedback on a solution. **Submit all** turns in a set of answers together. Features vary by connected version.
 
 ## Freehand
 
@@ -50,7 +50,15 @@ Tap **Send** on the tablet. Only a finished image is relayed. After confirmation
 
 Receiving pauses after roughly 15 idle minutes. Resume on the computer. A link expires after 24 hours. Open a fresh link then. Desktop refresh and fullscreen behavior vary by client.
 
+### Change the guide on the same pad
+
+On supported builds, try “Add a phone outline to this paired pad so I can sketch the bottom navigation.” Wait for it to appear on the tablet. If you have unsent ink, a new guide waits. Send the current page and check the next guide before drawing again.
+
+After reopening the chat, check that the receiver is visible. If fullscreen is unavailable, keep writing inline. After a reload, check the original card on the same device and client for a draft. Storage limits or cleared site data can prevent recovery.
+
 ## Try a problem
+
+On newer builds with image messaging, the submitted pages appear as images in the original chat. Review instructions travel separately. Older clients may show an attachment label.
 
 > Give me three linear equations, each on its own card. After I submit, point out the first incorrect step and wait for my correction.
 
@@ -83,7 +91,7 @@ Connect the resulting app using the same account. Test one drawing and one pract
 | Action | Where the content goes |
 | --- | --- |
 | Ordinary freehand | Drafts and optional editable copies use local storage when available. Send passes an image to ChatGPT. Ordinary freehand images are not saved as practice submissions in D1. |
-| Two-screen freehand | When the receiver is ready, D1 temporarily holds an encrypted image for one claim within 16 seconds. Claiming or canceling clears the packet. Cleanup of expired packets may run later. Connection and receipt records have a separate lifetime. |
+| Two-screen freehand | When the receiver is ready, D1 temporarily holds an encrypted image for one claim within 16 seconds. Claiming or canceling clears the packet. Cleanup of expired packets may run later. Connection and receipt records have a separate lifetime. On builds with guides, the latest guide is stored encrypted for the life of the link. |
 | Practice | Single-board drafts try local storage. Independent multi-question cards automatically save strokes and images in the deployment database **before submission**. Submitting removes those server drafts and keeps the submitted answers. |
 
 The deployment can retain questions, account references, images, synced reviews and callback configuration. Chat language uses a scoped identifier and revision. Clearing a page does not remove sent messages or database records. Local data may disappear after storage cleanup or device changes. Ask the operator about retention and deletion before sending sensitive content. Use fictional work in [bug reports](../CONTRIBUTING.md).

@@ -61,6 +61,37 @@ const inkTools = (() => {
     return false;
   }
 
+  // Keep the footprint outside both the exported bitmap and the scrolling paper.
+  function eraserCursor(canvas,host,listen) {
+    const layer=document.createElement('div'), ring=document.createElement('div');
+    layer.className='eraser-preview';
+    layer.setAttribute('aria-hidden','true');
+    layer.hidden=true;
+    layer.append(ring);
+    host.append(layer);
+    function hide(){
+      if(layer.hidden)return;
+      layer.hidden=true;
+      canvas.classList.remove('erasing');
+    }
+    function show(event,width,frame=canvas.getBoundingClientRect()){
+      const {clientX:x,clientY:y}=event;
+      if(!width || x<frame.left || x>=frame.right || y<frame.top || y>=frame.bottom)return hide();
+      if(layer.hidden){
+        layer.hidden=false;
+        canvas.classList.add('erasing');
+      }
+      const box=layer.getBoundingClientRect();
+      if(x<box.left || x>=box.right || y<box.top || y>=box.bottom)return hide();
+      ring.style.width=ring.style.height=width+'px';
+      ring.style.transform='translate('+(x-box.left-width/2)+'px,'+(y-box.top-width/2)+'px)';
+    }
+    canvas.addEventListener('pointerleave',hide);
+    listen('blur',hide);
+    listen('resize',hide);
+    return {show,hide};
+  }
+
   function mount({button,widths,ui,choose,clear,canClear,locked,listen}) {
     const panel=document.createElement('div');
     panel.className='ink-menu';
@@ -170,5 +201,5 @@ const inkTools = (() => {
     return {set,close, get marker(){return brush==='marker';},get whole(){return rubber==='whole';},
       get color(){return (brush==='marker'?markers:pens)[selected[brush]];}};
   }
-  return {history,crossed,mount,color};
+  return {history,crossed,mount,color,eraserCursor};
 })();

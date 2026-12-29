@@ -12,9 +12,9 @@
 
 ## Preview the tour · 预览产品页
 
-Open [index.html](index.html) locally or visit the beta Worker root. Draw on the central canvas, switch paper and preview a PNG. The demo resets on reload and never sends ink to ChatGPT. Publish the contents of this directory to a static host to serve the tour separately. All graphics are local. The guide links point to the beta branch on GitHub.
+Open [index.html](index.html) or [try the live demo](https://writeinchat.app/). Drawing and PNG export run locally. Reloading clears the page. Run `node scripts/build-website.mjs` and serve only `dist/website` for a standalone tour. The online guides point to main.
 
-打开本地 [index.html](index.html) 或测试版 Worker 根路径。在首页中央直接手写、换纸、预览和下载 PNG。笔迹不会发送给 ChatGPT，刷新后重置。也可以用静态托管服务发布本目录。介绍页不需要数据库或登录，不能代替手写应用。使用指南链接指向 GitHub 测试分支。
+打开[中文演示](https://writeinchat.app/?lang=zh)，试写、预览并下载 PNG。刷新会清空笔迹。独立部署时运行 `node scripts/build-website.mjs`，只发布 `dist/website`。
 
 ## Test records · 验证记录
 

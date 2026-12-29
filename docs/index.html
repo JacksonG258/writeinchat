@@ -2,8 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>writeinchat · Sketch, write and solve in ChatGPT</title>
-<meta name="description" content="Sketch an idea, write a formula or solve a problem by hand. Send it back to the same ChatGPT conversation.">
+<title>writeinchat · Handwrite in ChatGPT</title>
+<meta name="description" content="Sketch, write and send a page to the same ChatGPT conversation. Write on iPad while reading on your computer. Try the drawing tools in your browser.">
 <link rel="icon" href="assets/writeinchat.png">
 <link rel="stylesheet" href="paper.css">
 <link rel="stylesheet" href="overview.css">
@@ -14,12 +14,16 @@
 </header>
 <main>
   <div class="intro">
-    <h1 data-zh="在 ChatGPT 里，直接动笔。">Draw your idea in ChatGPT.</h1>
-    <p data-zh="画个草图、写下公式，或把卡住的那一步发回原对话。">Sketch a layout, write a formula or show the step where you got stuck. Send it back to the same chat.</p>
+    <h1 data-zh="在 ChatGPT 里，直接动笔。">Handwrite in ChatGPT.</h1>
+    <p data-zh="画布局、标路径、写公式。点「发送」就能把这一页发回原对话，不用截图或手动上传。">Sketch a layout, trace a path or write a formula. Send the page to the same chat without screenshots or manual uploads.</p>
+    <div class="actions">
+      <a class="open" href="https://chatgpt.com/plugins/plugin_asdk_app_sites_2ed4a31231b88191833c7ab47d7516fb" target="_blank" rel="noopener"><span data-zh="在 ChatGPT 中打开">Open in ChatGPT</span><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a href="#start" data-zh="看看怎么用">How it works</a>
+    </div>
   </div>
   <div id="demo" data-paper="dotted" role="region" aria-labelledby="try-title">
     <div class="demo-top">
-      <strong id="try-title" data-zh="试写一下">Try it</strong>
+      <strong id="try-title" data-zh="本地试写">Try it locally</strong>
       <div class="controls">
         <button id="paper-toggle" aria-expanded="false" aria-controls="papers"><i data-pattern="dotted"></i><span>Dotted</span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
         <button id="preview" class="primary" data-zh="预览">Preview</button>
@@ -39,13 +43,28 @@
       <button id="redo"><svg viewBox="0 0 24 24"><path d="M20 9H10a6 6 0 0 0 0 12h5M14 3l6 6-6 6"/></svg></button>
     </div>
   </div>
-  <p class="note" data-zh="点颜色圆点切换画笔、荧光笔或整笔擦除。清空本页后可撤销。演示仅在本机运行。">Tap the color swatch for ink, highlighter and stroke erasing. Even Clear page can be undone. Try it locally.</p>
+  <p class="note" data-zh="点色块可选荧光笔、整笔擦除或清空本页。试写只在本页预览和下载，刷新后清空。">Tap the color dot for the highlighter, stroke eraser or Clear page. This local demo resets on reload. Download a PNG to keep it.</p>
   <dialog aria-labelledby="preview-title">
     <h2 id="preview-title" data-zh="笔迹预览">Ink preview</h2>
     <p data-zh="图片仅在此设备生成，未发送给 ChatGPT。">This image stays on your device and has not been sent to ChatGPT.</p>
     <canvas id="image" aria-label="Preview"></canvas>
     <div class="controls"><button id="resume" data-zh="继续编辑">Keep drawing</button><a id="download" class="primary" download="writeinchat.png" data-zh="下载 PNG">Download PNG</a></div>
   </dialog>
+  <section id="start">
+    <h2 id="requests" data-zh="从一句话开始">Start with a request</h2>
+    <p data-zh="在支持应用的 ChatGPT 工作区连接 writeinchat。回到要继续的对话里，输入 @ 选中它，试试下面的说法。">Connect writeinchat in a supported ChatGPT workspace. In the chat you want to continue, type @, select writeinchat and try one of these requests.</p>
+    <div class="examples" role="group" aria-labelledby="requests">
+      <button type="button" aria-pressed="true" data-zh="网页草图" data-example="Give me dotted paper. Wait for my sketch, then turn it into a mobile-friendly hiking homepage." data-example-zh="给我一张点阵纸。等我发来草图，再帮我写一个适合手机浏览的登山网站首页。">Sketch a page</button>
+      <button type="button" aria-pressed="false" data-zh="动画路径" data-example="I want to draw how this button moves. Open a motion guide, then use my drawing to suggest a CSS animation." data-example-zh="我想画出这个按钮的移动轨迹。先给我一张运动路径画板，等我画完再写 CSS 动画。">Trace motion</button>
+      <button type="button" aria-pressed="false" data-zh="双屏书写" data-example="Open a two-screen writing pad. I’ll draw on my iPad. Help me refine the layout after I send it." data-example-zh="开启双屏自由书写。我在 iPad 上画，等我发来图片后，帮我调整布局。">Two screens</button>
+      <button type="button" aria-pressed="false" data-zh="练习题" data-example="Give me three linear equations on separate cards. After I submit, hint at my first mistake." data-example-zh="出三道一元一次方程，每题一张卡。等我统一交卷后，只提示第一处错误。">Practice</button>
+    </div>
+    <div class="prompt"><blockquote id="example" aria-live="polite" data-zh="给我一张点阵纸。等我发来草图，再帮我写一个适合手机浏览的登山网站首页。">Give me dotted paper. Wait for my sketch, then turn it into a mobile-friendly hiking homepage.</blockquote>
+      <button type="button" id="copy" data-zh="复制" aria-live="polite">Copy</button>
+    </div>
+    <p data-zh="说不清位置或轨迹时，ChatGPT 可以先给你网页、手机、路径或坐标轴参考框。画好点「发送」，接着在原对话里修改。参考框取决于已连接的版本。">On supported builds, ChatGPT can offer a web layout, phone outline, motion guide or graph axes when a detail is hard to describe. Draw, tap Send and keep refining the idea in the same chat.</p>
+    <a class="guide" href="https://github.com/JacksonG258/writeinchat/blob/main/docs/english.md#deploy-your-own-copy" data-zh="找不到 writeinchat？查看连接和部署指南">Missing writeinchat? See the setup guide</a>
+  </section>
   <figure id="story">
     <div><strong data-zh="手绘草图">Your sketch</strong><img data-shot="sketch" loading="lazy" src="assets/sketch-en-light.png" alt="A handwritten RIDGE layout on dotted paper" data-alt="点阵纸上的 RIDGE 网页草图"></div>
     <div><strong data-zh="网页设计示例">Example web design</strong>
@@ -57,17 +76,36 @@
     </div>
   </figure>
   <p class="note" data-zh="画布来自实际组件，笔迹为模拟输入。网页为设计示例，实际回复会随提示和模型变化。">The board uses simulated pen input. The design is an illustration of one possible result. Responses vary.</p>
-  <section id="start">
-    <h2 data-zh="从一张纸开始">Start with a page</h2>
-    <p data-zh="在支持应用的 ChatGPT 对话中输入 @，选中 writeinchat，再试试下面的提示。">Type @ in a supported ChatGPT conversation, select writeinchat and try a prompt below.</p>
-    <blockquote data-zh="给我一张点阵纸。等我画好，再按草图写一个适合手机浏览的登山网站首页。">Give me dotted paper. Wait for my sketch, then turn it into a mobile-friendly hiking homepage.</blockquote>
-    <p data-zh="画完点「发送」。想改哪一处，直接在同一条对话里接着说。">Draw and tap Send. Ask for changes in the same conversation.</p>
-    <a class="guide" href="https://github.com/JacksonG258/writeinchat/blob/main/docs/english.md#deploy-your-own-copy" data-zh="找不到 writeinchat？查看连接和部署指南">Missing writeinchat? See the setup guide</a>
+  <section class="pair" id="devices">
+    <div><h2 data-zh="电脑看对话，iPad 动笔">Read on desktop. Write on iPad.</h2>
+    <ol>
+      <li data-zh="在电脑上说「开启双屏自由书写」，让接收卡保持在前台。">Ask for a two-screen writing pad on your computer. Keep the receiving card visible.</li>
+      <li data-zh="在 iPad 上用相同账号和工作区，打开同一条对话里的同一张卡。只需开启一次。">On iPad, use the same account and workspace. Open the same card in the same chat. Ask only once.</li>
+      <li data-zh="在平板上画好，点「发送」才传图。继续在电脑上看回复。">Draw on iPad. Tap Send to transfer the finished image and read the reply on your computer.</li>
+    </ol>
+    <p data-zh="想接着改？在支持的版本里，让 ChatGPT 更新同一张画板的参考框。有未发送的笔迹时，新的参考框会等你发完再出现。">Want a different outline? On supported builds, ask ChatGPT to update the guide on the same pad. If you’re still drawing, the new guide waits until you send.</p></div>
+    <svg class="devices" viewBox="0 0 520 354" role="img" aria-labelledby="devices-title">
+      <title id="devices-title" data-zh="同一幅手绘路径从平板发送到电脑对话">A hand-drawn path sent from the tablet to the desktop chat</title>
+      <defs><g id="route" stroke="var(--accent)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 90C24 78 38 13 63 28S63 84 92 79 139 13 162 14M147 9l18 3-6 16"/>
+        <circle cx="17" cy="97" r="6"/></g></defs>
+      <g stroke="var(--ink)" fill="var(--bg)" stroke-width="3"><path d="M175 242l-6 37h-36v7h136v-7h-37l-6-37"/>
+        <rect x="34" y="44" width="339" height="203" rx="13"/><path d="M34 220h339"/></g>
+      <rect x="139" y="65" width="169" height="91" rx="15" fill="var(--tray)"/>
+      <use href="#route" transform="translate(157 71) scale(.73)"/>
+      <circle cx="71" cy="180" r="9" fill="var(--accent)"/>
+      <path d="M93 177H234M93 192H184" stroke="var(--soft)" stroke-width="6" stroke-linecap="round"/>
+      <rect x="276" y="131" width="208" height="182" rx="17" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>
+      <use href="#route" transform="translate(294 154)"/>
+      <rect x="331" y="276" width="98" height="19" rx="9" fill="var(--tray)"/>
+      <path d="M355 285h50" stroke="var(--soft)" stroke-width="4" stroke-linecap="round"/>
+      <path d="M433 114Q432 63 392 72M401 60l-12 12 15 10" stroke="var(--accent)" stroke-dasharray="6 6" stroke-width="3" fill="none" stroke-linecap="round"/>
+    </svg>
   </section>
   <section class="pair">
     <div><h2 data-zh="常用工具，一点就到">Keep your pen within reach</h2>
     <p data-zh="笔、橡皮、撤销和重做都在手边。点色块打开书写选项，切换六色笔、半透明荧光笔和两种橡皮，按需调节粗细。">Pen, eraser, undo and redo stay on the toolbar. Tap the swatch for six pen colors, translucent highlighters, two eraser modes and adjustable widths.</p>
-    <p data-zh="整笔擦除可以划掉一整条线。想重画时，清空本页也能一步撤销。">Swipe across a stroke to erase it whole. Clear a page and bring it back with one tap on Undo.</p></div>
+    <p data-zh="圆圈显示橡皮范围。整笔擦除可以划掉一整条线。想重画时，清空本页也能一步撤销。">A ring shows the eraser size. Swipe across a stroke to erase it whole. Clear a page and bring it back with one tap on Undo.</p></div>
     <img data-shot="tools" loading="lazy" src="assets/tools-en-light.png" alt="Writing options next to a colored geometry sketch" data-alt="彩色几何草图旁展开的书写选项">
   </section>
   <section class="pair">
@@ -78,13 +116,19 @@
   </section>
   <section class="pair">
     <div><h2 data-zh="把解题过程写给 ChatGPT 看">Show your working</h2>
-    <p data-zh="手写解题后点「交卷」。多题练习会自动同步草稿，在最后一张题卡核对并统一交卷。">Write your steps and tap Submit. With multiple cards, drafts sync as you work. Confirm the whole set on the last card.</p>
+    <p data-zh="练习答题板可选对话内嵌、单平板或平板＋显示器。写完点「交卷」。多题练习会自动同步草稿，在最后一张题卡核对后统一交卷。">Choose In chat, Tablet only or Tablet + monitor on the practice board. Write your steps and tap Submit. With multiple cards, drafts sync as you work. Confirm the set on the last card.</p>
     <blockquote data-zh="出三道一元一次方程。交卷后只提示第一处错误，先别告诉我答案。">Give me three linear equations. When I submit, hint at the first error without giving away the answer.</blockquote></div>
     <img data-shot="practice" loading="lazy" src="assets/practice-en-light.png" alt="A worked equation on grid paper" data-alt="方格纸上的手写解题步骤">
   </section>
-  <section><h2 data-zh="电脑看对话，平板接着写">Keep the chat in view</h2>
-    <p data-zh="在电脑上说「开启双屏自由书写」。在平板用相同账号打开同一对话中的同一张卡。电脑保持前台，平板点「发送」后再传图。">Ask for a two-screen writing pad on your computer. Open the same card on your tablet with the same account. Keep the chat visible on your computer. The drawing transfers when you tap Send.</p>
-    <a class="guide" href="https://github.com/JacksonG258/writeinchat/blob/main/docs/english.md" data-zh="使用指南与数据说明">Read the guide and data notes</a>
+  <section id="help">
+    <h2 data-zh="有关保存和发送">Saving and sending</h2>
+    <details><summary data-zh="草稿会保存在哪里？">Where is my draft saved?</summary>
+      <p data-zh="自由书写会尽量把草稿保存在本机。回到同一设备和客户端的原卡片查看。多题练习在统一交卷前就会把草稿同步到服务端。">Freehand saves drafts locally when storage is available. Reopen the original card on the same device and client. Multi-question cards sync drafts to the server before submission.</p></details>
+    <details><summary data-zh="怎么发送多页？">How do I send multiple pages?</summary>
+      <p data-zh="自由书写每次发送当前页。可以先让 ChatGPT 等你发完所有页面再回复。多题练习可在最后一张题卡核对已同步数量，一次交卷。">Freehand sends one page at a time. Ask ChatGPT to wait for all the pages before replying. For a set of practice cards, check the synced count on the final card and submit together.</p></details>
+    <details><summary data-zh="为什么电脑上还没看到图片？">Why hasn’t my image appeared on desktop?</summary>
+      <p data-zh="两端要打开同一张卡。保持电脑接收卡在前台，暂停时点「继续接收」。对话刷新速度取决于客户端。再次发送前，先在原对话检查图片是否已到。">Open the same card on both devices. Keep the computer in the foreground and resume receiving if paused. Chat refresh timing varies by client. Check for an image in the original chat before retrying.</p></details>
+    <a class="guide" href="https://github.com/JacksonG258/writeinchat/blob/main/docs/english.md" data-zh="完整使用指南与数据说明">Read the guide and data notes</a>
   </section>
 </main>
 <footer>writeinchat &nbsp; / &nbsp; Apache 2.0 <span data-zh="测试版 · 独立开源项目">Beta · Independent open-source project</span></footer>
@@ -92,7 +136,7 @@
 const zh=new URLSearchParams(location.search).get('lang')==='zh';
 if(zh){
   document.documentElement.lang='zh-CN';
-  document.querySelector('meta[name=description]').content='在 ChatGPT 里画草图、写公式、手写解题，把笔迹直接发回原对话。';
+  document.querySelector('meta[name=description]').content='在 ChatGPT 里手写、画图，直接发回原对话。电脑看对话，iPad 动笔。支持浏览器本地试写。';
   document.title='writeinchat · 在 ChatGPT 里手写、画图和解题';
   for(const el of document.querySelectorAll('[data-zh]'))el.textContent=el.dataset.zh;
   const heading=document.querySelector('h1');

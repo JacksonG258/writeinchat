@@ -112,6 +112,7 @@
     ctx.restore();
     active.last=next;
   }
+  const footprint=inkTools.eraserCursor(pad,pad.parentElement,(type,fn)=>window.addEventListener(type,fn));
   pad.onpointerdown=e=>{
     if(active || e.button!==0)return;
     pad.setPointerCapture(e.pointerId);
@@ -120,6 +121,7 @@
     path.moveTo(x,y);path.lineTo(x+.01,y);
     const erase=mode==='eraser';
     active={id:e.pointerId,path,erase,color:tools.color,marker:!erase&&tools.marker,width:sizes[currentSize()]/scale};
+    if(erase)footprint.show(e,sizes.eraser);
     if(erase&&tools.whole) {
       active.group={removed:[]};
       active.last={x,y};
@@ -128,6 +130,8 @@
     render();
   };
   pad.onpointermove=e=>{
+    if(mode==='eraser' && (active ? active.id===e.pointerId : e.pointerType!=='touch'))
+      footprint.show(e,active?active.width*scale:sizes.eraser);
     if(active?.id!==e.pointerId)return;
     const samples=e.getCoalescedEvents?.();
     for(const sample of samples?.length?samples:[e])trace(...point(sample));
@@ -135,6 +139,7 @@
   };
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
     if(active?.id!==e.pointerId)return;
+    footprint.hide();
     if(e.type==='pointerup')trace(...point(e));
     const item=active; active=null;
     cancelAnimationFrame(frame);
@@ -150,6 +155,7 @@
     listen:(type,handler)=>window.addEventListener(type,handler),
     clear:()=>{edits.clear();render();},
     choose(next,brush,rubber){
+      footprint.hide();
       mode=next;
       for(const name of ['pen','eraser'])el(name).setAttribute('aria-pressed',String(mode===name));
       const title=translate(brush==='marker'?'荧光笔':'笔');
@@ -230,4 +236,37 @@
   });
   new ResizeObserver(resize).observe(pad);
   resize();
+})();
+
+// Examples work offline, including a manual selection fallback for local files.
+(() => {
+  const zh=document.documentElement.lang==='zh-CN';
+  const example=document.getElementById('example');
+  const copy=document.getElementById('copy');
+  const choices=document.querySelectorAll('[data-example]');
+  const label=copy.textContent;
+  let reset;
+  for(const choice of choices)choice.onclick=()=>{
+    for(const button of choices)button.setAttribute('aria-pressed',String(button===choice));
+    example.textContent=zh?choice.dataset.exampleZh:choice.dataset.example;
+    copy.textContent=label;
+  };
+  copy.onclick=async()=>{
+    const text=example.textContent;
+    try{
+      await navigator.clipboard.writeText(text);
+      if(text!==example.textContent)return;
+      copy.textContent=zh?'已复制':'Copied';
+    }catch{
+      if(text!==example.textContent)return;
+      const range=document.createRange();
+      range.selectNodeContents(example);
+      const selection=window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      copy.textContent=zh?'请手动复制':'Copy manually';
+    }
+    clearTimeout(reset);
+    reset=setTimeout(()=>copy.textContent=label,2400);
+  };
 })();

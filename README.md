@@ -2,9 +2,9 @@
 
 [![简体中文](docs/assets/lang-zh.svg)](README.zh-CN.md)
 
-**Draw, write and solve by hand in ChatGPT.** Sketch a layout, write a formula or show the step where you got stuck. Send the page back to the same conversation without taking a screenshot.
+**Handwrite anything, right in your ChatGPT conversation.** Sketch a layout, trace an animation path or work through a formula. Tap **Send** to share the page in the same chat. Skip the screenshots, app switching and manual uploads.
 
-[Try it](#try-it) · [User guide](docs/english.md) · [Setup](docs/english.md#deploy-your-own-copy) · [Data and privacy](docs/english.md#data-and-privacy) · [Developers](docs/development.en.md)
+[Open in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_sites_2ed4a31231b88191833c7ab47d7516fb) · [Try the local demo](https://writeinchat.app/) · [User guide](docs/english.md) · [Self-host](docs/english.md#deploy-your-own-copy) · [Data and privacy](docs/english.md#data-and-privacy)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/story-en-dark.png">
@@ -15,13 +15,21 @@
 
 ## Try it
 
-In a supported ChatGPT conversation, type `@`, select **writeinchat** and try this prompt.
+1. Connect **writeinchat** in a supported ChatGPT workspace. In the conversation you want to continue, type `@` and select it.
+2. Ask “Give me dotted paper. Wait for my sketch, then turn it into a mobile-friendly hiking homepage.”
+3. Draw with Apple Pencil, a finger or a mouse. Tap **Send** and follow up in the same chat with “Move the title below the mountains.”
 
-> Give me dotted paper. Wait for my sketch, then turn it into a mobile-friendly hiking homepage.
+Just exploring? The [browser demo](https://writeinchat.app/#demo) previews and downloads PNGs locally. Reloading clears the drawing. Access to the ChatGPT app depends on your account and workspace.
 
-Draw with a stylus or mouse and tap **Send**. Follow up in the same chat, for example, “Move the title below the mountains.” Ask for another page whenever you need one.
+## Read on your computer, write on iPad
 
-[Website and interactive demo](https://writeinchat.app/) · If writeinchat is missing from your menu, [connect an existing app or deploy a private copy](docs/english.md#deploy-your-own-copy).
+Ask once on your computer for a two-screen writing pad. Keep the receiving card visible. On iPad, use the same account and workspace to open **the same card in the same chat**. The image travels when you tap **Send**. Chat refresh timing depends on the client. [Pairing and recovery](docs/english.md#two-devices)
+
+## Ask ChatGPT for a starting point
+
+On builds with sketch guides, ChatGPT can offer a web layout, a phone frame, a motion path or graph axes when a detail is hard to describe. Try “Let me trace the path this button should follow when it opens.” In two-screen mode, ask for a new guide on the same pad. If there’s unsent ink, the change waits so your drawing stays aligned.
+
+Features vary by deployment. Self-hosted builds from main may lack guides and the newer submission flow.
 
 ## Choose a workflow
 
@@ -34,7 +42,7 @@ Draw with a stylus or mouse and tap **Send**. Follow up in the same chat, for ex
 
 ## Writing tools
 
-**Pen, eraser, undo and redo** stay on the floating toolbar. Tap the color swatch to choose from six ink colors, highlight without covering your writing, or adjust the width. Erase part of a line or swipe through whole strokes. **Clear page** affects only the current sheet and takes one tap to undo.
+**Pen, eraser, undo and redo** stay on the floating toolbar. Tap the color swatch to choose from six ink colors, highlight without covering your writing, or adjust the width. On newer builds a ring shows the eraser size. Erase part of a line or swipe through whole strokes. **Clear page** affects only the current sheet and takes one tap to undo.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/tools-en-dark.png">
@@ -60,6 +68,8 @@ Use the paper icon beside fullscreen to switch guides without changing ink. Move
 </picture>
 
 Use **Submit** for a worked answer. Ask for a hint, a check of one step or a full walkthrough. Multi-question cards save drafts to the deployment database as you write. Ordinary freehand drafts stay on your device when storage is available. [How saving works](docs/english.md#data-and-privacy)
+
+When opening the practice board, choose **In chat**, **Tablet only** or **Tablet + monitor**. On newer builds with image messaging, submissions appear in the original conversation as images. Review instructions travel separately. Older clients may include a short label.
 
 ## Run locally
 

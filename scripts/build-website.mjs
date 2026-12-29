@@ -1,4 +1,5 @@
 import { copyFile, mkdir, readdir } from 'node:fs/promises';
+import { sep } from 'node:path';
 
 const output = 'dist/website';
 await mkdir(output + '/assets', { recursive: true });
@@ -8,6 +9,6 @@ for (const shot of ['sketch','papers','practice','tools']) for (const lang of ['
   tourFiles.push('assets/'+shot+'-'+lang+'-'+theme+'.png');
 }
 for (const file of await readdir(output, { recursive: true })) {
-  if (file !== 'assets' && !tourFiles.includes(file)) throw new Error('Unexpected website file: ' + file);
+  if (file !== 'assets' && !tourFiles.includes(file.split(sep).join('/'))) throw new Error('Unexpected website file: ' + file);
 }
 for (const file of tourFiles) await copyFile('docs/' + file, output + '/' + file);
